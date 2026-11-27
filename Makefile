@@ -20,7 +20,8 @@ SERVED := uv run python scripts/dashboard_checks.py serve
         compiled-check compile-idempotent dbt-parse gate-2 \
         answer-keys answer-keys-check stories profile-charts generate-timed gate-3 \
         dev db-roles dbt-docs gate-4 gate-5 gate-6 gate-7 web-check e2e lighthouse reader-check golden-3way \
-        query-time worker-check card-registry card-registry-check \
+        query-time worker-check card-registry card-registry-check writer-check \
+        targets-check targets-worker-check \
         generate compile-maps transform golden conformance web snapshot demo gate-0 gates
 
 help: ## List targets
@@ -113,6 +114,14 @@ compile-maps: ## CRM YAML map -> dbt staging models (CRM=hubspot by default)
 	uv run python scripts/compile_mappings.py compile --crm $(CRM)
 transform: env compile-maps db-roles ## dbt build: staging -> intermediate -> marts, all tests (CRM=hubspot)
 	$(DBT) build $(DBT_DIRS)
+# ── Sales targets (Stage 7B) ─────────────────────────────────────────────
+writer-check: env ## target_writer writes app.sales_targets and nothing else
+	uv run python scripts/dashboard_checks.py writer
+targets-check: env ## Editing targets through the server: attainment moves, bad input is refused
+	$(SERVED) -- uv run python scripts/targets_check.py
+targets-worker-check: env ## The same on Cloudflare's local runtime
+	$(SERVED) --worker -- uv run python scripts/targets_check.py
+
 # ── Query layer (Stage 6) ────────────────────────────────────────────────
 card-registry: ## Regenerate the card registry and server SQL from queries/
 	uv run python scripts/export_card_registry.py

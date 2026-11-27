@@ -1,6 +1,7 @@
 """Checks around the dashboard server (PLAN.md Stage 6). Aggregates and names only (rule 8).
 
 uv run python scripts/dashboard_checks.py permissions   # bi_reader reads the marts, nothing else
+uv run python scripts/dashboard_checks.py writer        # target_writer writes one table only
 uv run python scripts/dashboard_checks.py timing        # every card answers within the limit
 uv run python scripts/dashboard_checks.py serve [--worker] -- <command ...>
                                                         # run a command with the server up
@@ -91,6 +92,84 @@ def permissions() -> int:
     return 1 if excess else 0
 
 
+# Every privilege target_writer holds beyond reading and writing app.sales_targets.
+WRITER_EXCESS_SQL = """
+with relations as (
+    select n.nspname as schema, c.relname as name, c.oid
+    from pg_class as c
+    inner join pg_namespace as n on c.relnamespace = n.oid
+    where c.relkind in ('r', 'p', 'v', 'm')
+      and n.nspname not in ('pg_catalog', 'information_schema')
+      and n.nspname not like 'pg\\_%%'
+),
+schemas as (
+    select nspname as schema from pg_namespace
+    where nspname not in ('pg_catalog', 'information_schema') and nspname not like 'pg\\_%%'
+)
+select 'create in schema ' || schema from schemas
+where has_schema_privilege(current_user, schema, 'create')
+union all
+select 'usage on schema ' || schema from schemas
+where schema not in ('app', 'public') and has_schema_privilege(current_user, schema, 'usage')
+union all
+select privilege || ' on ' || schema || '.' || name
+from relations
+cross join unnest(array['select', 'insert', 'update', 'delete', 'truncate']) as p (privilege)
+where has_table_privilege(current_user, oid, privilege)
+  and has_schema_privilege(current_user, schema, 'usage')
+  and not (schema = 'app' and name = 'sales_targets' and privilege != 'truncate')
+union all
+select 'role attribute on ' || rolname from pg_roles
+where rolname = current_user and (rolsuper or rolcreaterole or rolcreatedb or rolbypassrls)
+union all
+select 'member of ' || r.rolname
+from pg_auth_members as m
+inner join pg_roles as r on m.roleid = r.oid
+where m.member = (select oid from pg_roles where rolname = current_user)
+"""
+
+
+def writer() -> int:
+    """target_writer can read and write app.sales_targets and nothing else."""
+    conn = connect(
+        os.environ.get("TARGET_WRITER_USER", "target_writer"),
+        os.environ["TARGET_WRITER_PASSWORD"],
+    )
+    try:
+        with conn.cursor() as cur:
+            cur.execute(WRITER_EXCESS_SQL)
+            excess = sorted(row[0] for row in cur.fetchall())
+            cur.execute(
+                "select bool_and(has_table_privilege(current_user, 'app.sales_targets', p)) "
+                "from unnest(array['select', 'insert', 'update', 'delete']) as t (p)"
+            )
+            if not cur.fetchone()[0]:
+                excess.append("cannot read and write app.sales_targets")
+        conn.rollback()
+        # Real attempts: the database itself must refuse each one.
+        for sql in (
+            "select 1 from analytics.dim_reps",
+            "delete from staging.stg_crm__users where false",
+            "create table app.extra (id int)",
+            "truncate app.sales_targets",
+        ):
+            try:
+                with conn.cursor() as cur:
+                    cur.execute(sql)
+                excess.append(f"accepted: {sql}")
+            except Exception as err:  # noqa: BLE001 - only the refusal code passes
+                if getattr(err, "pgcode", None) != "42501":
+                    excess.append(f"{sql}: failed with {getattr(err, 'pgcode', None)}")
+            conn.rollback()
+    finally:
+        conn.close()
+    for line in excess:
+        print(f"FAIL  target_writer: {line}")
+    if not excess:
+        print("target_writer reads and writes app.sales_targets; everything else is refused")
+    return 1 if excess else 0
+
+
 def timing() -> int:
     base, timings, failures = dashboard_url(), [], []
     for path in sorted((card_content.QUERY_DIR / "cards").glob("*.sql")):
@@ -156,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="action", required=True)
     sub.add_parser("permissions")
+    sub.add_parser("writer")
     sub.add_parser("timing")
     run = sub.add_parser("serve")
     run.add_argument("--worker", action="store_true", help="run on Cloudflare's local runtime")
@@ -163,6 +243,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if args.action == "permissions":
         return permissions()
+    if args.action == "writer":
+        return writer()
     if args.action == "timing":
         return timing()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
