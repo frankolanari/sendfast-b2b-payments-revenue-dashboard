@@ -502,6 +502,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: page-level filters with per-chart overrides. Specific: quarterly targets.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner decision: how weeks count
+**Type:** decision
+**What happened:** The owner wants weeks counted from a chosen start date. The agent first offered two options built on weekdays and month edges, which missed the point. Decided: week 1 starts on the picked date and every week is seven days, even across a month end.
+**Why it matters:** One simple rule, and weeks always compare like with like. Weeks will not add up to calendar months.
+**Generic vs specific (#skill):** generic: confirm a date rule with a worked example before designing options. Specific: none.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

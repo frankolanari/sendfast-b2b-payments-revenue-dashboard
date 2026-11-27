@@ -13,10 +13,12 @@ This replaces choice 1 below and the "Controls" lines under each page.
 then a value picked (for example Q1, Q2, Q3). The choice sets the start and end of the current
 period. The labels needn't say "from" and "to".
 
-**Weeks** (owner, 2026-11-27). The reader picks the **date week 1 starts**; each week is the next
-seven days. Starting Oct 1: week 1 is Oct 1–7, week 2 Oct 8–14, and so on, worked month by month.
-Open: what happens to the days left after week 4 (Oct 29–31). Revenue and retention are monthly
-figures and cannot be shown by week.
+**Weeks** (owner, 2026-11-27, decided). The reader picks the **date week 1 starts**; every week is
+seven days, always, even across a month end. Starting Oct 1: Oct 1–7, 8–14, 15–21, 22–28, then
+Oct 29 – Nov 4. A week running past the data's last day is marked "part week". The default start is
+the 1st of the month. Assumed: later weeks keep counting from the chosen date (the next is
+Nov 5–11) until another start date is picked. Revenue and retention are monthly figures and cannot
+be shown by week.
 
 **Two levels.**
 
