@@ -34,6 +34,11 @@ target from the CRM is the default; a change is saved and stays until someone ch
 production only people with permission may change it, while others may try values without saving.
 Open: choices 4, 5 and 6, whether a set target carries into later quarters, and the check changes.
 
+**Static demo database** (owner asked for a light database, 2026-11-27). Recommended, awaiting
+confirmation: PGlite, Postgres running in the browser, holding only the target tables and running
+the same view SQL as the marts, with edits kept in that browser. No server, and no calculation
+rewritten outside the database.
+
 **Two levels.**
 
 - A general filter applies to every chart on the page.
