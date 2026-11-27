@@ -516,6 +516,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: let small-sample metrics use a longer lookback, and label it. Specific: sales ratios.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner decisions: deal size, and how targets are kept
+**Type:** decision
+**What happened:** Median deal size approved. A CRM target is the default; a changed target is remembered until changed again; production editing is limited to people with permission, and others can try values without saving them.
+**Why it matters:** Needs a permission model at Stage 10 and a clear split between trying and saving.
+**Generic vs specific (#skill):** generic: separate what-if from saved settings. Specific: sales targets.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
