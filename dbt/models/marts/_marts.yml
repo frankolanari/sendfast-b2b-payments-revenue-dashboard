@@ -283,3 +283,13 @@ models:
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [quarter_start, rep_id] }
+
+  - name: fct_deal_forecast
+    columns:
+      - name: opportunity_id
+        data_tests: [not_null, unique]
+
+  - name: fct_target_daily
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [date_day, rep_id] }

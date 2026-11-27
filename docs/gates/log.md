@@ -76,3 +76,9 @@ Both stay exact-match; nothing is removed or loosened. Applied.
 
 `test_unsupported_optional_table_compiles_typed_and_empty` now also marks `opportunity_history`
 unsupported, because it reads the same raw table as stage history. Its assertions are unchanged.
+
+## 2026-11-27 · Owner approval: page checks follow the Stage 7B layout (rule 1a)
+
+The browser (Playwright) and accessibility (Lighthouse) checks may be updated for the new layout:
+Overview and Team added, chart lists following the moved and merged charts. **No current check is
+removed**: the group-by and focus controls stay on Source performance.

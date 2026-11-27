@@ -1,5 +1,7 @@
 -- The quarters sales metrics cover, up to the one containing the as-of date.
+-- A table, so the database knows how few rows it has.
 -- cutoff_date: "the state at the end of the quarter" is the state before this day.
+{{ config(materialized='table') }}
 
 with quarters as (
 

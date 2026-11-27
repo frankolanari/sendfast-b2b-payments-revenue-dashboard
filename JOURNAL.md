@@ -530,6 +530,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: lead with one plain sentence of reason, not a comparison table. Specific: none.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner approval of the screens
+**Type:** decision
+**What happened:** Approved: three "needs attention" lists, a per-rep share of clean open deals, target changes carrying into later quarters, the forecast shown with its record of running high, and page-check updates that remove no current check.
+**Why it matters:** Screen building can start.
+**Generic vs specific (#skill):** generic: end a long design discussion with a short yes-or-no list. Specific: none.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

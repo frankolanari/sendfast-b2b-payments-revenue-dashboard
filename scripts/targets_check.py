@@ -67,11 +67,12 @@ def main() -> int:
     with reader.cursor() as read, writer.cursor() as write:
         first = row(read)
         subjects = (first["rep_id"], first["team"])
-        where = "quarter_start = %s and subject_id in %s"
-        write.execute(f"select * from app.sales_targets where {where}", (QUARTER, subjects))
+        # Every quarter: a setting made earlier carries into this one.
+        where = "subject_id in %s"
+        write.execute(f"select * from app.sales_targets where {where}", (subjects,))
         kept = write.fetchall()
         try:
-            write.execute(f"delete from app.sales_targets where {where}", (QUARTER, subjects))
+            write.execute(f"delete from app.sales_targets where {where}", (subjects,))
             seeded = row(read)
             expect(
                 "with no edit, the target is the seeded one",
@@ -128,13 +129,23 @@ def main() -> int:
             )
             expect("refused input changes nothing", read.fetchone() == before)
 
+            earlier = {**rep, "quarter_start": "2026-07-01"}
             expect("edits can be removed", put(rep) == 200 and put(team) == 200)
+            expect(
+                "an earlier quarter's setting is accepted",
+                put({**earlier, "adjustment_usd": adjustment}) == 200,
+            )
+            expect(
+                "it carries into later quarters",
+                row(read)["target_usd"] - seeded["target_usd"] == 50000,
+            )
+            expect("it can be removed", put(earlier) == 200)
             expect(
                 "removal restores the seeded target",
                 row(read)["target_usd"] == seeded["seeded_target_usd"],
             )
         finally:
-            write.execute(f"delete from app.sales_targets where {where}", (QUARTER, subjects))
+            write.execute(f"delete from app.sales_targets where {where}", (subjects,))
             for values in kept:
                 marks = ", ".join(["%s"] * len(values))
                 write.execute(f"insert into app.sales_targets values ({marks})", values)

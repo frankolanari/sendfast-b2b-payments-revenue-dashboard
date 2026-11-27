@@ -1,5 +1,9 @@
 # The page areas a card belongs to. Every card names one.
 collections:
+  - name: Overview
+    description: Sales against target for a period (dashboard page 1).
+  - name: Team
+    description: Rep scorecard and target setting.
   - name: Pipeline
     description: Pipeline and funnel questions (dashboard page 1).
   - name: Revenue

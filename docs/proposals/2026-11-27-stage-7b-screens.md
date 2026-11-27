@@ -1,6 +1,8 @@
 # Stage 7B screens: proposal
 
-Status, 2026-11-27: **waiting for approval.** No screen has been built or changed. Figures are from
+Status, 2026-11-27: **approved; being built.** Choices 3 to 6, targets carrying into later
+quarters, PGlite for the demo and the check updates (no current check removed) are approved. The
+owner's notes under "Filters" replace choices 1 and 2 and the "Controls" lines. Figures are from
 the current full-scale synthetic data, as of Oct 31, 2026.
 
 Every chart keeps the same order: short name, finding, small note.

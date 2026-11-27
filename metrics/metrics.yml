@@ -33,6 +33,7 @@ periods:
   golden_quarter_start: "2026-07-01" # the last complete quarter
   golden_quarter_end: "2026-09-30"
   current_quarter_start: "2026-10-01" # the quarter containing the as-of date
+  current_quarter_end: "2026-12-31"
   today_snapshot: "2026-11-01" # the as-of date plus one: today's state
 
 metrics:
@@ -661,6 +662,11 @@ metrics:
       window: golden_quarter
       expected: from_answer_key
       tolerance: 0.01
+      card:
+        name: Sales against target
+        column: won_usd
+        parameters:
+          { date_from: golden_quarter_start, date_to: golden_quarter_end }
       query: |
         select coalesce(sum(won_usd), 0) as value, coalesce(sum(won_deals), 0) as deals
         from analytics.fct_sales_forecast_month
@@ -705,6 +711,11 @@ metrics:
       window: current_quarter
       expected: from_answer_key
       tolerance: 0.01
+      card:
+        name: Sales against target
+        column: weighted_usd
+        parameters:
+          { date_from: current_quarter_start, date_to: current_quarter_end }
       query: |
         select
             coalesce(sum(weighted_usd), 0) as value,
@@ -728,6 +739,11 @@ metrics:
       window: current_quarter
       expected: from_answer_key
       tolerance: 0.01
+      card:
+        name: Sales against target
+        column: forecast_usd
+        parameters:
+          { date_from: current_quarter_start, date_to: current_quarter_end }
       query: |
         select
             sum(forecast_usd) as value,
@@ -779,6 +795,11 @@ metrics:
       window: current_quarter
       expected: from_answer_key
       tolerance: 0.000001
+      card:
+        name: Sales against target
+        column: seeded_coverage
+        parameters:
+          { date_from: current_quarter_start, date_to: current_quarter_end }
       query: |
         select
             sum(open_usd) / nullif(greatest(sum(seeded_target_usd) - sum(won_usd), 0), 0) as value,
@@ -804,6 +825,11 @@ metrics:
       window: golden_quarter
       expected: from_answer_key
       tolerance: 0.000001
+      card:
+        name: Slippage by quarter
+        column: slippage_rate
+        parameters:
+          { date_from: golden_quarter_start, date_to: golden_quarter_end }
       query: |
         select
             avg(case when is_slipped then 1.0 else 0.0 end) as value,
