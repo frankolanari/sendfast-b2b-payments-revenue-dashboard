@@ -481,6 +481,20 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: stage new files before running a file-based lint gate. Specific: pre-commit's `--all-files`.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Server: the first write path
+**Type:** milestone
+**What happened:** `PUT /api/targets` saves or removes one target edit as `target_writer`. With no login, it needs a local setting, a local database and a local request, and the Node server now listens on 127.0.0.1 only (it listened on every interface before). Server tests written for the endpoint (41 pass). On Node and the Workers runtime: an edit moves attainment, invalid input writes nothing, removal restores the seeded target. The writer permission check was shown to fail when the role was given one extra grant.
+**Why it matters:** A write endpoint without sign-in is only safe if nothing off this machine can reach it.
+**Generic vs specific (#skill):** generic: a separate role per write path; prove a permission check can fail. Specific: sales targets.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · The forecast, as defined, ran high every quarter
+**Type:** surprise
+**What happened:** Preparing the screen proposal, forecast at quarter start (stage-weighted pipeline) was above actual won in all 7 completed quarters; actual came in 11% to 66% below it. The cause has not been investigated. The definition is the approved one and is unchanged; the proposal shows the track record beside the forecast.
+**Why it matters:** A forecast shown without its record would mislead the person reading it.
+**Generic vs specific (#skill):** generic: backtest a forecast before putting it on a dashboard. Specific: stage-weighted pipeline.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
