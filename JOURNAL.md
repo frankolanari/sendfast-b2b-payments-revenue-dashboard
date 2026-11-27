@@ -551,6 +551,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: screenshot each state (no data, filtered, met) of a new component; check null handling in `greatest`/`least`. Specific: shadcn.io gauge.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner pushback: written findings don't scale
+**Type:** decision
+**What happened:** The owner rejected sentence-style findings on the cards ("past forecasts ran high..."): they read as written by someone who already knew the results, and keeping them right on real data would be complex. Wants figures as the headline with a gauge, and a solid or linear gauge. The agent put three styles side by side on a temporary preview page (/gauges). The choice, and whether findings go from every chart, are open.
+**Options considered / pushback:** The findings are computed from the data, but each sentence template only fits the cases its author foresaw.
+**Why it matters:** This reverses the owner's 2026-11-25 rule (name, finding, note), which the earlier pages follow.
+**Generic vs specific (#skill):** generic: a dashboard meant for unknown data should lead with labelled figures; narrative is for a report. Specific: none.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
