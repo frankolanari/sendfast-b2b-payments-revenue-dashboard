@@ -40,8 +40,10 @@ Open: choices 4, 5 and 6, whether a set target carries into later quarters, and 
 the same view SQL as the marts, with edits kept in that browser. No server, and no calculation
 rewritten outside the database.
 
-**Target cards** (owner, 2026-11-27): a gauge on won, forecast and coverage. Open: an "expected
-by today" marker and six-month trend lines on the other three cards.
+**Target cards** (owner, 2026-11-27, decided): shadcn.io's linear notched gauge. Name and what it
+measures, the figure over the bar, and a footer in a fixed form such as "13% of the $2.8M target"
+with the period. No written findings on these cards. Open: whether the same applies to every other
+card and chart.
 
 **Two levels.**
 

@@ -1,47 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  attainmentFinding,
-  changeFinding,
-  coverageFinding,
-  trackRecordFinding,
-} from "./sales";
-
-describe("won against target", () => {
-  it("states the share, or that the target is met", () => {
-    expect(
-      attainmentFinding({ target_usd: 100, attainment: 0.13 }, false),
-    ).toBe("13% of target");
-    expect(
-      attainmentFinding(
-        { target_usd: 100, attainment: 1.2, is_target_met: true },
-        false,
-      ),
-    ).toBe("Target met: 120%");
-  });
-  it("explains a missing target", () => {
-    expect(attainmentFinding({ target_usd: null }, true)).toBe(
-      "Targets are set per rep, not by segment or lead source",
-    );
-    expect(attainmentFinding({ target_usd: null }, false)).toBe(
-      "No target for this period",
-    );
-  });
-});
-
-describe("coverage", () => {
-  it("never shows a ratio without something left to win", () => {
-    expect(coverageFinding({ target_usd: 100, coverage: 2.76 })).toBe(
-      "Open pipeline is 2.8 times what is left to win",
-    );
-    expect(coverageFinding({ target_usd: 100, is_target_met: true })).toBe(
-      "Target met",
-    );
-    expect(coverageFinding({ target_usd: null })).toBe("No target to cover");
-    expect(
-      coverageFinding({ target_usd: 100, coverage: 0, open_deals: 0 }),
-    ).toBe("Nothing open and due in this period");
-  });
-});
+import { changeFinding, trackRecordFinding } from "./sales";
 
 describe("change on the period before", () => {
   const row = { closed_deals: 104, previous_closed_deals: 117 };

@@ -4,31 +4,6 @@ import { percent, toNumber } from "@/lib/format";
 import { span } from "@/lib/period";
 import { MIN_SAMPLE, num } from "./common";
 
-const PER_REP = "Targets are set per rep, not by segment or lead source";
-
-export function attainmentFinding(row: Row, narrowed: boolean): string {
-  if (toNumber(row.target_usd) === null)
-    return narrowed ? PER_REP : "No target for this period";
-  const share = percent(row.attainment, 0);
-  return row.is_target_met ? `Target met: ${share}` : `${share} of target`;
-}
-
-export const multiple = (v: unknown) => {
-  const n = toNumber(v);
-  return n === null ? "–" : `${n.toFixed(1)}×`;
-};
-
-export function coverageFinding(row: Row): string {
-  if (toNumber(row.target_usd) === null) return "No target to cover";
-  if (row.is_target_met) return "Target met";
-  if (toNumber(row.open_deals) === 0)
-    return "Nothing open and due in this period";
-  const times = toNumber(row.coverage);
-  return times === null
-    ? "No target to cover"
-    : `Open pipeline is ${times.toFixed(1)} times what is left to win`;
-}
-
 /** Which way a ratio moved; silent about direction when either side has too few deals. */
 export function changeFinding(
   row: Row,

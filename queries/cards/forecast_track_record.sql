@@ -36,6 +36,8 @@ select
     won_usd,
     miss_share,
     count(miss_share) over () as quarters,
+    min(miss_share) over () as lowest_miss,
+    max(miss_share) over () as highest_miss,
     count(*) filter (where miss_share < 0) over () as quarters_below,
     -max(miss_share) filter (where miss_share < 0) over () as smallest_shortfall,
     -min(miss_share) filter (where miss_share < 0) over () as largest_shortfall

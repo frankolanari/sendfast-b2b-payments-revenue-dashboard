@@ -559,6 +559,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: a dashboard meant for unknown data should lead with labelled figures; narrative is for a report. Specific: none.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner decision: linear gauge on the target cards
+**Type:** decision
+**What happened:** From the three styles shown, the owner sent a screenshot of shadcn.io's own linear gauge example. The target cards now follow it: title and measure, figure over a notched bar, goal and period in a footer. The sentence findings on those cards are gone; the forecast's record shows as a labelled range.
+**Why it matters:** A reference screenshot settled in one step what descriptions had not.
+**Generic vs specific (#skill):** generic: ask for, or work from, a visual reference; use fixed forms with figures slotted in. Specific: shadcn.io linear gauge.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

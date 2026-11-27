@@ -4,19 +4,14 @@ import { useCard, type Row } from "@/api/useCard";
 import { ChartCard } from "@/charts/ChartCard";
 import { DataTable } from "@/charts/DataTable";
 import { ForecastChart } from "@/charts/ForecastChart";
+import { GoalCard } from "@/charts/GoalCard";
 import { StatTile } from "@/charts/StatTile";
-import { TargetGauge } from "@/charts/TargetGauge";
 import { AccountLink } from "@/components/AccountLink";
 import { ChartFilter } from "@/components/ChartFilter";
 import { FilterBar } from "@/components/FilterBar";
 import { cap, num, plural } from "@/insights/common";
-import {
-  attainmentFinding,
-  changeFinding,
-  coverageFinding,
-  multiple,
-  trackRecordFinding,
-} from "@/insights/sales";
+import { coverageGoal, forecastGoal, wonGoal } from "@/insights/goals";
+import { changeFinding, trackRecordFinding } from "@/insights/sales";
 import { count, currency, day, days, percent } from "@/lib/format";
 import { span } from "@/lib/period";
 import {
@@ -193,104 +188,39 @@ export function OverviewPage() {
       <FilterBar show={WHO} basis />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        <StatTile
+        <GoalCard
           name="Won against target"
+          measures="Deals won, by close date"
           query={won.query}
           filter={filter("won", "Won against target")}
-          visual={(r) =>
-            r.attainment != null && (
-              <TargetGauge
-                value={num(r.attainment) * 100}
-                full={100}
-                suffix="%"
-                caption="of target"
-                ariaLabel={`Won: ${percent(r.attainment, 0)} of target`}
-              />
+          goal={(r) =>
+            wonGoal(
+              r,
+              `${period(won.f).label}${partial(won.f)}`,
+              narrowed(won.f),
             )
           }
-          value={(r) => (
-            <>
-              {currency(r.won_usd)}
-              {r.target_usd != null && (
-                <span className="text-xl text-muted-foreground">
-                  {" "}
-                  of {currency(r.target_usd)}
-                </span>
-              )}
-            </>
-          )}
-          finding={(r) =>
-            // The gauge shows the share, so the finding says what it leaves to do.
-            r.attainment != null && !r.is_target_met
-              ? `${currency(r.remaining_usd)} left to win`
-              : attainmentFinding(r, narrowed(won.f))
-          }
-          note={(r) =>
-            `${plural(num(r.won_deals), "deal")} won, ${period(won.f).inline}${partial(won.f)}`
-          }
         />
-        <StatTile
+        <GoalCard
           name="Forecast against target"
+          measures="Won plus weighted pipeline"
           query={forecast.query}
           filter={filter("forecast", "Forecast against target")}
-          visual={(r) =>
-            r.forecast_attainment != null && (
-              <TargetGauge
-                value={num(r.forecast_attainment) * 100}
-                full={100}
-                suffix="%"
-                caption="of target"
-                color="var(--chart-2)"
-                ariaLabel={`Forecast: ${percent(r.forecast_attainment, 0)} of target`}
-              />
+          goal={(r) =>
+            forecastGoal(
+              r,
+              `${period(forecast.f).label}${partial(forecast.f)}`,
+              narrowed(forecast.f),
+              record.query.data?.[0],
             )
           }
-          value={(r) => (
-            <>
-              {currency(r.forecast_usd)}
-              {r.target_usd != null && (
-                <span className="text-xl text-muted-foreground">
-                  {" "}
-                  of {currency(r.target_usd)}
-                </span>
-              )}
-            </>
-          )}
-          finding={(r) =>
-            r.target_usd == null
-              ? attainmentFinding(r, narrowed(forecast.f))
-              : `${currency(Math.abs(num(r.forecast_gap_usd)))} ${num(r.forecast_gap_usd) < 0 ? "short of" : "above"} target${num(r.weighted_usd) ? " if the pipeline lands as weighted" : ", with nothing left in the pipeline"}`
-          }
-          note={() => trackRecordFinding(record.query.data?.[0])}
         />
-        <StatTile
+        <GoalCard
           name="Pipeline coverage"
+          measures="Open pipeline, not past due"
           query={coverage.query}
           filter={filter("coverage", "Pipeline coverage")}
-          visual={(r) =>
-            !r.is_target_met &&
-            r.coverage != null && (
-              <TargetGauge
-                value={num(r.coverage)}
-                // Four times what is left fills the arc; more than that is simply full.
-                full={4}
-                decimals={1}
-                suffix="×"
-                caption="what is left"
-                ariaLabel={`Pipeline coverage: ${multiple(r.coverage)} what is left to win`}
-              />
-            )
-          }
-          value={(r) =>
-            r.is_target_met ? "Met" : `${currency(r.open_usd)} open`
-          }
-          finding={coverageFinding}
-          note={(r) => {
-            if (r.is_target_met) return "Nothing left to cover";
-            return r.coverage != null
-              ? `Open and not past due, against ${currency(r.remaining_usd)} left to win. The arc is full at 4×.`
-              : "Open and not past due";
-          }}
+          goal={(r) => coverageGoal(r, narrowed(coverage.f))}
         />
         <StatTile
           name="Win rate"
