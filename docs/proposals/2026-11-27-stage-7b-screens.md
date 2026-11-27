@@ -20,6 +20,15 @@ the 1st of the month. Assumed: later weeks keep counting from the chosen date (t
 Nov 5–11) until another start date is picked. Revenue and retention are monthly figures and cannot
 be shown by week.
 
+**Win rate, sales cycle and deal size** (owner, 2026-11-27, replaces choice 2). A switch in the
+filter sets what they are based on: the selected period, or the last N days ending on the period's
+last day. N defaults to 90 and can be changed. Assumed: the arrow compares with the stretch of the
+same length just before, and each figure shows how many deals it rests on.
+
+```
+Based on   [ Selected period | Last (90) days ]        Aug 3 – Oct 31, against May 5 – Aug 2
+```
+
 **Two levels.**
 
 - A general filter applies to every chart on the page.

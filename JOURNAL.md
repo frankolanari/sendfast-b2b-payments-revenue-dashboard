@@ -509,6 +509,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: confirm a date rule with a worked example before designing options. Specific: none.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner decision: what win rate, cycle and deal size are based on
+**Type:** decision
+**What happened:** Instead of a fixed last-three-months comparison, the owner wants a switch: the selected period, or an adjustable number of days (default 90) ending with the period, for when a short period holds too few deals.
+**Why it matters:** The reader controls the sample behind a ratio, so the screen must say which basis and how many deals.
+**Generic vs specific (#skill):** generic: let small-sample metrics use a longer lookback, and label it. Specific: sales ratios.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
