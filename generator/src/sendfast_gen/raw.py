@@ -246,7 +246,7 @@ def crm_hubspot(w: World) -> list[RawTable]:
         ],
     )
 
-    sh, ch = w.stage_history, w.close_date_history
+    sh, dh = w.stage_history, w.deal_history
     hist = pd.concat(
         [
             pd.DataFrame(
@@ -259,28 +259,21 @@ def crm_hubspot(w: World) -> list[RawTable]:
             ),
             pd.DataFrame(
                 {
-                    "object_id": ch["opp_id"],
-                    "property_name": "closedate",
-                    "value": [d.isoformat() for d in ch["value"]],
-                    "at": ch["changed_at"],
-                }
-            ),
-            pd.DataFrame(
-                {
-                    "object_id": op["opp_id"],
-                    "property_name": "amount",
+                    "object_id": dh["opp_id"],
+                    "property_name": ["closedate" if f == "close_date" else f for f in dh["field"]],
                     "value": [
-                        None if opt(a) is None else f"{float(a):.2f}" for a in op["amount_usd"]
+                        d.isoformat() if f == "close_date" else f"{float(a):.2f}"
+                        for f, a, d in zip(
+                            dh["field"], dh["amount_usd"], dh["close_date"], strict=True
+                        )
                     ],
-                    "at": op["created_at"],
+                    "at": dh["changed_at"],
                 }
             ),
         ],
         ignore_index=True,
     )
-    hist = hist[hist["value"].notna()].sort_values(
-        ["object_id", "at", "property_name"], kind="stable"
-    )
+    hist = hist.sort_values(["object_id", "at", "property_name"], kind="stable")
     history = _table(
         "crm_hubspot",
         "deal_property_history",
@@ -291,7 +284,27 @@ def crm_hubspot(w: World) -> list[RawTable]:
             ("timestamp", "timestamp", _ts_naive_utc(hist["at"])),
         ],
     )
-    return [owners, companies, contacts, leads, deals, history]
+
+    tg = w.targets
+    goals = _table(
+        "crm_hubspot",
+        "goals",
+        [
+            (
+                "hs_object_id",
+                "bigint",
+                _s(80_000_000 + i for i in range(1, len(tg) + 1)),
+            ),
+            ("hubspot_owner_id", "bigint", _s(owner_id[int(r)] for r in tg["rep_id"])),
+            (
+                "hs_start_datetime",
+                "timestamp",
+                _s(tg["quarter_start"], lambda d: f"{d.isoformat()} 00:00:00"),
+            ),
+            ("hs_target_amount", "numeric", _s(tg["target_usd"], lambda v: f"{float(v):.2f}")),
+        ],
+    )
+    return [owners, companies, contacts, leads, deals, history, goals]
 
 
 def _period_bounds(months) -> tuple[list[datetime], list[datetime]]:

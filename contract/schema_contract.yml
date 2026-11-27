@@ -3,7 +3,7 @@
 # Any semantic change needs a version bump and a CHANGELOG.md entry (`make contract-check`).
 # contract/data_dictionary.md is generated from this file: never edit it by hand.
 
-contract_version: 2.0.0
+contract_version: 2.1.0
 
 conventions:
   - All timestamps are `timestamptz` in UTC. Dates are calendar dates in UTC.
@@ -297,6 +297,80 @@ tables:
           columns: [opportunity_id],
           references:
             { table: stg_crm__opportunities, columns: [opportunity_id] },
+        }
+
+  - name: stg_crm__opportunity_history
+    source: crm
+    description: Every value an opportunity's amount and close date have held, from creation to now.
+    grain: one row per opportunity per field per change
+    primary_key: [opportunity_id, field, changed_at]
+    optional: true # a CRM map may declare `supported: false`; the table then exists, typed and empty
+    columns:
+      - {
+          name: opportunity_id,
+          type: text,
+          nullable: false,
+          description: Opportunity that changed.,
+        }
+      - name: field
+        type: text
+        nullable: false
+        description: Which value changed.
+        allowed_values: [amount, close_date]
+      - {
+          name: changed_at,
+          type: timestamptz,
+          nullable: false,
+          description: When the new value took effect. The first row of a field is its value at creation.,
+        }
+      - {
+          name: amount_usd,
+          type: numeric,
+          nullable: true,
+          description: "The new amount in USD, major units. Set when field is amount.",
+        }
+      - {
+          name: close_date,
+          type: date,
+          nullable: true,
+          description: The new close date. Set when field is close_date.,
+        }
+    foreign_keys:
+      - {
+          columns: [opportunity_id],
+          references:
+            { table: stg_crm__opportunities, columns: [opportunity_id] },
+        }
+
+  - name: stg_crm__sales_targets
+    source: crm
+    description: Quarterly sales targets set per CRM user. Targets edited in the dashboard are stored separately.
+    grain: one row per CRM user per quarter
+    primary_key: [owner_id, quarter_start]
+    optional: true # a CRM map may declare `supported: false`; the table then exists, typed and empty
+    columns:
+      - {
+          name: owner_id,
+          type: text,
+          nullable: false,
+          description: CRM user the target belongs to.,
+        }
+      - {
+          name: quarter_start,
+          type: date,
+          nullable: false,
+          description: First day of the calendar quarter.,
+        }
+      - {
+          name: target_usd,
+          type: numeric,
+          nullable: false,
+          description: "Won amount expected from this user in the quarter, USD, major units.",
+        }
+    foreign_keys:
+      - {
+          columns: [owner_id],
+          references: { table: stg_crm__users, columns: [user_id] },
         }
 
   # ── Billing (Stripe-shaped source; hand-written staging) ─────────────────

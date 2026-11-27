@@ -18,7 +18,18 @@ import pandas as pd
 
 STAGES = ["discovery", "qualified", "proposal", "negotiation"]
 SEGMENTS = ["smb", "mid_market", "enterprise"]
-STREAMS = ["reps", "crm", "customers", "fx", "usage", "disputes", "billing", "ids", "dirty"]
+STREAMS = [
+    "reps",
+    "crm",
+    "customers",
+    "fx",
+    "usage",
+    "disputes",
+    "billing",
+    "ids",
+    "dirty",
+    "history",
+]
 
 REPS = [  # (first, last, team); rep 5 is the slipping-rep story, rep 12 left the company
     ("Ada", "Okafor", "smb"),
@@ -179,6 +190,8 @@ class World:
     invoices: pd.DataFrame
     invoice_lines: pd.DataFrame
     revenue_monthly: pd.DataFrame
+    deal_history: pd.DataFrame
+    targets: pd.DataFrame
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────
@@ -504,6 +517,119 @@ def make_crm(cfg: dict[str, Any], rng: np.random.Generator, start: date, as_of: 
         pd.DataFrame(stage_rows),
         pd.DataFrame(close_rows),
     )
+
+
+# ── Deal change history and targets ──────────────────────────────────────
+def make_deal_history(
+    cfg: dict[str, Any],
+    rng: np.random.Generator,
+    opps: pd.DataFrame,
+    close_hist: pd.DataFrame,
+    stage_history: pd.DataFrame,
+    as_of: date,
+) -> pd.DataFrame:
+    """Every amount and close date a deal has held, ending at what the CRM shows today.
+
+    The close-date changes already simulated are kept. Where they stop short of today's value
+    (an open deal that slipped again, or a bad close date), the missing change is added.
+    """
+    crm = cfg["crm"]
+    as_of_end = datetime(as_of.year, as_of.month, as_of.day, 23, 59, 59, tzinfo=UTC)
+    second = timedelta(seconds=1)
+    last_entry = stage_history.groupby("opp_id")["entered_at"].max().to_dict()
+    changes = {i: g for i, g in close_hist.groupby("opp_id", sort=False)}
+    rows: list[dict[str, Any]] = []
+
+    def add(opp_id: int, field: str, at: datetime, amount: float | None, close: date | None):
+        rows.append(
+            {
+                "opp_id": opp_id,
+                "field": field,
+                "changed_at": at,
+                "amount_usd": amount,
+                "close_date": close,
+            }
+        )
+
+    def between(low: datetime, high: datetime, n: int = 1) -> list[datetime]:
+        """`n` distinct whole-second times after `low` and no later than `high`."""
+        span = int((high - low).total_seconds())
+        picks = rng.choice(span, size=min(n, span), replace=False) if span > 0 else []
+        return [low + timedelta(seconds=int(s) + 1) for s in sorted(picks)]
+
+    for o in opps.itertuples():
+        opp_id = int(o.opp_id)
+        closed_at = last_entry[opp_id] if o.is_closed else None
+        for c in changes[opp_id].itertuples():
+            add(opp_id, "close_date", c.changed_at, None, c.value)
+        last = changes[opp_id].iloc[-1]
+        if last["value"] != o.observed_close_date:
+            low = last["changed_at"]
+            if closed_at is not None:  # tidied up just after the deal closed
+                at = max(low, closed_at) + timedelta(minutes=1)
+            else:
+                at = between(low, as_of_end)[0]
+            add(opp_id, "close_date", at, None, o.observed_close_date)
+
+        amount = opt(o.amount_usd)
+        if amount is None:
+            continue
+        end = (closed_at - second) if closed_at is not None else as_of_end
+        revised = rng.random() < crm["amount_change_rate"]
+        n = int(rng.integers(1, 3)) if revised else 0
+        times = between(o.created_at, end, n) if n else []
+        values = [float(amount)]
+        for _ in times:  # walk back from today's amount to the one at creation
+            factor = math.exp(rng.normal(-crm["amount_change_drift"], crm["amount_change_sigma"]))
+            previous = max(100.0, round(values[0] / factor, -2))
+            if previous == values[0]:
+                previous += 100.0
+            values.insert(0, previous)
+        for at, value in zip([o.created_at, *times], values, strict=True):
+            add(opp_id, "amount", at, value, None)
+
+    return pd.DataFrame(rows)
+
+
+def round_target(cfg: dict[str, Any], value: float) -> float:
+    """Targets are round numbers with a floor (dbt applies the same rule to team baselines)."""
+    t = cfg["targets"]
+    step = t["rounding_usd"]
+    return float(max(t["floor_usd"], math.floor(value / step + 0.5) * step))
+
+
+def make_targets(
+    cfg: dict[str, Any],
+    reps: pd.DataFrame,
+    accounts: pd.DataFrame,
+    opps: pd.DataFrame,
+    start: date,
+    as_of: date,
+) -> pd.DataFrame:
+    """One target per rep and quarter: their own average won over the last four, plus growth."""
+    real = set(accounts.loc[accounts["kind"] == "customer", "account_id"])
+    won = opps[opps["is_won"] & opps["account_id"].isin(real)]
+    quarter = add_months(month_start(start), -((start.month - 1) % 3))
+    if quarter < start:
+        quarter = add_months(quarter, 3)  # the first quarter wholly inside the data window
+    rows = []
+    while quarter <= as_of:
+        since = add_months(quarter, -12)
+        past = won[[since <= d < quarter for d in won["observed_close_date"]]]
+        by_rep = past.groupby("owner_rep")["amount_usd"].sum()
+        for rep in reps.itertuples():
+            if rep.archived and quarter > ARCHIVED_ON:
+                continue
+            average = float(by_rep.get(rep.rep_id, 0.0)) / 4
+            rows.append(
+                {
+                    "rep_id": int(rep.rep_id),
+                    "quarter_start": quarter,
+                    "target_usd": round_target(cfg, average * (1 + cfg["targets"]["growth"])),
+                }
+            )
+        quarter = add_months(quarter, 3)
+    return pd.DataFrame(rows)
 
 
 # ── Customers, pricing, lifecycle ────────────────────────────────────────
@@ -1143,6 +1269,8 @@ def build_world(cfg: dict[str, Any]) -> World:
     )
     opps = add_bad_close_dates(cfg, rng["dirty"], opps)
     customers, pricing = make_customers(cfg, rng["customers"], accounts, opps, as_of)
+    deal_history = make_deal_history(cfg, rng["history"], opps, close_hist, stage_history, as_of)
+    targets = make_targets(cfg, reps, accounts, opps, start, as_of)
     fx = make_fx(cfg, rng["fx"], sim_start, as_of)
     all_tx = make_transactions(
         cfg, rng["usage"], rng["ids"], customers, fx, sim_start, start, as_of
@@ -1183,4 +1311,6 @@ def build_world(cfg: dict[str, Any]) -> World:
         invoices,
         lines,
         revenue,
+        deal_history,
+        targets,
     )

@@ -173,6 +173,7 @@ def test_rejects_derived_column_also_mapped(hubspot, contract):
 # ── Unsupported optional table ───────────────────────────────────────────
 def test_unsupported_optional_table_compiles_typed_and_empty(hubspot, contract):
     hubspot["opportunity_stage_history"] = {"supported": False}
+    hubspot["opportunity_history"] = {"supported": False}  # reads the same raw table
     assert cm.validate_map(hubspot, contract) == []
     out = cm.compile_map(hubspot, contract)
     sql = out["stg_crm__opportunity_stage_history.sql"]

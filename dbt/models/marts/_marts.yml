@@ -221,3 +221,65 @@ models:
             {
               expression: "(failure_rate is null or failure_rate between 0 and 1) and health_score between 0 and 100",
             }
+
+  - name: fct_stage_probability
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [snapshot_date, stage] }
+      - expression_is_true:
+          arguments:
+            { expression: "probability is null or probability between 0 and 1" }
+
+  - name: fct_deal_quarters
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [quarter_start, opportunity_id] }
+
+  - name: fct_pipeline_movement
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            {
+              combination_of_columns: [quarter_start, opportunity_id, category],
+            }
+      - expression_is_true:
+          arguments: { expression: "amount_usd >= 0" }
+    columns:
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  [
+                    start,
+                    created,
+                    moved_in,
+                    increased,
+                    decreased,
+                    moved_out,
+                    lost,
+                    won,
+                    end,
+                  ]
+
+  - name: fct_sales_forecast_month
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            {
+              combination_of_columns:
+                [close_month, owner_id, segment, lead_source],
+            }
+
+  - name: fct_sales_targets
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [quarter_start, rep_id] }
+      - expression_is_true:
+          arguments: { expression: "target_usd is null or target_usd >= 0" }
+
+  - name: fct_rep_quarter
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [quarter_start, rep_id] }

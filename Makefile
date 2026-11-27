@@ -81,9 +81,10 @@ generate-timed: env ## Full-scale generate + load must finish in under 5 minutes
 # psql runs inside the local data container; CI sets PSQL to a host psql client instead.
 PSQL ?= docker compose exec -T postgres-data psql -U $(DATA_DB_ADMIN_USER) -d $(DATA_DB_NAME)
 
-db-roles: env ## Create/refresh the transformer, bi_reader and conformance roles and grants
+db-roles: env ## Create/refresh the database roles, grants and the app schema
 	@$(PSQL) -q -v ON_ERROR_STOP=1 -v transformer_password='$(TRANSFORMER_PASSWORD)' \
 	  -v bi_reader_password='$(BI_READER_PASSWORD)' -v conformance_password='$(CONFORMANCE_PASSWORD)' \
+	  -v target_writer_password='$(TARGET_WRITER_PASSWORD)' \
 	  -f - < deploy/sql/roles.sql
 
 dbt-docs: ## Generate dbt docs (lineage graph) into dbt/target

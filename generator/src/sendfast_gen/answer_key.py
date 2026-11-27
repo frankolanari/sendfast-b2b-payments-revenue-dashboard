@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .answer_key_sales import sales_metrics
 from .raw import dirty_dest_currency
 from .world import World, add_months, month_end, month_start, opt, quarter_label
 
@@ -293,6 +294,8 @@ def compute(w: World) -> dict[str, Any]:
         "account's first won opportunity (missing, or no CRM match -> unknown). Median, not "
         "mean, so one very large account cannot decide the comparison.",
     }
+
+    m.update(sales_metrics(w, opps, metric))
 
     return {
         "meta": {

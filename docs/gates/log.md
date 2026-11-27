@@ -63,3 +63,16 @@ The owner approved, from a table shown in the session:
   October's true-up is not yet billed moves to Stage 7B.
 - The owner approved the required checks on `main`: `metabase` replaced by `dashboard`, and `web`
   and `e2e` added.
+
+## 2026-11-27 · Owner approval: two tests extended for Stage 7B (rule 1a)
+
+- `test_real_contract_has_every_plan_table`: the exact table list gains the deal history and sales
+  target tables.
+- `test_answer_key_has_every_golden_metric`: the exact metric list gains the 9 sales metrics.
+
+Both stay exact-match; nothing is removed or loosened. Applied.
+
+## 2026-11-27 · Owner approval: unsupported-table test (rule 1a)
+
+`test_unsupported_optional_table_compiles_typed_and_empty` now also marks `opportunity_history`
+unsupported, because it reads the same raw table as stage history. Its assertions are unchanged.

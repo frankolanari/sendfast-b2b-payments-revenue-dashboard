@@ -19,6 +19,10 @@ vars:
   at_risk_volume_drop: 0.5
   at_risk_failure_rate: 0.10
   at_risk_min_transactions: 20
+  first_quarter_start: "2025-01-01" # first quarter wholly inside the data window
+  target_growth_pct: 0.10 # default team baseline: recent average plus this (same as the generator)
+  target_floor_usd: 25000
+  target_rounding_usd: 5000
   activation_slow_days: 45 # slower than this from won to first payment = slow (Stage 3 story)
 
 models:

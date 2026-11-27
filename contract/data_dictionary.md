@@ -3,7 +3,7 @@
 
 # Data dictionary
 
-Schema contract version **2.0.0**. 15 canonical staging tables.
+Schema contract version **2.1.0**. 17 canonical staging tables.
 
 ## Conventions
 
@@ -16,7 +16,7 @@ Schema contract version **2.0.0**. 15 canonical staging tables.
 
 ## Tables
 
-- **CRM:** [`stg_crm__users`](#stg_crm__users), [`stg_crm__accounts`](#stg_crm__accounts), [`stg_crm__contacts`](#stg_crm__contacts), [`stg_crm__leads`](#stg_crm__leads), [`stg_crm__opportunities`](#stg_crm__opportunities), [`stg_crm__opportunity_stage_history`](#stg_crm__opportunity_stage_history)
+- **CRM:** [`stg_crm__users`](#stg_crm__users), [`stg_crm__accounts`](#stg_crm__accounts), [`stg_crm__contacts`](#stg_crm__contacts), [`stg_crm__leads`](#stg_crm__leads), [`stg_crm__opportunities`](#stg_crm__opportunities), [`stg_crm__opportunity_stage_history`](#stg_crm__opportunity_stage_history), [`stg_crm__opportunity_history`](#stg_crm__opportunity_history), [`stg_crm__sales_targets`](#stg_crm__sales_targets)
 - **Billing (Stripe-shaped):** [`stg_billing__customers`](#stg_billing__customers), [`stg_billing__subscriptions`](#stg_billing__subscriptions), [`stg_billing__invoices`](#stg_billing__invoices), [`stg_billing__invoice_lines`](#stg_billing__invoice_lines)
 - **Ledger:** [`stg_ledger__merchants`](#stg_ledger__merchants), [`stg_ledger__transactions`](#stg_ledger__transactions), [`stg_ledger__disputes`](#stg_ledger__disputes)
 - **Rates:** [`stg_rates__fx_rates`](#stg_rates__fx_rates), [`stg_rates__pricing_rates`](#stg_rates__pricing_rates)
@@ -142,6 +142,44 @@ Every stage an opportunity entered, including skips, backward moves and reopens.
 **Foreign keys**
 
 - `opportunity_id` → [`stg_crm__opportunities`](#stg_crm__opportunities).`opportunity_id`
+
+### stg_crm__opportunity_history
+
+Every value an opportunity's amount and close date have held, from creation to now.
+
+- **Grain:** one row per opportunity per field per change
+- **Primary key:** `opportunity_id`, `field`, `changed_at`
+- **Optional:** a source that can't provide this table emits it typed and empty.
+
+| Column | Type | Nullable | Allowed values | Description |
+| --- | --- | --- | --- | --- |
+| `opportunity_id` | text | no |  | Opportunity that changed. |
+| `field` | text | no | `amount`, `close_date` | Which value changed. |
+| `changed_at` | timestamptz | no |  | When the new value took effect. The first row of a field is its value at creation. |
+| `amount_usd` | numeric | yes |  | The new amount in USD, major units. Set when field is amount. |
+| `close_date` | date | yes |  | The new close date. Set when field is close_date. |
+
+**Foreign keys**
+
+- `opportunity_id` → [`stg_crm__opportunities`](#stg_crm__opportunities).`opportunity_id`
+
+### stg_crm__sales_targets
+
+Quarterly sales targets set per CRM user. Targets edited in the dashboard are stored separately.
+
+- **Grain:** one row per CRM user per quarter
+- **Primary key:** `owner_id`, `quarter_start`
+- **Optional:** a source that can't provide this table emits it typed and empty.
+
+| Column | Type | Nullable | Allowed values | Description |
+| --- | --- | --- | --- | --- |
+| `owner_id` | text | no |  | CRM user the target belongs to. |
+| `quarter_start` | date | no |  | First day of the calendar quarter. |
+| `target_usd` | numeric | no |  | Won amount expected from this user in the quarter, USD, major units. |
+
+**Foreign keys**
+
+- `owner_id` → [`stg_crm__users`](#stg_crm__users).`user_id`
 
 ## Billing (Stripe-shaped)
 

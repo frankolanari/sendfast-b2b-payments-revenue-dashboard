@@ -437,6 +437,50 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: compare the merged tree with the approved commit before tagging. Specific: none.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Start: deal history already half exists, and does not add up
+**Type:** surprise
+**What happened:** The generator already writes close-date changes to `deal_property_history`, but for 93 of 1,221 deals (69 open, 24 with the planted bad close date) the last recorded value is not the deal's current close date. Amounts have one row per deal and never change. The proposal's test (last history value equals the current value) would fail today, so the generator has to add the missing changes and amount revisions, from a new random stream.
+**Why it matters:** Slippage and pipeline movement would not reconcile on this history.
+**Generic vs specific (#skill):** generic: before building on a history table, check that it ends at the current state. Specific: HubSpot property history.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decisions: test extensions, flexible targets
+**Type:** decision
+**What happened:** The owner approved extending two exact-list tests (see docs/gates/log.md). Asked how targets should be seeded (team quota, or each rep's own history plus growth), the owner wants the flexibility to use either, with the individual basis as the default, and targets still changeable to any amount. The agent was asked to confirm its reading before going on.
+**Why it matters:** Targets need a basis choice as well as an amount, in the data, the storage and the screens.
+**Generic vs specific (#skill):** generic: offer a sensible default and let the manager override it. Specific: quarterly rep quotas.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decision: layered targets with editable growth
+**Type:** decision
+**What happened:** The agent first offered a choice between team-quota and individual targets. The owner pointed out that both are normally used together: a team target sets a baseline for everybody, and individual targets are then set higher or lower. The owner asked where the 10% growth came from; the agent had picked it as a placeholder with no source and said so (won value in the generated data was about 3% lower in the latest four quarters than in the four before). Decided: layered targets; 10% is acceptable as the default if it can be edited. Rep targets are stored as baseline plus adjustment so a baseline change moves everyone.
+**Options considered / pushback:** Pick one of two methods per rep; start growth at 0%.
+**Why it matters:** A default that the agent invents has to be labelled as invented and be editable.
+**Generic vs specific (#skill):** generic: layered defaults with overrides; state the source of every default. Specific: quarterly rep quotas.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Data layer built; sales numbers match two independent computations
+**Type:** milestone
+**What happened:** Contract 2.1.0 (deal history, sales targets), generator, HubSpot map, app schema with a write-only-targets role, marts and nine metric definitions. All 19 existing golden values are identical at both scales; the nine new ones match an answer key written separately in Python (28/28 at scale 1.0 and 0.1). Of 30 raw tables checked across both scales, only the deal history changed and the goals table is new; every earlier stage and close-date row is still there. Old rows for deal amounts now hold the value at creation. A target edit changes the view at once, survives a reload and rebuild, and the new role is refused outside its table.
+**Options considered / pushback:** Rep attainment is very uneven (0% to 593% in July to September 2026) because won deals are few and large; reported to the owner as a design point rather than tuned away.
+**Why it matters:** Writing the key without looking at the SQL makes agreement mean something.
+**Generic vs specific (#skill):** generic: fingerprint raw tables before changing a generator. Specific: pipeline movement categories.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner approval: a third test edit
+**Type:** decision
+**What happened:** Gate 2 failed on a compiler test that expected the raw history table to leave the sources when stage history is unsupported. The new deal history reads the same table. The owner chose to add one line to the test (mark both unsupported) over splitting the raw table.
+**Why it matters:** The assertion is unchanged; the test's setup follows the new map.
+**Generic vs specific (#skill):** generic: two canonical tables can share one raw table. Specific: HubSpot property history.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Gates 0-6 passed without linting the new files
+**Type:** surprise
+**What happened:** Gate 6 passed on the data work, then the commit hook refused it: style errors in the new SQL and Python. `make lint` runs on files git already tracks, so untracked files are never checked. The same thing caused a false pass at Stage 0. After staging the files, linting was clean and gates 0-6 passed again.
+**Why it matters:** A local gate can pass on code it never looked at; CI would have caught it only after a push.
+**Generic vs specific (#skill):** generic: stage new files before running a file-based lint gate. Specific: pre-commit's `--all-files`.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

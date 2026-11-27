@@ -48,3 +48,15 @@
         ) then 'internal'
     end
 {%- endmacro %}
+
+{# Sales targets are round numbers with a floor (the generator applies the same rule). #}
+{% macro round_target(amount) -%}
+    greatest(
+        {{ var("target_floor_usd") }},
+        floor(({{ amount }}) / {{ var("target_rounding_usd") }} + 0.5) * {{ var("target_rounding_usd") }}
+    )
+{%- endmacro %}
+
+{% macro quarter_of(d) -%}
+    cast(date_trunc('quarter', {{ d }}) as date)
+{%- endmacro %}

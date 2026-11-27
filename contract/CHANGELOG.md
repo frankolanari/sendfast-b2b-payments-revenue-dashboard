@@ -4,6 +4,11 @@ Every semantic change to `schema_contract.yml` bumps `contract_version` and adds
 Major: a column or table removed or renamed, a type or nullability tightened, an allowed value removed.
 Minor: a table, column or allowed value added, or a constraint loosened. Patch: descriptions only.
 
+## 2.1.0 · 2026-11-27
+
+- Added `stg_crm__opportunity_history`: every value of a deal's amount and close date, for slippage and pipeline movement. Optional.
+- Added `stg_crm__sales_targets`: quarterly targets per CRM user. Optional.
+
 ## 2.0.0 · 2026-11-24
 
 - **Breaking:** `stg_rates__pricing_rates.account_ref` (a CRM account) is replaced by `billing_customer_id` (a billing customer), and the primary key and foreign key follow it. Pricing lives with billing, so every customer's usage revenue can be computed even when the CRM match fails (about 2% of customers have no Stripe id and no domain in the CRM).

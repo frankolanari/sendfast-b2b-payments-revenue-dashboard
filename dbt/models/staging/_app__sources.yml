@@ -1,0 +1,9 @@
+# Data the dashboard itself writes (deploy/sql/roles.sql). Not synthetic and never reloaded.
+version: 2
+
+sources:
+  - name: app
+    schema: app
+    tables:
+      - name: sales_targets
+        description: Edits to sales targets made in the dashboard.
