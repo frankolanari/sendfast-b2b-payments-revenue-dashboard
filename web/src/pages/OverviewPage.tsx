@@ -5,6 +5,7 @@ import { ChartCard } from "@/charts/ChartCard";
 import { DataTable } from "@/charts/DataTable";
 import { ForecastChart } from "@/charts/ForecastChart";
 import { StatTile } from "@/charts/StatTile";
+import { TargetGauge } from "@/charts/TargetGauge";
 import { AccountLink } from "@/components/AccountLink";
 import { ChartFilter } from "@/components/ChartFilter";
 import { FilterBar } from "@/components/FilterBar";
@@ -196,6 +197,17 @@ export function OverviewPage() {
           name="Won against target"
           query={won.query}
           filter={filter("won", "Won against target")}
+          visual={(r) =>
+            r.attainment != null && (
+              <TargetGauge
+                value={num(r.attainment) * 100}
+                full={100}
+                suffix="%"
+                caption="of target"
+                ariaLabel={`Won: ${percent(r.attainment, 0)} of target`}
+              />
+            )
+          }
           value={(r) => (
             <>
               {currency(r.won_usd)}
@@ -207,7 +219,12 @@ export function OverviewPage() {
               )}
             </>
           )}
-          finding={(r) => attainmentFinding(r, narrowed(won.f))}
+          finding={(r) =>
+            // The gauge shows the share, so the finding says what it leaves to do.
+            r.attainment != null && !r.is_target_met
+              ? `${currency(r.remaining_usd)} left to win`
+              : attainmentFinding(r, narrowed(won.f))
+          }
           note={(r) =>
             `${plural(num(r.won_deals), "deal")} won, ${period(won.f).inline}${partial(won.f)}`
           }
@@ -216,6 +233,18 @@ export function OverviewPage() {
           name="Forecast against target"
           query={forecast.query}
           filter={filter("forecast", "Forecast against target")}
+          visual={(r) =>
+            r.forecast_attainment != null && (
+              <TargetGauge
+                value={num(r.forecast_attainment) * 100}
+                full={100}
+                suffix="%"
+                caption="of target"
+                color="var(--chart-2)"
+                ariaLabel={`Forecast: ${percent(r.forecast_attainment, 0)} of target`}
+              />
+            )
+          }
           value={(r) => (
             <>
               {currency(r.forecast_usd)}
@@ -230,7 +259,7 @@ export function OverviewPage() {
           finding={(r) =>
             r.target_usd == null
               ? attainmentFinding(r, narrowed(forecast.f))
-              : `${percent(r.forecast_attainment, 0)} of target if the pipeline lands as weighted`
+              : `${currency(Math.abs(num(r.forecast_gap_usd)))} ${num(r.forecast_gap_usd) < 0 ? "short of" : "above"} target${num(r.weighted_usd) ? " if the pipeline lands as weighted" : ", with nothing left in the pipeline"}`
           }
           note={() => trackRecordFinding(record.query.data?.[0])}
         />
@@ -238,11 +267,30 @@ export function OverviewPage() {
           name="Pipeline coverage"
           query={coverage.query}
           filter={filter("coverage", "Pipeline coverage")}
-          value={(r) => (r.is_target_met ? "Met" : multiple(r.coverage))}
-          finding={coverageFinding}
-          note={(r) =>
-            `${currency(r.open_usd)} open and not past due${r.remaining_usd != null ? `; ${currency(r.remaining_usd)} left to win` : ""}`
+          visual={(r) =>
+            !r.is_target_met &&
+            r.coverage != null && (
+              <TargetGauge
+                value={num(r.coverage)}
+                // Four times what is left fills the arc; more than that is simply full.
+                full={4}
+                decimals={1}
+                suffix="×"
+                caption="what is left"
+                ariaLabel={`Pipeline coverage: ${multiple(r.coverage)} what is left to win`}
+              />
+            )
           }
+          value={(r) =>
+            r.is_target_met ? "Met" : `${currency(r.open_usd)} open`
+          }
+          finding={coverageFinding}
+          note={(r) => {
+            if (r.is_target_met) return "Nothing left to cover";
+            return r.coverage != null
+              ? `Open and not past due, against ${currency(r.remaining_usd)} left to win. The arc is full at 4×.`
+              : "Open and not past due";
+          }}
         />
         <StatTile
           name="Win rate"

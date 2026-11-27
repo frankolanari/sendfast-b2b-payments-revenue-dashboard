@@ -544,6 +544,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: build one page end to end on the new filter model before converting the rest; look at it before calling it done. Specific: PGlite and pipeline pages still to come.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner decision: gauges on the target cards
+**Type:** decision
+**What happened:** The owner wanted more than one big number on the target cards and pointed to shadcn.io. The agent found the stats cards there are paid, proposed a bullet bar, ring or gauge, and recommended the bar. The owner chose the gauge, which the project already had installed. Three bugs showed up only in screenshots: all three centre labels stacked on one card (the kit leaves the gauge's host unpositioned), figures overlapping the title when no gauge was drawn, and a missing target reading as "$0 left to win" because Postgres `greatest()` skips nulls.
+**Why it matters:** Typecheck and 90 tests passed through all three.
+**Generic vs specific (#skill):** generic: screenshot each state (no data, filtered, met) of a new component; check null handling in `greatest`/`least`. Specific: shadcn.io gauge.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

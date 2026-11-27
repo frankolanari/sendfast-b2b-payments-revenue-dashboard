@@ -11,6 +11,7 @@ export function StatTile({
   finding,
   note,
   filter,
+  visual,
 }: {
   name: string;
   query: Pick<
@@ -21,8 +22,12 @@ export function StatTile({
   finding: (row: Row) => ReactNode;
   note?: (row: Row) => ReactNode;
   filter?: ReactNode;
+  /** A picture of the figure, above it (a gauge). Return null when there is nothing to draw. */
+  visual?: (row: Row) => ReactNode;
 }) {
   const row = query.data?.[0] ?? {};
+  // Centred under a gauge; laid out like any other figure when there is none to draw.
+  const picture = query.data ? visual?.(row) : null;
   return (
     <section className="shadow-card flex flex-col rounded-xl border bg-card p-5">
       <div className="flex items-start justify-between gap-2">
@@ -43,15 +48,24 @@ export function StatTile({
         </p>
       ) : (
         <>
+          {picture}
           {/* No tabular-nums: Cal Sans makes the decimal point full-width under it. */}
-          <div className="mt-2 font-display text-4xl tracking-tight">
+          <div
+            className={`font-display tracking-tight ${picture ? "-mt-4 text-center text-3xl" : "mt-2 text-4xl"}`}
+          >
             {value(row)}
           </div>
-          <p className="mt-1 text-sm font-medium text-ink-secondary">
+          <p
+            className={`mt-1 text-sm font-medium text-ink-secondary ${picture ? "text-center" : ""}`}
+          >
             {finding(row)}
           </p>
           {note && (
-            <p className="mt-0.5 text-xs text-muted-foreground">{note(row)}</p>
+            <p
+              className={`mt-0.5 text-xs text-muted-foreground ${picture ? "text-center" : ""}`}
+            >
+              {note(row)}
+            </p>
           )}
         </>
       )}

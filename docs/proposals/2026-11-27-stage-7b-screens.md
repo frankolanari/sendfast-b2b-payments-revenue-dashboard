@@ -40,6 +40,9 @@ Open: choices 4, 5 and 6, whether a set target carries into later quarters, and 
 the same view SQL as the marts, with edits kept in that browser. No server, and no calculation
 rewritten outside the database.
 
+**Target cards** (owner, 2026-11-27): a gauge on won, forecast and coverage. Open: an "expected
+by today" marker and six-month trend lines on the other three cards.
+
 **Two levels.**
 
 - A general filter applies to every chart on the page.
