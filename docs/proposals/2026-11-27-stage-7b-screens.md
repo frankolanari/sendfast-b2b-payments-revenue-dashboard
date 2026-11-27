@@ -5,6 +5,30 @@ the current full-scale synthetic data, as of Oct 31, 2026.
 
 Every chart keeps the same order: short name, finding, small note.
 
+## Filters (owner's note, 2026-11-27; not yet designed in detail)
+
+This replaces choice 1 below and the "Controls" lines under each page.
+
+**One period control.** It defaults to dates and can be switched to week, month, quarter or year,
+then a value picked (for example Q1, Q2, Q3). The choice sets the start and end of the current
+period. The labels needn't say "from" and "to".
+
+**Two levels.**
+
+- A general filter applies to every chart on the page.
+- Each chart also has its own filter: a different period and the other filters relevant to it.
+- A chart with its own filter stops following the general one.
+- Clearing it returns the chart to the general filter at once.
+
+**Speed.** Switching back must feel instant. Results already fetched are kept in the browser
+(the app already caches them for the visit), so returning to the general filter needs no new query.
+
+**To settle before building**
+
+- What a target means for a week, a month or a year, since targets are quarterly.
+- Which periods the static demo holds: it can only show combinations prepared in advance.
+- Which filters each chart offers. Some figures are "as of today" and take no period.
+
 ## Overview (new, opens by default)
 
 Controls: quarter (default Q4 2026), segment, lead source, rep.

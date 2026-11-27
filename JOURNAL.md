@@ -495,6 +495,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: backtest a forecast before putting it on a dashboard. Specific: stage-weighted pipeline.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner note: one period control, and a filter per chart
+**Type:** decision
+**What happened:** While reviewing the screen proposal, the owner noted: a period control that defaults to dates and can switch to week, month, quarter or year; a general filter for the page plus each chart's own filter, which detaches that chart until cleared and returns instantly. Noted only; answers to the proposal's questions are still to come, and nothing is built.
+**Why it matters:** Replaces the proposed quarter picker and touches every chart, the static demo and what a target means for a non-quarter period.
+**Generic vs specific (#skill):** generic: page-level filters with per-chart overrides. Specific: quarterly targets.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
