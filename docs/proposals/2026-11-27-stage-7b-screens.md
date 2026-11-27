@@ -13,10 +13,10 @@ This replaces choice 1 below and the "Controls" lines under each page.
 then a value picked (for example Q1, Q2, Q3). The choice sets the start and end of the current
 period. The labels needn't say "from" and "to".
 
-**Weeks** (owner, 2026-11-27; open). The reader chooses the day a week starts on, so weekly
-reports can use their own brackets, worked month by month. To settle: whether a week that crosses
-two months stays whole (recommended: seven days, counted in the month it starts in) or is cut at
-the month's edge. Revenue and retention are monthly figures and cannot be shown by week.
+**Weeks** (owner, 2026-11-27). The reader picks the **date week 1 starts**; each week is the next
+seven days. Starting Oct 1: week 1 is Oct 1–7, week 2 Oct 8–14, and so on, worked month by month.
+Open: what happens to the days left after week 4 (Oct 29–31). Revenue and retention are monthly
+figures and cannot be shown by week.
 
 **Two levels.**
 
