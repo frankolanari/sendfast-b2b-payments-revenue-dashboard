@@ -19,7 +19,7 @@ import { bps, count, currency, days, month, percent } from "@/lib/format";
 import {
   cardParams,
   ignoredFilters,
-  PERIODS,
+  periodOf,
   useCrossFilter,
   useFilters,
 } from "@/state/filters";
@@ -69,7 +69,8 @@ export function RevenuePage() {
   const cross = useCrossFilter();
   const p = (slug: CardSlug) => cardParams(slug, f);
   const skip = (...slugs: CardSlug[]) => ignoredFilters(slugs, f);
-  const periodLabel = PERIODS[f.period].label;
+  const periodLabel = periodOf(f).label;
+  const periodText = periodOf(f).inline;
   const bridgePeriod = f.period === "all" ? "Last 12 months" : periodLabel;
 
   const byMonth = useCard("revenue_by_month", p("revenue_by_month"));
@@ -131,7 +132,7 @@ export function RevenuePage() {
           label="Take rate"
           column="take_rate"
           format={(v) => bps(v)}
-          note={`Net revenue / payment volume, ${periodLabel.toLowerCase()}`}
+          note={`Net revenue / payment volume, ${periodText}`}
         />
         <KpiTile
           slug="platform_mrr"
@@ -163,7 +164,7 @@ export function RevenuePage() {
         <ChartCard
           name="Monthly net revenue"
           insight={trendI.title}
-          note={`Net revenue per month, by component, ${periodLabel.toLowerCase()}`}
+          note={`Net revenue per month, by component, ${periodText}`}
           query={byMonth}
         >
           <BarBreakdown
@@ -270,7 +271,7 @@ export function RevenuePage() {
         <ChartCard
           name="Churn by activation speed"
           insight={churnI.title}
-          note={`Accounts live in the data window; slow = more than 45 days from won to first payment. Median activation: ${activation.data?.[0]?.activation_days != null ? days(activation.data[0].activation_days) : "–"} for deals won ${periodLabel.toLowerCase()}`}
+          note={`Accounts live in the data window; slow = more than 45 days from won to first payment. Median activation: ${activation.data?.[0]?.activation_days != null ? days(activation.data[0].activation_days) : "–"} for deals won ${periodText}`}
           query={churn}
           ignores={skip("churn_by_activation_speed")}
         >

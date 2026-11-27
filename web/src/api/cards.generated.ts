@@ -532,6 +532,17 @@ export const cards = {
     ],
     "required": []
   },
+  "reps_below_target": {
+    "name": "Reps forecast below target",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "owner_id"
+    ],
+    "required": []
+  },
   "revenue_at_risk": {
     "name": "Revenue at risk (USD)",
     "collection": "Risk",

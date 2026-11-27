@@ -23,7 +23,7 @@ import { count, currency, month, percent } from "@/lib/format";
 import {
   cardParams,
   ignoredFilters,
-  PERIODS,
+  periodOf,
   useCrossFilter,
   useFilters,
 } from "@/state/filters";
@@ -33,7 +33,8 @@ export function RiskPage() {
   const cross = useCrossFilter();
   const p = (slug: CardSlug) => cardParams(slug, f);
   const skip = (...slugs: CardSlug[]) => ignoredFilters(slugs, f);
-  const periodLabel = PERIODS[f.period].label;
+  const periodLabel = periodOf(f).label;
+  const periodText = periodOf(f).inline;
   // Month-based cards fall back to their fixed default month (Oct 2026) on "All time".
   const asOfMonth = month(p("health_mix").date_to ?? "2026-10-31");
   const snapshot = `Status in ${asOfMonth} (the period's last month)`;
@@ -205,7 +206,7 @@ export function RiskPage() {
         <ChartCard
           name="Failure rate by corridor"
           insight={corridorI.title}
-          note={`Failed share of all payments per month, ${periodLabel.toLowerCase()}. ${focus ? `${focus} in orange; ` : ""}hover for the others, click to filter.`}
+          note={`Failed share of all payments per month, ${periodText}. ${focus ? `${focus} in orange; ` : ""}hover for the others, click to filter.`}
           query={corridors}
         >
           <TrendLine
@@ -222,7 +223,7 @@ export function RiskPage() {
         <ChartCard
           name="Corridor and rail failures"
           insight={railI.title}
-          note={`Failure rate for each corridor on each payment rail, ${periodLabel.toLowerCase()}. Click a corridor to filter.`}
+          note={`Failure rate for each corridor on each payment rail, ${periodText}. Click a corridor to filter.`}
           query={rails}
         >
           <RateMatrix
@@ -237,7 +238,7 @@ export function RiskPage() {
         <ChartCard
           name="Revenue concentration"
           insight={topI.title}
-          note={`Top 10 accounts by net revenue, ${periodLabel.toLowerCase()}`}
+          note={`Top 10 accounts by net revenue, ${periodText}`}
           query={top}
           ignores={skip("top_accounts")}
         >
@@ -281,7 +282,7 @@ export function RiskPage() {
         <ChartCard
           name="Disputes and returns"
           insight={disputeI.title}
-          note={`Disputes and returns opened each month, ${periodLabel.toLowerCase()}`}
+          note={`Disputes and returns opened each month, ${periodText}`}
           query={disputes}
         >
           <BarBreakdown

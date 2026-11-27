@@ -32,6 +32,7 @@ export function ChartCard({
   className,
   ignores,
   actions,
+  filter,
   children,
 }: {
   /** What the chart is, in a few words: "Sales funnel". */
@@ -50,6 +51,8 @@ export function ChartCard({
   ignores?: string[];
   /** Controls that change how this chart reads (e.g. Group by). */
   actions?: ReactNode;
+  /** The chart's own filter (components/ChartFilter). */
+  filter?: ReactNode;
   children: ReactNode;
 }) {
   const [showData, setShowData] = useState(false);
@@ -66,29 +69,32 @@ export function ChartCard({
       <header className="mb-4">
         <div className="flex items-start justify-between gap-3">
           <h2 className="font-display text-xl tracking-tight">{name}</h2>
-          {rows.length > 0 && (
-            <div className="flex shrink-0 gap-1">
-              <button
-                type="button"
-                aria-pressed={showData}
-                aria-label={`${showData ? "Show chart" : "Show data"}: ${name}`}
-                onClick={() => setShowData((v) => !v)}
-                className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-ink-secondary hover:bg-foreground/10 hover:text-foreground aria-pressed:bg-foreground/10"
-              >
-                <Table2 className="size-3.5" aria-hidden />
-                {showData ? "Chart" : "Data"}
-              </button>
-              <button
-                type="button"
-                aria-label={`Download ${name} as CSV`}
-                title="Download CSV"
-                onClick={() => downloadCsv(name, rows)}
-                className="grid size-7 place-items-center rounded-lg text-ink-secondary hover:bg-foreground/10 hover:text-foreground"
-              >
-                <Download className="size-3.5" aria-hidden />
-              </button>
-            </div>
-          )}
+          <div className="flex shrink-0 gap-1">
+            {filter}
+            {rows.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  aria-pressed={showData}
+                  aria-label={`${showData ? "Show chart" : "Show data"}: ${name}`}
+                  onClick={() => setShowData((v) => !v)}
+                  className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-ink-secondary hover:bg-foreground/10 hover:text-foreground aria-pressed:bg-foreground/10"
+                >
+                  <Table2 className="size-3.5" aria-hidden />
+                  {showData ? "Chart" : "Data"}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Download ${name} as CSV`}
+                  title="Download CSV"
+                  onClick={() => downloadCsv(name, rows)}
+                  className="grid size-7 place-items-center rounded-lg text-ink-secondary hover:bg-foreground/10 hover:text-foreground"
+                >
+                  <Download className="size-3.5" aria-hidden />
+                </button>
+              </>
+            )}
+          </div>
         </div>
         {query.isPending ? (
           <span

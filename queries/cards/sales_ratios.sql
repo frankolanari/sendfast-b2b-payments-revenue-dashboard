@@ -62,6 +62,9 @@ select
     c.sales_cycle_days,
     p.sales_cycle_days as previous_sales_cycle_days,
     c.deal_size_usd,
-    p.deal_size_usd as previous_deal_size_usd
+    p.deal_size_usd as previous_deal_size_usd,
+    c.win_rate - p.win_rate as win_rate_change,
+    c.sales_cycle_days - p.sales_cycle_days as sales_cycle_change_days,
+    c.deal_size_usd - p.deal_size_usd as deal_size_change_usd
 from measured as c
 inner join measured as p on c.span = 'current' and p.span = 'previous'

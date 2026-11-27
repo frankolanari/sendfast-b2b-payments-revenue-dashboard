@@ -4,6 +4,7 @@ import { useState, type MouseEvent } from "react";
 import { applyTheme, saveTheme, storedTheme } from "@/design/theme";
 import type { Mode } from "@/design/tokens";
 import { AccountPage } from "@/pages/AccountPage";
+import { OverviewPage } from "@/pages/OverviewPage";
 import { PipelinePage } from "@/pages/PipelinePage";
 import { RiskPage } from "@/pages/RiskPage";
 import { RevenuePage } from "@/pages/RevenuePage";
@@ -14,6 +15,7 @@ const queryClient = new QueryClient({
 });
 
 const PAGES = [
+  { path: "/overview", label: "Overview", title: "Overview" },
   { path: "/pipeline", label: "Pipeline & funnel", title: "Pipeline & funnel" },
   {
     path: "/revenue",
@@ -114,7 +116,9 @@ export function App() {
         <main id="main" className="mx-auto max-w-6xl px-4 pb-16 pt-8">
           <h1 className="font-display text-5xl tracking-tight">{page.title}</h1>
           <div className="mt-6">
-            {page.path === "/revenue" ? (
+            {page.path === "/overview" ? (
+              <OverviewPage />
+            ) : page.path === "/revenue" ? (
               <RevenuePage />
             ) : page.path === "/risk" ? (
               <RiskPage />

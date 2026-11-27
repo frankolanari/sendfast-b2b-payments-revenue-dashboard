@@ -28,7 +28,7 @@ import { AccountLink } from "@/components/AccountLink";
 import {
   cardParams,
   ignoredFilters,
-  PERIODS,
+  periodOf,
   useCrossFilter,
   useFilters,
 } from "@/state/filters";
@@ -46,7 +46,8 @@ export function PipelinePage() {
   const [f, set] = useFilters();
   const p = (slug: CardSlug) => cardParams(slug, f);
   const skip = (...slugs: CardSlug[]) => ignoredFilters(slugs, f);
-  const periodLabel = PERIODS[f.period].label;
+  const periodLabel = periodOf(f).label;
+  const periodText = periodOf(f).inline;
 
   const funnel = useCard("lead_funnel", p("lead_funnel"));
   const ageing = useCard("pipeline_ageing", p("pipeline_ageing"));
@@ -196,7 +197,7 @@ export function PipelinePage() {
           label="Win rate"
           column="win_rate"
           format={(v) => percent(v)}
-          note={`Deals closed, ${periodLabel.toLowerCase()}`}
+          note={`Deals closed, ${periodText}`}
         />
         <KpiTile
           slug="sales_cycle"
@@ -221,7 +222,7 @@ export function PipelinePage() {
           label="Leads to opportunity"
           column="conversion_rate"
           format={(v) => percent(v)}
-          note={`Leads created, ${periodLabel.toLowerCase()}`}
+          note={`Leads created, ${periodText}`}
         />
       </section>
 
@@ -229,7 +230,7 @@ export function PipelinePage() {
         <ChartCard
           name="Sales funnel"
           insight={funnelI.title}
-          note={`Leads created, ${periodLabel.toLowerCase()}, followed to their deals. Under each step: what leaked there. Hover a step for more.`}
+          note={`Leads created, ${periodText}, followed to their deals. Under each step: what leaked there. Hover a step for more.`}
           query={funnel}
           isEmpty={!leads}
         >
@@ -363,7 +364,7 @@ export function PipelinePage() {
         <ChartCard
           name="Sales velocity"
           insight={velocityI.title}
-          note={`Open deals today × average won deal × win rate ÷ sales cycle. The last three come from deals closed ${periodLabel.toLowerCase()}. Group figures don't add up to the total.`}
+          note={`Open deals today × average won deal × win rate ÷ sales cycle. The last three come from deals closed ${periodText}. Group figures don't add up to the total.`}
           query={velocity}
           actions={
             <GroupBy
@@ -391,7 +392,7 @@ export function PipelinePage() {
         <ChartCard
           name="Deal outcomes"
           insight={outcomeI.title}
-          note={`Deals created, ${periodLabel.toLowerCase()}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()} and where they ended up. Click a card below to focus on it.${leakNote(outcomeI.highlight, GATES)}`}
+          note={`Deals created, ${periodText}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()} and where they ended up. Click a card below to focus on it.${leakNote(outcomeI.highlight, GATES)}`}
           query={outcomes}
           isEmpty={outcomes.data !== undefined && !outcomeGroups.length}
           actions={
@@ -467,7 +468,7 @@ export function PipelinePage() {
         <ChartCard
           name="Pipeline created by month"
           insight={monthI.title}
-          note={`Pipeline created per month, by lead source, ${periodLabel.toLowerCase()}`}
+          note={`Pipeline created per month, by lead source, ${periodText}`}
           query={byMonth}
         >
           <BarBreakdown
@@ -514,7 +515,7 @@ export function PipelinePage() {
         <ChartCard
           name="Win rate by lead source"
           insight={winI.title}
-          note={`Won / closed deals by lead source, closed ${periodLabel.toLowerCase()}`}
+          note={`Won / closed deals by lead source, closed ${periodText}`}
           query={winBySource}
         >
           <BarBreakdown
@@ -538,7 +539,7 @@ export function PipelinePage() {
         <ChartCard
           name="Time in stage"
           insight={stageI.title}
-          note={`Median days in each stage, for stages entered ${periodLabel.toLowerCase()}`}
+          note={`Median days in each stage, for stages entered ${periodText}`}
           query={stageDays}
         >
           <BarBreakdown
@@ -597,7 +598,7 @@ export function PipelinePage() {
               ? "The 100 largest deals in this view"
               : `${count(deals.data?.length ?? 0)} deals in this view, largest first`
           }
-          note={`The deals behind the charts: created ${periodLabel.toLowerCase()}, matching your filters. Open an account for its full story.`}
+          note={`The deals behind the charts: created ${periodText}, matching your filters. Open an account for its full story.`}
           query={deals}
         >
           <DataTable

@@ -537,6 +537,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: end a long design discussion with a short yes-or-no list. Specific: none.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Overview on the live preview, with the new filters
+**Type:** milestone
+**What happened:** The Overview page, the period control (dates, week, month, quarter, year), per-chart filters and the basis switch are live on :5174. Target settings now carry into later quarters. The scorecard query first took 2.04 s (limit 2 s): the database's row estimates for generated date lists triggered just-in-time compilation; storing the date lists as tables brought it to under 0.5 s. A first screenshot showed the target line and the weighted-pipeline bars in nearly the same orange; the line is now white. Not yet done: Team, the other pages' changes, the static demo and the page checks.
+**Why it matters:** The filter pattern is in place before it is repeated across the other pages.
+**Generic vs specific (#skill):** generic: build one page end to end on the new filter model before converting the rest; look at it before calling it done. Specific: PGlite and pipeline pages still to come.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

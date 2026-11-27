@@ -1,7 +1,6 @@
 /** Insight titles for Pipeline & funnel. Pure functions of the card rows; unit-tested. */
 import type { Row } from "@/api/useCard";
 import { currency, days, percent } from "@/lib/format";
-import type { PeriodKey } from "@/state/filters";
 import {
   cap,
   inPeriod,
@@ -69,11 +68,11 @@ export function topPerformer(groups: Row[]): Row | undefined {
  */
 export function outcomeInsight(
   groups: Row[],
-  period: PeriodKey,
+  period: string,
   focus?: string,
 ): Insight {
   const t = totals(groups);
-  if (!t.deals) return { title: `No deals were created ${inPeriod[period]}` };
+  if (!t.deals) return { title: `No deals were created ${inPeriod(period)}` };
   const picked =
     groups.find((r) => r.grp === focus) ??
     (groups.length === 1 ? groups[0] : undefined);
@@ -88,7 +87,7 @@ export function outcomeInsight(
   }
   const best = topPerformer(groups);
   if (!best)
-    return { title: `No deals created ${inPeriod[period]} have been won yet` };
+    return { title: `No deals created ${inPeriod(period)} have been won yet` };
   const tied =
     knownGroups(groups).filter((r) => num(r.won) === num(best.won)).length > 1;
   const open =
@@ -116,25 +115,25 @@ export function leakNote(
 export function pipelineByMonthInsight(
   rows: Row[],
   sources: readonly string[],
-  period: PeriodKey,
+  period: string,
 ): Insight {
   const sums = sources
     .map((s) => ({ source: s, usd: rows.reduce((a, r) => a + num(r[s]), 0) }))
     .filter((x) => x.usd > 0);
   const total = sums.reduce((a, x) => a + x.usd, 0);
-  if (!total) return { title: `No new pipeline ${inPeriod[period]}` };
+  if (!total) return { title: `No new pipeline ${inPeriod(period)}` };
   if (sums.length === 1)
     return {
-      title: `${cap(sums[0].source)} brought ${currency(total)} of new pipeline ${inPeriod[period]}`,
+      title: `${cap(sums[0].source)} brought ${currency(total)} of new pipeline ${inPeriod(period)}`,
     };
   const ranked = sums
     .filter((x) => x.source !== "unknown")
     .sort((a, b) => b.usd - a.usd);
   const top = ranked[0];
   if (!top)
-    return { title: `${currency(total)} of new pipeline ${inPeriod[period]}` };
+    return { title: `${currency(total)} of new pipeline ${inPeriod(period)}` };
   return {
-    title: `${cap(top.source)} brings the most new pipeline: ${currency(top.usd)} of ${currency(total)} ${inPeriod[period]}`,
+    title: `${cap(top.source)} brings the most new pipeline: ${currency(top.usd)} of ${currency(total)} ${inPeriod(period)}`,
   };
 }
 
@@ -187,19 +186,19 @@ export function biggestLeak(rows: Row[]): Row | undefined {
 }
 
 /** Lead -> won funnel with leakage: leads created in the period, followed to their deals. */
-export function leadFunnelInsight(rows: Row[], period: PeriodKey): Insight {
+export function leadFunnelInsight(rows: Row[], period: string): Insight {
   const at = (rank: number, key = "reached") =>
     num(rows.find((r) => num(r.stage_rank) === rank)?.[key]);
   const leads = at(0);
-  if (!leads) return { title: `No leads were created ${inPeriod[period]}` };
+  if (!leads) return { title: `No leads were created ${inPeriod(period)}` };
   const deals = at(1);
   const won = at(5);
   if (leads < MIN_SAMPLE)
     return {
-      title: `Only ${plural(leads, "lead")} created ${inPeriod[period]}: ${deals} became deals, ${won} won so far`,
+      title: `Only ${plural(leads, "lead")} created ${inPeriod(period)}: ${deals} became deals, ${won} won so far`,
     };
   const open = [1, 2, 3, 4].reduce((a, k) => a + at(k, "open_here"), 0);
-  const noDeal = `${percent((leads - deals) / leads, 0)} of leads created ${inPeriod[period]} have no deal`;
+  const noDeal = `${percent((leads - deals) / leads, 0)} of leads created ${inPeriod(period)} have no deal`;
   if (deals && open / deals > STILL_OPEN_SHARE)
     return {
       title: `${noDeal}; ${percent(open / deals, 0)} of the deals are still open`,

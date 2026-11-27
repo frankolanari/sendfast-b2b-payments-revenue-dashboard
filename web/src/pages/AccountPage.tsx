@@ -20,7 +20,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { cap, num } from "@/insights/common";
 import { accountInsight } from "@/insights/risk";
 import { count, currency, day, days, month, percent } from "@/lib/format";
-import { cardParams, PERIODS, useFilters } from "@/state/filters";
+import { cardParams, periodOf, useFilters } from "@/state/filters";
 
 /** The largest customer: the page needs an account to show before one is picked. */
 export const DEFAULT_ACCOUNT = "10000006";
@@ -59,7 +59,7 @@ export function AccountPage() {
   const [f, set] = useFilters();
   const id = f.account ?? DEFAULT_ACCOUNT;
   const p = (slug: CardSlug) => cardParams(slug, f, { account_id: id });
-  const periodLabel = PERIODS[f.period].label;
+  const periodText = periodOf(f).inline;
 
   const accounts = useCard("filter_accounts", {});
   const profile = useCard("account_profile", p("account_profile"));
@@ -159,7 +159,7 @@ export function AccountPage() {
           name="Net revenue"
           insight={
             revenueTotal
-              ? `${currency(revenueTotal)} of net revenue, ${periodLabel.toLowerCase()}`
+              ? `${currency(revenueTotal)} of net revenue, ${periodText}`
               : "No revenue in this period"
           }
           note="Per month, by component"
@@ -199,7 +199,7 @@ export function AccountPage() {
               ? `${currency(volumeTotal)} across ${corridors.length} corridor${corridors.length === 1 ? "" : "s"}`
               : "No payments in this period"
           }
-          note={`By corridor and month, ${periodLabel.toLowerCase()}`}
+          note={`By corridor and month, ${periodText}`}
           query={volume}
         >
           <TrendLine

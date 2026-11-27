@@ -1,7 +1,7 @@
 /** Rules every chart title follows (owner, 2026-11-25: titles must hold under any filter). */
 import type { Row } from "@/api/useCard";
 import { toNumber } from "@/lib/format";
-import type { PeriodKey } from "@/state/filters";
+import { resolvePeriod } from "@/lib/period";
 
 /** A group needs at least this many records before it is compared or ranked. */
 export const MIN_SAMPLE = 10;
@@ -44,12 +44,8 @@ export const median = (xs: number[]) => {
 };
 
 /** The period as it reads inside a sentence. */
-export const inPeriod: Record<PeriodKey, string> = {
-  t12: "in the last 12 months",
-  sep2026: "in Sep 2026",
-  y2025: "in 2025",
-  all: "across all time",
-};
+export const inPeriod = (key: string): string =>
+  resolvePeriod(key)?.phrase ?? "in this period";
 
 export const plural = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;

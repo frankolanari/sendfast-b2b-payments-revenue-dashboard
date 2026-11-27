@@ -50,6 +50,7 @@ select
     (s.won_usd + s.weighted_usd) / nullif(t.target_usd, 0) as forecast_attainment,
     s.open_usd / nullif(greatest(t.target_usd - s.won_usd, 0), 0) as coverage,
     s.won_usd >= t.target_usd as is_target_met,
+    greatest(t.target_usd - s.won_usd, 0) as remaining_usd,
     t.seeded_target_usd,
     s.open_usd / nullif(greatest(t.seeded_target_usd - s.won_usd, 0), 0) as seeded_coverage
 from sales as s

@@ -11,7 +11,9 @@ select
     stage,
     close_date,
     close_date_moves,
-    amount_usd
+    amount_usd,
+    count(*) over (partition by is_past_due) as reason_deals,
+    sum(amount_usd) over (partition by is_past_due) as reason_usd
 from analytics.fct_deal_forecast
 where (
     is_past_due

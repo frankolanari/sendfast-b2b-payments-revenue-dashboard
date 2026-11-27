@@ -11,21 +11,33 @@ with forecast as (
   [[ and lead_source = {{lead_source}} ]]
   [[ and owner_id = {{owner_id}} ]]
     group by quarter_start
+),
+quarters as (
+    select
+        f.quarter_start,
+        f.forecast_at_start_usd,
+        coalesce(sum(d.won_usd), 0) as won_usd,
+        coalesce(sum(d.won_usd), 0) / nullif(f.forecast_at_start_usd, 0) - 1 as miss_share
+    from forecast as f
+    left join (
+        select *
+        from analytics.fct_deal_forecast
+        where is_won
+          [[ and segment = {{segment}} ]]
+          [[ and lead_source = {{lead_source}} ]]
+          [[ and owner_id = {{owner_id}} ]]
+    ) as d
+        on d.close_date >= f.quarter_start and d.close_date < f.quarter_start + interval '3 months'
+    group by f.quarter_start, f.forecast_at_start_usd
 )
 select
-    f.quarter_start,
-    f.forecast_at_start_usd,
-    coalesce(sum(d.won_usd), 0) as won_usd,
-    coalesce(sum(d.won_usd), 0) / nullif(f.forecast_at_start_usd, 0) - 1 as miss_share
-from forecast as f
-left join (
-    select *
-    from analytics.fct_deal_forecast
-    where is_won
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
-  [[ and owner_id = {{owner_id}} ]]
-) as d
-    on d.close_date >= f.quarter_start and d.close_date < f.quarter_start + interval '3 months'
-group by f.quarter_start, f.forecast_at_start_usd
-order by f.quarter_start
+    quarter_start,
+    forecast_at_start_usd,
+    won_usd,
+    miss_share,
+    count(miss_share) over () as quarters,
+    count(*) filter (where miss_share < 0) over () as quarters_below,
+    -max(miss_share) filter (where miss_share < 0) over () as smallest_shortfall,
+    -min(miss_share) filter (where miss_share < 0) over () as largest_shortfall
+from quarters
+order by quarter_start
