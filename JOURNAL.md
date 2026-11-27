@@ -523,6 +523,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: separate what-if from saved settings. Specific: sales targets.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7B · Owner decision: PGlite for the static demo
+**Type:** decision
+**What happened:** The owner asked for a light database so targets can be edited in the static demo, then why not the project's Postgres. Approved PGlite (Postgres in the browser), while saying the agent's explanation had not made sense.
+**Why it matters:** The short version that should have come first: a published page cannot reach a database on the owner's computer, so the demo carries a small one of its own.
+**Generic vs specific (#skill):** generic: lead with one plain sentence of reason, not a comparison table. Specific: none.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
