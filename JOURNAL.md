@@ -431,6 +431,12 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: a renamed CI job blocks merges until branch protection is renamed too. Specific: none.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7 · Gate 7 passed: merged and tagged
+**Type:** gate-pass
+**What happened:** PR #9 merged with 10/10 required checks green on `0be7c7a`; the merged tree matches that commit; tagged `gate-7` on `b625fd0`. Stage 7B branch opened.
+**Generic vs specific (#skill):** generic: compare the merged tree with the approved commit before tagging. Specific: none.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
@@ -472,4 +478,4 @@ _(Your own words, any time. Rough is fine.)_
 | 4 Transformations | 2026-11-24 | 2026-11-24 | 4 | reserved word, sqlfluff macros, version-pinned tests |
 | 5 Golden numbers | 2026-11-24 | 2026-11-24 | 1 | 17/19 then 19/19 after the owner-approved key change |
 | 6 Metabase | 2026-11-24 | 2026-11-24 | 2 | stale API key within one make run; activation clipped by the window |
-| 7 Front end | 2026-11-24 | pending sign-off | 3, then passed | e2e picked up by unit runner; two slow-laptop timeouts; Metabase removed |
+| 7 Front end | 2026-11-24 | 2026-11-27 | 3, then passed | e2e picked up by unit runner; two slow-laptop timeouts; Metabase removed |
