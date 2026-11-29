@@ -106,9 +106,9 @@ select
     target_usd,
     seeded_target_usd,
     is_target_edited,
-    won_usd / nullif(target_usd, 0) as attainment,
-    open_usd / nullif(greatest(target_usd - won_usd, 0), 0) as coverage,
+    analytics.attainment(won_usd, target_usd) as attainment,
+    analytics.coverage(open_usd, target_usd, won_usd) as coverage,
     won_usd >= target_usd as is_target_met,
-    won_usd / nullif(seeded_target_usd, 0) as seeded_attainment,
-    open_usd / nullif(greatest(seeded_target_usd - won_usd, 0), 0) as seeded_coverage
+    analytics.attainment(won_usd, seeded_target_usd) as seeded_attainment,
+    analytics.coverage(open_usd, seeded_target_usd, won_usd) as seeded_coverage
 from combined

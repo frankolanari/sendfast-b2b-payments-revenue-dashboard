@@ -116,8 +116,8 @@ scored as (
         net_revenue_usd,
         avg_volume_prev_3m_usd,
         avg_revenue_prev_3m_usd,
-        case when txn_count > 0 then failed_count * 1.0 / txn_count end as failure_rate,
-        case when succeeded_count > 0 then disputes_opened * 1.0 / succeeded_count end as dispute_rate,
+        analytics.failure_rate(failed_count, txn_count) as failure_rate,
+        analytics.dispute_rate(disputes_opened, succeeded_count) as dispute_rate,
         volume_usd / nullif(avg_volume_prev_3m_usd, 0) as volume_trend,
         live_date < cast(month_start - interval '3 months' as date)
         and (contract_end_date is null or contract_end_date > cast(month_start + interval '1 month - 1 day' as date))
@@ -125,14 +125,14 @@ scored as (
             (avg_volume_prev_3m_usd > 0 and volume_usd < {{ var("at_risk_volume_drop") }} * avg_volume_prev_3m_usd)
             or (
                 txn_count >= {{ var("at_risk_min_transactions") }}
-                and failed_count * 1.0 / nullif(txn_count, 0) > {{ var("at_risk_failure_rate") }}
+                and analytics.failure_rate(failed_count, txn_count) > {{ var("at_risk_failure_rate") }}
             )
         ) as is_at_risk,
         -- Why an at-risk account is at risk (the same two tests as above).
         avg_volume_prev_3m_usd > 0 and volume_usd < {{ var("at_risk_volume_drop") }} * avg_volume_prev_3m_usd
             as is_volume_down,
         txn_count >= {{ var("at_risk_min_transactions") }}
-        and failed_count * 1.0 / nullif(txn_count, 0) > {{ var("at_risk_failure_rate") }} as is_failing
+        and analytics.failure_rate(failed_count, txn_count) > {{ var("at_risk_failure_rate") }} as is_failing
     from windowed
 
 )

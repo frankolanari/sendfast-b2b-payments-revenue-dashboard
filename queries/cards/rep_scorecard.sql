@@ -9,7 +9,7 @@ with bounds as (
     select
         last_day,
         coalesce(
-            [[ last_day - least(greatest(cast(nullif(regexp_replace({{basis_days}}, '\D', '', 'g'), '') as numeric), 1), 1095)::int + 1, ]]
+            [[ analytics.basis_first_day(cast({{basis_days}} as text), last_day), ]]
             [[ {{date_from}}, ]]
             first_day
         ) as first_day
@@ -80,11 +80,10 @@ ratios as (
     select
         d.owner_id,
         count(*) as closed_deals,
-        avg(case when d.is_won then 1.0 else 0.0 end) as win_rate,
+        avg(d.win_value) as win_rate,
         -- Won deals only (metrics.yml: sales_cycle_days).
-        percentile_cont(0.5) within group (order by d.sales_cycle_days)
-        filter (where d.is_won) as sales_cycle_days,
-        avg(d.amount_usd) filter (where d.is_won) as average_won_usd
+        percentile_cont(0.5) within group (order by d.won_cycle_days) as sales_cycle_days,
+        avg(d.won_amount_usd) as average_won_usd
     from analytics.fct_deal_forecast as d
     cross join bounds as b
     where d.is_closed and d.close_date between b.first_day and b.last_day
@@ -109,16 +108,19 @@ select
     r.team,
     round(t.target_usd, 2) as target_usd,
     coalesce(p.won_usd, 0) as won_usd,
-    coalesce(p.won_usd, 0) / nullif(t.target_usd, 0) as attainment,
-    coalesce(yw.won_usd, 0) / nullif(yt.target_usd, 0) as year_attainment,
+    analytics.attainment(coalesce(p.won_usd, 0), t.target_usd) as attainment,
+    analytics.attainment(coalesce(yw.won_usd, 0), yt.target_usd) as year_attainment,
     coalesce(p.won_usd, 0) + coalesce(p.weighted_usd, 0) as forecast_usd,
-    (coalesce(p.won_usd, 0) + coalesce(p.weighted_usd, 0)) / nullif(t.target_usd, 0) as forecast_attainment,
+    analytics.attainment(
+        coalesce(p.won_usd, 0) + coalesce(p.weighted_usd, 0), t.target_usd
+    ) as forecast_attainment,
     coalesce(c.created_usd, 0) as created_usd,
     coalesce(x.closed_deals, 0) as closed_deals,
     x.win_rate,
     x.sales_cycle_days,
-    coalesce(n.open_deals, 0) * x.average_won_usd * x.win_rate
-    / nullif(x.sales_cycle_days, 0) as velocity_usd_per_day,
+    analytics.sales_velocity(
+        coalesce(n.open_deals, 0), x.average_won_usd, x.win_rate, x.sales_cycle_days
+    ) as velocity_usd_per_day,
     coalesce(n.open_deals, 0) as open_deals,
     coalesce(n.overdue_deals, 0) as overdue_deals,
     coalesce(n.overdue_usd, 0) as overdue_usd,

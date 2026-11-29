@@ -59,6 +59,16 @@ dated as (
         on opportunities.account_id = accounts.account_id
     where not accounts.is_excluded
 
+),
+
+flagged as (
+
+    select
+        *,
+        case when is_closed and close_date >= created_date then close_date - created_date end as sales_cycle_days,
+        not is_closed and close_date < {{ as_of_date() }} as is_past_due
+    from dated
+
 )
 
 select
@@ -80,9 +90,17 @@ select
     furthest_stage_rank,
     case when is_won then 'won' when is_closed then 'lost' else 'open' end as outcome,
     close_date < created_date as has_invalid_close_date,
-    case when is_closed and close_date >= created_date then close_date - created_date end as sales_cycle_days,
+    sales_cycle_days,
     not is_closed as is_open,
-    not is_closed and close_date < {{ as_of_date() }} as is_past_due,
+    is_past_due,
+    -- Row-level rules, written once (D7). A win rate is the average of win_value (open deals are
+    -- not counted); won_amount_usd and won_cycle_days are empty unless the deal was won.
+    case when is_won then 1.0 when is_closed then 0.0 end as win_value,
+    case when is_won then amount_usd end as won_amount_usd,
+    case when is_won then sales_cycle_days end as won_cycle_days,
+    -- Open and not past due: what the pipeline and the forecast count.
+    not is_closed and not is_past_due as is_due,
+    case when not is_closed and not is_past_due then coalesce(amount_usd, 0) else 0 end as due_usd,
     -- Pipeline ageing, as of the as-of date: open deals only.
     case when not is_closed then {{ as_of_date() }} - created_date end as age_days,
     case
@@ -92,4 +110,4 @@ select
         when {{ as_of_date() }} - created_date <= 90 then '61-90 days'
         else 'Over 90 days'
     end as age_bucket
-from dated
+from flagged

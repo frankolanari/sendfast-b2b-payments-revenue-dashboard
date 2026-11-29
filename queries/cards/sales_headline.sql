@@ -18,7 +18,7 @@ sales as (
         coalesce(sum(won_usd), 0) as won_usd,
         count(*) filter (where is_won) as won_deals,
         coalesce(sum(weighted_usd), 0) as weighted_usd,
-        coalesce(sum(amount_usd) filter (where is_due), 0) as open_usd,
+        coalesce(sum(due_usd), 0) as open_usd,
         count(*) filter (where is_due) as open_deals,
         coalesce(sum(amount_usd) filter (where is_past_due), 0) as overdue_usd,
         count(*) filter (where is_past_due) as overdue_deals
@@ -48,16 +48,16 @@ select
     s.overdue_usd,
     s.overdue_deals,
     round(t.target_usd, 2) as target_usd,
-    s.won_usd / nullif(t.target_usd, 0) as attainment,
-    (s.won_usd + s.weighted_usd) / nullif(t.target_usd, 0) as forecast_attainment,
-    s.open_usd / nullif(greatest(t.target_usd - s.won_usd, 0), 0) as coverage,
+    analytics.attainment(s.won_usd, t.target_usd) as attainment,
+    analytics.attainment(s.won_usd + s.weighted_usd, t.target_usd) as forecast_attainment,
+    analytics.coverage(s.open_usd, t.target_usd, s.won_usd) as coverage,
     s.won_usd >= t.target_usd as is_target_met,
-    round(case when t.target_usd is not null then greatest(t.target_usd - s.won_usd, 0) end, 2) as remaining_usd,
+    round(analytics.left_to_win(t.target_usd, s.won_usd), 2) as remaining_usd,
     round(s.won_usd + s.weighted_usd - t.target_usd, 2) as forecast_gap_usd,
     round(s.won_usd - t.target_usd, 2) as won_gap_usd,
-    round(case when t.target_usd is not null then greatest(s.open_usd - greatest(t.target_usd - s.won_usd, 0), 0) end, 2) as excess_usd,
-    round(case when t.target_usd is not null then greatest(greatest(t.target_usd - s.won_usd, 0) - s.open_usd, 0) end, 2) as shortfall_usd,
+    round(case when t.target_usd is not null then greatest(s.open_usd - analytics.left_to_win(t.target_usd, s.won_usd), 0) end, 2) as excess_usd,
+    round(case when t.target_usd is not null then greatest(analytics.left_to_win(t.target_usd, s.won_usd) - s.open_usd, 0) end, 2) as shortfall_usd,
     round(t.seeded_target_usd, 2) as seeded_target_usd,
-    s.open_usd / nullif(greatest(t.seeded_target_usd - s.won_usd, 0), 0) as seeded_coverage
+    analytics.coverage(s.open_usd, t.seeded_target_usd, s.won_usd) as seeded_coverage
 from sales as s
 cross join target as t

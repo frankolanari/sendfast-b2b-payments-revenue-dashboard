@@ -8,7 +8,7 @@ select
     d.corridor,
     sum(d.volume_usd) as volume_usd,
     sum(d.txn_count) as transactions,
-    sum(d.failed_count) * 1.0 / nullif(sum(d.txn_count), 0) as failure_rate
+    analytics.failure_rate(sum(d.failed_count), sum(d.txn_count)) as failure_rate
 from analytics.fct_account_daily as d
 inner join analytics.dim_accounts as a on d.account_id = a.account_id
 where 1 = 1

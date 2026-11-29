@@ -12,7 +12,7 @@ select
     count(*) filter (where o.outcome = 'lost') as lost,
     count(*) filter (where o.outcome = 'open') as still_open,
     avg(case when o.outcome = 'won' then 1.0 else 0.0 end) as won_share,
-    coalesce(sum(o.amount_usd) filter (where o.outcome = 'won'), 0) as won_usd,
+    coalesce(sum(o.won_amount_usd), 0) as won_usd,
     coalesce(sum(o.amount_usd) filter (where o.outcome = 'lost'), 0) as lost_usd,
     coalesce(sum(o.amount_usd) filter (where o.outcome = 'open'), 0) as open_usd,
     mode() within group (order by o.furthest_stage_rank)

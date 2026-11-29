@@ -338,7 +338,7 @@ models:
             supporting: true
         type: simple
         agg: sum
-        expr: "case when is_due then coalesce(amount_usd, 0) else 0 end"
+        expr: due_usd
       - name: win_rate
         label: Win rate
         description: >-
@@ -346,7 +346,7 @@ models:
           trailing 12 months (2025-11-01..2026-10-31).
         type: simple
         agg: average
-        expr: "case when is_won then 1.0 when is_closed then 0.0 end"
+        expr: win_value
       - name: sales_cycle_days
         label: "Sales cycle (days)"
         description: >-
@@ -355,7 +355,7 @@ models:
           close_date is before their created date.
         type: simple
         agg: median
-        expr: "case when is_won then sales_cycle_days end"
+        expr: won_cycle_days
 
   - name: fct_target_daily
     data_tests:

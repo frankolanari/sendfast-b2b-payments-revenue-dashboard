@@ -23,10 +23,10 @@ grouped as (
         count(*) filter (where d.is_open) as open_deals,
         count(*) filter (where d.closed_in_period) as closed_deals,
         count(*) filter (where d.closed_in_period and d.is_won) as won_deals,
-        avg(case when d.is_won then 1.0 else 0.0 end) filter (where d.closed_in_period) as win_rate,
-        avg(d.amount_usd) filter (where d.closed_in_period and d.is_won) as avg_won_usd,
-        percentile_cont(0.5) within group (order by d.sales_cycle_days)
-        filter (where d.closed_in_period and d.is_won and not d.has_invalid_close_date) as cycle_days
+        avg(d.win_value) filter (where d.closed_in_period) as win_rate,
+        avg(d.won_amount_usd) filter (where d.closed_in_period) as avg_won_usd,
+        percentile_cont(0.5) within group (order by d.won_cycle_days)
+        filter (where d.closed_in_period) as cycle_days
     from deals as d
     cross join lateral (
         values
@@ -46,7 +46,7 @@ select
     avg_won_usd,
     win_rate,
     cycle_days,
-    open_deals * avg_won_usd * win_rate / nullif(cycle_days, 0) as velocity_usd_per_day,
+    analytics.sales_velocity(open_deals, avg_won_usd, win_rate, cycle_days) as velocity_usd_per_day,
     closed_deals,
     won_deals
 from grouped

@@ -58,10 +58,14 @@ select
     deals.is_won,
     deals.is_open,
     deals.is_past_due,
-    deals.is_open and not deals.is_past_due as is_due,
-    case when deals.is_won then coalesce(deals.amount_usd, 0) else 0 end as won_usd,
+    deals.is_due,
+    deals.due_usd,
+    deals.win_value,
+    deals.won_amount_usd,
+    deals.won_cycle_days,
+    coalesce(deals.won_amount_usd, 0) as won_usd,
     case
-        when deals.is_open and not deals.is_past_due
+        when deals.is_due
             then coalesce(deals.amount_usd, 0) * coalesce(probability.probability, 0)
         else 0
     end as weighted_usd,

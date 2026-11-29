@@ -9,7 +9,7 @@ with bounds as (
     select
         last_day,
         coalesce(
-            [[ last_day - least(greatest(cast(nullif(regexp_replace({{basis_days}}, '\D', '', 'g'), '') as numeric), 1), 1095)::int + 1, ]]
+            [[ analytics.basis_first_day(cast({{basis_days}} as text), last_day), ]]
             [[ {{date_from}}, ]]
             first_day
         ) as first_day
@@ -32,11 +32,9 @@ measured as (
         w.last_day,
         count(d.opportunity_id) as closed_deals,
         count(d.opportunity_id) filter (where d.is_won) as won_deals,
-        avg(case when d.is_won then 1.0 when d.is_closed then 0.0 end) as win_rate,
-        percentile_cont(0.5) within group (order by d.sales_cycle_days)
-        filter (where d.is_won) as sales_cycle_days,
-        percentile_cont(0.5) within group (order by d.amount_usd)
-        filter (where d.is_won) as deal_size_usd
+        avg(d.win_value) as win_rate,
+        percentile_cont(0.5) within group (order by d.won_cycle_days) as sales_cycle_days,
+        percentile_cont(0.5) within group (order by d.won_amount_usd) as deal_size_usd
     from windows as w
     left join (
         select *

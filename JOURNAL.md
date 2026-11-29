@@ -660,6 +660,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: round at the edge of the output, never before arithmetic. Specific: daily target spread.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Semantic layer step 4: shared calculations written once
+**Type:** milestone
+**What happened:** Row rules became mart columns (`win_value`, `won_amount_usd`, `won_cycle_days`, `due_usd`, `converted_value`). Ratios on filtered totals became database functions in `analytics` (attainment, left to win, coverage, sales velocity, failure rate, dispute rate, basis window), because a dashboard filters first and divides after, so a table can't hold them. A new unit test fails if a query or mart writes one of these rules by hand (11 rules failed before the move); a dbt test checks the functions' edge cases. 1,652 card responses (65 cards, periods and filters) were captured before and compared after: the only differences are float noise in the revenue bridge. Dead ends: the function hook first failed (`create schema if not exists` needs database rights the transformer doesn't have); the first rule list missed a won-amount sum written another way in deal outcomes.
+**Options considered / pushback:** dbt macros were not used: dashboard queries are plain SQL files, outside dbt. Not moved: single-use ratios (NRR, GRR, take rate, churn), the share of all created deals that were won (a different measure from win rate), and the answer-key golden queries, which stay separate on purpose.
+**Why it matters:** A changed rule now changes everywhere at once; the independent recalculation still checks it from outside.
+**Generic vs specific (#skill):** generic: row rules as columns, post-filter ratios as database functions, a source scan to keep it so, and a full before/after response capture for a refactor. Specific: the rules listed.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

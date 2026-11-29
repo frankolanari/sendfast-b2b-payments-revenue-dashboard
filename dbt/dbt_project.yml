@@ -10,6 +10,9 @@ test-paths: ["tests"]
 target-path: target
 clean-targets: [target, dbt_packages]
 
+# Shared calculations the models and dashboard queries call (macros/metric_functions.sql).
+on-run-start: "{{ create_metric_functions() }}"
+
 flags:
   # dbt 1.12.7 fails with "two metrics with the name ..." when partial parsing re-reads an edited
   # derived metric. A full parse takes about a second here.
