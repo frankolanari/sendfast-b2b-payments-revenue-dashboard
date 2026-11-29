@@ -2,25 +2,26 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { SNAPSHOT } from "@/api/client";
 import type { Row } from "@/api/useCard";
-import { Gauge } from "@/components/ui/charts/gauge";
-
-const NOTCHES = 30;
+import { NotchedBar } from "@/charts/NotchedBar";
+import { currency } from "@/lib/format";
 
 export interface Goal {
   /** The figure shown above the bar, in USD, and what it is. */
   value: number;
   label: string;
-  /** 0 to 100: how much of the bar is filled. Null when there is no goal to measure against. */
-  filled: number | null;
-  /** The figure against its goal, in a fixed form: "13% of the $2.8M target". */
+  /** What the figure is measured against, marked on the bar; null when there is nothing. */
+  target: number | null;
+  /** What that mark is called: "Target". */
+  targetName: string;
+  /** The figure against its goal, in a fixed form: "13% of target · $2.5M to go". */
   summary: string;
   /** The period and any other fixed facts, one per line. */
   details: string[];
 }
 
 /**
- * A figure against its goal (owner, 2026-11-27; shadcn.io's linear gauge): name and what it
- * measures, the figure over a notched bar, and the goal in a footer. Only labelled figures and
+ * A figure against its goal (owner, 2026-11-27; after shadcn.io's linear gauge): name and what it
+ * measures, the figure over a notched bar with the target marked on it, and the result in a footer. Only labelled figures and
  * fixed forms: nothing that would need rewriting for other data.
  */
 export function GoalCard({
@@ -63,23 +64,16 @@ export function GoalCard({
               : "This figure couldn't load. Try again later."}
           </p>
         ) : (
-          <Gauge
-            orientation="linear"
-            // With no goal the bar stays empty; the footer says why.
-            value={shown.filled ?? 0}
-            centerValue={shown.value}
-            defaultLabel={shown.label}
-            formatOptions={{
-              style: "currency",
-              currency: "USD",
-              notation: "compact",
-              maximumFractionDigits: 1,
-            }}
-            totalNotches={NOTCHES}
-            notchWidthPercent={62}
-            activeFill="var(--chart-1)"
-            ariaLabel={`${name}: ${shown.summary}`}
-          />
+          <>
+            <p className="text-2xl font-semibold">{currency(shown.value)}</p>
+            <p className="mb-2 text-sm text-muted-foreground">{shown.label}</p>
+            <NotchedBar
+              value={shown.value}
+              target={shown.target}
+              targetLabel={`${shown.targetName} ${currency(shown.target)}`}
+              ariaLabel={`${name}: ${shown.label} ${currency(shown.value)}. ${shown.summary}`}
+            />
+          </>
         )}
       </div>
       {/* One footer height for all, so the bars line up across a row. */}

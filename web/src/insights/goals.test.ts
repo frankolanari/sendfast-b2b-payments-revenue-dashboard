@@ -11,31 +11,42 @@ const row = {
   attainment: 0.1319,
   forecast_attainment: 1.4141,
   coverage: 2.756,
+  won_gap_usd: -2452400,
+  forecast_gap_usd: 1169811,
 };
 const PERIOD = "Oct 1 – Dec 31, 2026";
 
 describe("won against target", () => {
-  it("gives the figure, the share of the target and the period", () => {
+  it("marks the target and says what is left", () => {
     expect(wonGoal(row, PERIOD, false)).toEqual({
       value: 372600,
       label: "Won",
-      filled: 13.19,
-      summary: "13% of the $2.8M target",
+      target: 2825000,
+      targetName: "Target",
+      summary: "13% of target · $2.5M to go",
       details: [`${PERIOD} · 10 deals`],
     });
   });
-  it("fills the bar at most once, keeping the true figure", () => {
-    const over = wonGoal({ ...row, attainment: 1.28 }, PERIOD, false);
-    expect(over.filled).toBe(100);
-    expect(over.summary).toBe("128% of the $2.8M target");
+  it("says how far over once passed", () => {
+    const over = wonGoal(
+      { ...row, attainment: 1.28, won_gap_usd: 791000 },
+      PERIOD,
+      false,
+    );
+    expect(over.summary).toBe("128% of target · $791K over");
   });
   it("says why there is no target", () => {
-    const none = { ...row, target_usd: null, attainment: null };
+    const none = {
+      ...row,
+      target_usd: null,
+      attainment: null,
+      won_gap_usd: null,
+    };
     expect(wonGoal(none, PERIOD, true).summary).toBe(
       "No target by segment or lead source",
     );
     expect(wonGoal(none, PERIOD, false).summary).toBe("No target");
-    expect(wonGoal(none, PERIOD, false).filled).toBeNull();
+    expect(wonGoal(none, PERIOD, false).target).toBeNull();
   });
 });
 
@@ -46,7 +57,7 @@ describe("forecast against target", () => {
       lowest_miss: -0.655,
       highest_miss: -0.108,
     });
-    expect(goal.summary).toBe("141% of the $2.8M target");
+    expect(goal.summary).toBe("141% of target · $1.2M over");
     expect(goal.details).toEqual([
       PERIOD,
       "Past actual vs forecast: −66% to −11%",
@@ -67,23 +78,27 @@ describe("forecast against target", () => {
 });
 
 describe("pipeline coverage", () => {
-  it("measures against what is left to win, full at four times", () => {
-    const goal = coverageGoal(row, false);
-    expect(goal.summary).toBe("2.8× the $2.5M left to win");
-    expect(goal.filled).toBeCloseTo(68.9, 1);
-    expect(goal.details).toEqual(["Bar is full at 4×"]);
+  it("marks what is left to win on the open pipeline", () => {
+    expect(coverageGoal(row, false)).toMatchObject({
+      value: 6757900,
+      target: 2452400,
+      targetName: "Left to win",
+      summary: "2.8× what is left to win",
+    });
   });
   it("handles a met target and a missing one", () => {
     expect(coverageGoal({ ...row, is_target_met: true }, false)).toMatchObject({
       summary: "Target met",
-      filled: 100,
-      details: [],
+      target: null,
     });
     expect(
-      coverageGoal({ ...row, target_usd: null, coverage: null }, true),
+      coverageGoal(
+        { ...row, target_usd: null, coverage: null, remaining_usd: null },
+        true,
+      ),
     ).toMatchObject({
       summary: "No target by segment or lead source",
-      filled: null,
+      target: null,
     });
   });
 });

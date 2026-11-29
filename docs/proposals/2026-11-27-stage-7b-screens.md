@@ -40,10 +40,11 @@ Open: choices 4, 5 and 6, whether a set target carries into later quarters, and 
 the same view SQL as the marts, with edits kept in that browser. No server, and no calculation
 rewritten outside the database.
 
-**Target cards** (owner, 2026-11-27, decided): shadcn.io's linear notched gauge. Name and what it
-measures, the figure over the bar, and a footer in a fixed form such as "13% of the $2.8M target"
-with the period. No written findings on these cards. Open: whether the same applies to every other
-card and chart.
+**Target cards** (owner, 2026-11-27 and 29, decided): name and what it measures, the figure over a
+notched bar with the target marked on it and its amount written underneath, and a fixed-form footer.
+Short of the target the marker sits at the end of the bar; past it the marker moves inside and the
+excess is drawn in green. Coverage marks what is left to win. No written findings on these cards.
+Open: whether the same applies to every other card and chart.
 
 **Two levels.**
 

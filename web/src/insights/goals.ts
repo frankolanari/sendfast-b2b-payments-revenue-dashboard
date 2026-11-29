@@ -1,31 +1,36 @@
 /** The figures on the target cards, in fixed forms that hold for any data. Unit-tested. */
 import type { Goal } from "@/charts/GoalCard";
 import type { Row } from "@/api/useCard";
-import { count, currency, percent, toNumber } from "@/lib/format";
+import { currency, percent, toNumber } from "@/lib/format";
 import { num, plural } from "./common";
 
-/** Coverage at which the bar is full. */
-const FULL_COVERAGE = 4;
-
-const full = (share: number) => Math.min(100, Math.max(0, share * 100));
 const noTarget = (narrowed: boolean) =>
   narrowed ? "No target by segment or lead source" : "No target";
 
-function againstTarget(row: Row, share: unknown, narrowed: boolean) {
+/** The target to mark, and how far the figure is from it. */
+function againstTarget(
+  row: Row,
+  share: unknown,
+  gap: unknown,
+  narrowed: boolean,
+) {
+  const target = toNumber(row.target_usd);
   const known = toNumber(share);
-  return known === null || toNumber(row.target_usd) === null
-    ? { filled: null, summary: noTarget(narrowed) }
-    : {
-        filled: Math.round(full(known) * 100) / 100,
-        summary: `${percent(known, 0)} of the ${currency(row.target_usd)} target`,
-      };
+  const short = toNumber(gap);
+  if (target === null || known === null || short === null)
+    return { target: null, targetName: "Target", summary: noTarget(narrowed) };
+  return {
+    target,
+    targetName: "Target",
+    summary: `${percent(known, 0)} of target · ${currency(Math.abs(short))} ${short < 0 ? "to go" : "over"}`,
+  };
 }
 
 export function wonGoal(row: Row, period: string, narrowed: boolean): Goal {
   return {
     value: num(row.won_usd),
     label: "Won",
-    ...againstTarget(row, row.attainment, narrowed),
+    ...againstTarget(row, row.attainment, row.won_gap_usd, narrowed),
     details: [`${period} · ${plural(num(row.won_deals), "deal")}`],
   };
 }
@@ -44,7 +49,12 @@ export function forecastGoal(
   return {
     value: num(row.forecast_usd),
     label: "Forecast",
-    ...againstTarget(row, row.forecast_attainment, narrowed),
+    ...againstTarget(
+      row,
+      row.forecast_attainment,
+      row.forecast_gap_usd,
+      narrowed,
+    ),
     details: [
       period,
       ...(record && num(record.quarters)
@@ -56,22 +66,23 @@ export function forecastGoal(
   };
 }
 
+/** Coverage marks what is left to win on the open pipeline's bar. */
 export function coverageGoal(row: Row, narrowed: boolean): Goal {
-  const base = { value: num(row.open_usd), label: "Open pipeline" };
+  const base = {
+    value: num(row.open_usd),
+    label: "Open pipeline",
+    targetName: "Left to win",
+    details: [] as string[],
+  };
   if (row.is_target_met)
-    return { ...base, filled: 100, summary: "Target met", details: [] };
+    return { ...base, target: null, summary: "Target met" };
   const times = toNumber(row.coverage);
-  if (times === null || toNumber(row.target_usd) === null)
-    return {
-      ...base,
-      filled: null,
-      summary: noTarget(narrowed),
-      details: [],
-    };
+  const left = toNumber(row.remaining_usd);
+  if (times === null || left === null)
+    return { ...base, target: null, summary: noTarget(narrowed) };
   return {
     ...base,
-    filled: full(times / FULL_COVERAGE),
-    summary: `${times.toFixed(1)}× the ${currency(row.remaining_usd)} left to win`,
-    details: [`Bar is full at ${count(FULL_COVERAGE)}×`],
+    target: left,
+    summary: `${times.toFixed(1)}× what is left to win`,
   };
 }

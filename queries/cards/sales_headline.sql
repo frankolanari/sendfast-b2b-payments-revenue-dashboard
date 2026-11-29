@@ -52,6 +52,7 @@ select
     s.won_usd >= t.target_usd as is_target_met,
     case when t.target_usd is not null then greatest(t.target_usd - s.won_usd, 0) end as remaining_usd,
     s.won_usd + s.weighted_usd - t.target_usd as forecast_gap_usd,
+    s.won_usd - t.target_usd as won_gap_usd,
     t.seeded_target_usd,
     s.open_usd / nullif(greatest(t.seeded_target_usd - s.won_usd, 0), 0) as seeded_coverage
 from sales as s

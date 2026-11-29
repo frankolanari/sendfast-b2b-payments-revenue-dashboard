@@ -566,6 +566,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: ask for, or work from, a visual reference; use fixed forms with figures slotted in. Specific: shadcn.io linear gauge.
 **Tags:** #skill
 
+## 2026-11-29 · Stage 7B · Owner: mark the target on the bar
+**Type:** decision
+**What happened:** The owner wants the target on the bar: at its end while short of it, inside it once passed, with the excess in a second colour and the target amount written. The installed gauge colours a straight bar one way only, so the bar is now the project's own component, with its rounding rules tested (never full short of the target, never level just past it). The first excess colour came out blue: the "positive" chart token is the blue end of the diverging scale; the status green is used.
+**Options considered / pushback:** The kit's gauge with a gradient; a second overlaid gauge.
+**Why it matters:** The coverage card now reads the same way as the other two, and its arbitrary 4x full scale is gone.
+**Generic vs specific (#skill):** generic: check what a colour token's name resolves to before relying on it. Specific: target cards.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
