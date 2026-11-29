@@ -1,6 +1,31 @@
+import type { ReactNode } from "react";
 import { goalBar } from "@/lib/goalBar";
 
 const NOTCHES = 30;
+/** Labels nearer than this share of the bar, in percent, can't sit side by side. */
+const CROWDED = 30;
+
+/** A label under a point on the bar, hung from the nearer side so it stays in the card. */
+function Label({
+  at,
+  lower = false,
+  children,
+}: {
+  at: number;
+  lower?: boolean;
+  children: ReactNode;
+}) {
+  const anchor =
+    at > 66 ? "-translate-x-full" : at < 34 ? "" : "-translate-x-1/2";
+  return (
+    <span
+      className={`absolute whitespace-nowrap text-xs font-medium text-foreground ${lower ? "top-5" : "top-0.5"} ${anchor}`}
+      style={{ left: `${at}%` }}
+    >
+      {children}
+    </span>
+  );
+}
 
 /**
  * A notched bar with its target marked on it: filled up to the target in one colour, past it in
@@ -10,23 +35,23 @@ export function NotchedBar({
   value,
   target,
   targetLabel,
+  endLabel,
   ariaLabel,
 }: {
   value: number;
   target: number | null;
   /** The marker's text: "Target $2.8M". */
   targetLabel: string;
+  /** Written under the point where the filled bar stops: "13%". */
+  endLabel?: string;
   ariaLabel: string;
 }) {
   const bar = goalBar(value, target, NOTCHES);
   const at = bar.targetAt === null ? null : bar.targetAt * 100;
-  // Keep the text inside the card: hang it from the side the marker is nearest.
-  const anchor =
-    at === null || at > 66
-      ? "-translate-x-full"
-      : at < 34
-        ? ""
-        : "-translate-x-1/2";
+  const end = ((bar.reached + bar.over) / NOTCHES) * 100;
+  const showEnd = at !== null && endLabel !== undefined;
+  // Two labels close together would overlap: the target's moves down a line.
+  const crowded = showEnd && Math.abs(at - end) < CROWDED;
   return (
     <div role="img" aria-label={ariaLabel}>
       <div className="relative py-1">
@@ -51,14 +76,12 @@ export function NotchedBar({
           />
         )}
       </div>
-      <div className="relative h-5">
+      <div className={`relative ${crowded ? "h-10" : "h-5"}`}>
+        {showEnd && <Label at={end}>{endLabel}</Label>}
         {at !== null && (
-          <span
-            className={`absolute top-0.5 whitespace-nowrap text-xs font-medium text-foreground ${anchor}`}
-            style={{ left: `${at}%` }}
-          >
+          <Label at={at} lower={crowded}>
             {targetLabel}
-          </span>
+          </Label>
         )}
       </div>
     </div>

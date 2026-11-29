@@ -13,6 +13,8 @@ export interface Goal {
   target: number | null;
   /** What that mark is called: "Target". */
   targetName: string;
+  /** Written where the filled bar stops, such as the share of target reached. */
+  endLabel?: string;
   /** The figure against its goal, in a fixed form: "13% of target · $2.5M to go". */
   summary: string;
   /** The period and any other fixed facts, one per line. */
@@ -71,7 +73,8 @@ export function GoalCard({
               value={shown.value}
               target={shown.target}
               targetLabel={`${shown.targetName} ${currency(shown.target)}`}
-              ariaLabel={`${name}: ${shown.label} ${currency(shown.value)}. ${shown.summary}`}
+              endLabel={shown.endLabel}
+              ariaLabel={`${name}: ${shown.label} ${currency(shown.value)}. ${shown.endLabel ? `${shown.endLabel} of target. ` : ""}${shown.summary}`}
             />
           </>
         )}

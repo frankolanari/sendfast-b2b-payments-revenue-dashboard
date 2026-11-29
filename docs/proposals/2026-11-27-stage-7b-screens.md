@@ -46,6 +46,10 @@ Short of the target the marker sits at the end of the bar; past it the marker mo
 excess is drawn in green. Coverage marks what is left to win. No written findings on these cards.
 Open: whether the same applies to every other card and chart.
 
+**Won card** (owner, 2026-11-29): the share of target is written under the point where the bar stops,
+and the footer says only what is left to go (or how far over). Forecast and coverage get different
+charts, still to be chosen.
+
 **Two levels.**
 
 - A general filter applies to every chart on the page.

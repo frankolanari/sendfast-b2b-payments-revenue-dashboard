@@ -23,7 +23,8 @@ describe("won against target", () => {
       label: "Won",
       target: 2825000,
       targetName: "Target",
-      summary: "13% of target · $2.5M to go",
+      endLabel: "13%",
+      summary: "$2.5M left to go",
       details: [`${PERIOD} · 10 deals`],
     });
   });
@@ -33,7 +34,8 @@ describe("won against target", () => {
       PERIOD,
       false,
     );
-    expect(over.summary).toBe("128% of target · $791K over");
+    expect(over.endLabel).toBe("128%");
+    expect(over.summary).toBe("$791K over target");
   });
   it("says why there is no target", () => {
     const none = {
@@ -47,6 +49,7 @@ describe("won against target", () => {
     );
     expect(wonGoal(none, PERIOD, false).summary).toBe("No target");
     expect(wonGoal(none, PERIOD, false).target).toBeNull();
+    expect(wonGoal(none, PERIOD, false).endLabel).toBeUndefined();
   });
 });
 

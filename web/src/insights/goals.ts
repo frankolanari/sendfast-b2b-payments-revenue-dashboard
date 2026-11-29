@@ -26,11 +26,20 @@ function againstTarget(
   };
 }
 
+/** The share of target sits where the bar stops, so the footer only says what is left. */
 export function wonGoal(row: Row, period: string, narrowed: boolean): Goal {
+  const against = againstTarget(row, row.attainment, row.won_gap_usd, narrowed);
+  const gap = num(row.won_gap_usd);
   return {
     value: num(row.won_usd),
     label: "Won",
-    ...againstTarget(row, row.attainment, row.won_gap_usd, narrowed),
+    ...against,
+    ...(against.target === null
+      ? {}
+      : {
+          endLabel: percent(row.attainment, 0),
+          summary: `${currency(Math.abs(gap))} ${gap < 0 ? "left to go" : "over target"}`,
+        }),
     details: [`${period} · ${plural(num(row.won_deals), "deal")}`],
   };
 }

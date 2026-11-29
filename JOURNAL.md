@@ -581,6 +581,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: choose a chart by the question it answers (progress, comparison, ratio), not for a matching row of cards. Specific: forecast and coverage.
 **Tags:** #skill
 
+## 2026-11-29 · Stage 7B · Owner: the percentage belongs where the bar stops
+**Type:** decision
+**What happened:** On the won card the share of target moved under the end of the filled bar, so the footer carries one fact less: only what is left to go, or how far over. When the percentage and the target label would collide, the target drops a line.
+**Why it matters:** Each number sits next to the thing it describes.
+**Generic vs specific (#skill):** generic: label a mark where it is drawn instead of repeating it in text. Specific: won card.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
