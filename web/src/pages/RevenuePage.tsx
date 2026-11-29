@@ -116,7 +116,7 @@ export function RevenuePage() {
           label="Net revenue"
           column="net_revenue_usd"
           format={(v) => currency(v)}
-          note={periodLabel}
+          note={`${periodLabel} · whole months`}
         />
         <KpiTile
           slug="total_payment_volume"
@@ -132,7 +132,7 @@ export function RevenuePage() {
           label="Take rate"
           column="take_rate"
           format={(v) => bps(v)}
-          note={`Net revenue / payment volume, ${periodText}`}
+          note={`Net revenue / payment volume, ${periodText} · whole months`}
         />
         <KpiTile
           slug="platform_mrr"
@@ -164,7 +164,7 @@ export function RevenuePage() {
         <ChartCard
           name="Monthly net revenue"
           insight={trendI.title}
-          note={`Net revenue per month, by component, ${periodText}`}
+          note={`Net revenue per month, by component, ${periodText} · whole months`}
           query={byMonth}
         >
           <BarBreakdown
@@ -226,7 +226,7 @@ export function RevenuePage() {
         <ChartCard
           name="Revenue bridge"
           insight={bridgeI.title}
-          note={`How monthly net revenue moved, ${bridgePeriod.toLowerCase()}: the month before the period, the moves during it, and its last month${f.period === "all" ? " (the bridge needs a date range: showing the last 12 months)" : ""}`}
+          note={`How monthly net revenue moved, ${bridgePeriod.toLowerCase()}: the month before the period, the moves during it, and its last month${f.period === "all" ? " (the bridge needs a date range: showing the last 12 months)" : ""} · whole months`}
           query={bridge}
         >
           <Waterfall

@@ -639,6 +639,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: when two files share a few fields, check equality before writing a generator. Specific: MetricFlow YAML, golden queries.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Owner approvals: one-cent moves, whole-month labels, labelled figures
+**Type:** decision
+**What happened:** The owner approved every recommendation. A revenue move now counts toward the account count only from one cent: 276 of 2,213 moves in the last 12 months fell out (1,937 left); their amounts stay in the totals, so the bridge still adds up. The accuracy rule was changed first and failed with 48 disagreeing counts, then the model was changed and all 88,036 figures agreed. Revenue and take rate figures now say "whole months", with a browser check. Sentence findings are to be replaced with labelled figures when the remaining pages are reworked. The handoff plan's "2,033" total did not match the table (2,213).
+**Why it matters:** A count that includes changes of a fraction of a cent reports activity that isn't there.
+**Generic vs specific (#skill):** generic: set a materiality floor for counts, keep the money in the totals. Specific: revenue bridge.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

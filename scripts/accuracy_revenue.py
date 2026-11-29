@@ -165,8 +165,9 @@ def bridge(m: Money, f: dict) -> dict[tuple[date, str], list[float]]:
             continue
         previous = earlier = 0.0
         for month in [x for x in months if x >= start]:
-            # The marts keep fractions of a cent, and any change counts as a move, however
-            # small; nine places removes float noise only.
+            # The marts keep fractions of a cent and every change stays in the amounts, but
+            # only a change of a cent or more counts as an account move. Nine places removes
+            # float noise only.
             now = round(m.revenue.get((account, month), {}).get("net", 0.0), 9)
             category = None
             if previous == 0 and now > 0:
@@ -178,7 +179,7 @@ def bridge(m: Money, f: dict) -> dict[tuple[date, str], list[float]]:
             if category and month > window:
                 cell = out[(month, category)]
                 cell[0] += now - previous
-                cell[1] += 1
+                cell[1] += round(abs(now - previous), 9) >= 0.01
             previous = now
             earlier += now
     return out

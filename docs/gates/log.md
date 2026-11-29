@@ -104,3 +104,16 @@ this" for step 2. Under that delegation: `metrics.yml` and the dbt metric files 
 and are checked equal; `PLAN.md` D7 is amended to say so
 (`docs/proposals/2026-11-29-semantic-layer.md`). The owner had not read the proposal when it was
 adopted. No test, tolerance, golden value or check changed.
+
+## 2026-11-30 · Owner approval: one-cent revenue moves (rule 1a), month labels, findings, dictionary
+
+The owner approved all recommendations ("All yes"):
+
+1. A revenue move counts toward the account count only from one cent upward; its amount stays in
+   the totals. **Changes the accuracy test's bridge rule** (`scripts/accuracy_revenue.py`), which
+   counted any change. No tolerance or golden value changes.
+2. Revenue and take rate charts say "Whole months".
+3. Sentence findings on the remaining cards and pages are replaced with labelled figures, with the
+   Pipeline, Revenue and Account health changes later in Stage 7B.
+4. Semantic layer: `metrics.yml` keeps the monthly table for Won; "golden quarter" wording stays
+   until after step 5; open pipeline and target amount are supporting dbt metrics.

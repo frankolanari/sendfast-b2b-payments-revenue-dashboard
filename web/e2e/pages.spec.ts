@@ -201,3 +201,16 @@ test("every chart offers its data and a CSV", async ({ page }) => {
     .click();
   expect((await download).suggestedFilename()).toBe("revenue-bridge.csv");
 });
+
+test("figures built from whole months say so", async ({ page }) => {
+  // Revenue and take rate widen a picked day range to whole months (owner, 2026-11-30).
+  for (const [path, labels] of [
+    ["/revenue", 4], // net revenue, take rate, monthly net revenue, revenue bridge
+    ["/risk", 2], // top-10 share, revenue concentration
+    ["/accounts", 1], // net revenue
+  ] as const) {
+    await page.goto(path);
+    await settled(page);
+    await expect(page.getByText(/whole months/i)).toHaveCount(labels);
+  }
+});

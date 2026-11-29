@@ -162,7 +162,7 @@ export function AccountPage() {
               ? `${currency(revenueTotal)} of net revenue, ${periodText}`
               : "No revenue in this period"
           }
-          note="Per month, by component"
+          note="Per month, by component · whole months"
           query={revenue}
         >
           <BarBreakdown

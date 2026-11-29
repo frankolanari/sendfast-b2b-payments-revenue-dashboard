@@ -132,7 +132,7 @@ export function RiskPage() {
           label="Top-10 revenue share"
           column="top10_share"
           format={(v) => percent(v)}
-          note={periodLabel}
+          note={`${periodLabel} · whole months`}
           ignores={skip("top10_concentration")}
         />
       </section>
@@ -238,7 +238,7 @@ export function RiskPage() {
         <ChartCard
           name="Revenue concentration"
           insight={topI.title}
-          note={`Top 10 accounts by net revenue, ${periodText}`}
+          note={`Top 10 accounts by net revenue, ${periodText} · whole months`}
           query={top}
           ignores={skip("top_accounts")}
         >
