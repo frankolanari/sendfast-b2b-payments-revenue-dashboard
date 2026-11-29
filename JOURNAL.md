@@ -624,6 +624,21 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: hand over large new work with a plan that names the safety net and the open decisions. Specific: MetricFlow.
 **Tags:** #skill
 
+## 2026-11-29 · Stage 7B · Semantic layer spike: it works, but a monthly source can't answer day ranges
+**Type:** surprise
+**What happened:** Step 1 of the semantic layer plan. `dbt-metricflow` 0.16.0 installs beside the pinned dbt Core 1.12.7 without moving any existing package (Core already depends on the same `metricflow` 0.214.0). One metric, `won_usd`, on `fct_sales_forecast_month`, gives 2,198,900 for the golden quarter, equal to the answer key; quarters and the segment split match direct SQL. The catch: asked for 15 to 20 September 2026, it returned 740,800, the whole month, while the deal-level mart gives 261,700 for those days. No warning. The Overview card filters by day.
+**Why it matters:** A semantic model has to sit at the finest grain the screen filters by, or the comparison is silently about a different period.
+**Generic vs specific (#skill):** generic: test a metric layer with a range smaller than its source grain. Specific: monthly sales mart.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Dictionary and semantic layer: checked equal; Won moved to the deal mart
+**Type:** decision
+**What happened:** The owner took the recommendation to build `won_usd` on `fct_deal_forecast` and delegated step 2. `won_usd` now agrees with the deal source data for 20 of 20 combinations of day ranges and filters, including the ranges the monthly mart got wrong. `metrics.yml` and the dbt metrics stay hand-written with a check that names, labels and definitions are equal; D7 amended. The check is not built yet.
+**Options considered / pushback:** Generating either file from the other was rejected: each holds things the other has no natural place for.
+**Why it matters:** The dictionary stays readable, and a changed definition can't pass in one place only.
+**Generic vs specific (#skill):** generic: when two files share a few fields, check equality before writing a generator. Specific: MetricFlow YAML, golden queries.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

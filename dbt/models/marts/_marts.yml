@@ -3,8 +3,11 @@ version: 2
 models:
   - name: dim_date
     description: Calendar, UTC, from the start of the simulated history to the as-of date.
+    time_spine:
+      standard_granularity_column: date_day
     columns:
       - name: date_day
+        granularity: day
         data_tests: [not_null, unique]
 
   - name: dim_reps
@@ -285,9 +288,37 @@ models:
           arguments: { combination_of_columns: [quarter_start, rep_id] }
 
   - name: fct_deal_forecast
+    semantic_model:
+      enabled: true
+    agg_time_dimension: close_date
     columns:
       - name: opportunity_id
+        entity:
+          type: primary
+          name: deal
         data_tests: [not_null, unique]
+      - name: close_date
+        granularity: day
+        dimension:
+          type: time
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: owner_id
+        dimension:
+          type: categorical
+    metrics:
+      # Name, label and description follow metrics/metrics.yml (PLAN.md D7).
+      - name: won_usd
+        label: Won
+        description: >-
+          Sum of amount_usd of won opportunities with close_date in the golden quarter.
+        type: simple
+        agg: sum
+        expr: won_usd
 
   - name: fct_target_daily
     data_tests:

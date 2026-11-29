@@ -96,3 +96,11 @@ none is removed or loosened. `make accuracy` runs the whole audit (CLAUDE.md rul
 - Overview added to the browser and accessibility checks (approved 2026-11-27).
 - The owner approved building a dbt semantic layer (plan:
   `docs/superpowers/plans/2026-11-29-semantic-layer.md`). Not started.
+
+## 2026-11-29 · Owner delegation: dictionary and semantic layer relationship; D7 amended
+
+The owner approved moving `won_usd` to the deal-level mart and said "we have full authority on
+this" for step 2. Under that delegation: `metrics.yml` and the dbt metric files stay hand-written
+and are checked equal; `PLAN.md` D7 is amended to say so
+(`docs/proposals/2026-11-29-semantic-layer.md`). The owner had not read the proposal when it was
+adopted. No test, tolerance, golden value or check changed.

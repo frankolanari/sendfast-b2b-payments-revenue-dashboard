@@ -1,6 +1,7 @@
 # dbt semantic layer: handoff plan
 
-Status, 2026-11-29: **approved by the owner, not started.** Read CLAUDE.md (rules 4, 6, 15),
+Status, 2026-11-29: **steps 1 and 2 done; step 3 started** (`won_usd` on `fct_deal_forecast`).
+Decision: `docs/proposals/2026-11-29-semantic-layer.md`. Approved by the owner. Read CLAUDE.md (rules 4, 6, 15),
 `PLAN.md` D7, `docs/gates/log.md` and the latest `JOURNAL.md` entries first.
 
 **Goal:** each metric is defined once, in dbt, and the accuracy test proves every dashboard figure
