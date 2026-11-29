@@ -602,6 +602,28 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: a cross-language test breaks from either side. Specific: snapshot presets.
 **Tags:** #skill
 
+## 2026-11-29 · Stage 7B · A numbers audit, and the error it found
+**Type:** surprise
+**What happened:** The owner asked for an audit that always runs. The golden checks covered 28 metrics; most figures on the new screens had no independent check. `scripts/audit.py` recalculates them from the generator's data without SQL, over 9 periods and 7 filters. Its first run: 30,334 figures, 189 disagreeing, all the rep scorecard's sales cycle (median over won and lost deals; the definition says won) and the velocity built on it. The card is not yet on any screen. After the fix, after adding the older pipeline queries and the remaining Overview figures, every recalculated figure agrees: 60,647 at full scale, 45,583 at scale 0.1. 27 queries (revenue, risk, account and lead funnel) still have no recalculation.
+**Why it matters:** 28/28 golden had passed throughout: a check only covers what it looks at. The error came from a definition written a second time in a query.
+**Generic vs specific (#skill):** generic: audit what the screen receives against an independent recalculation, and print what is not covered. Specific: sales cycle.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · The accuracy test covers every query
+**Type:** milestone
+**What happened:** The owner named it the accuracy test and asked for everything left uncovered. Revenue, payments, leads, health, retention and Account 360 are now recalculated from the generator's data without SQL: no query is left unchecked; 88,036 figures agree at full scale and 63,097 at scale 0.1, in under 40 s. A deliberately broken threshold produced 106 disagreements. Every disagreement met while building these parts was in the test itself (cents rounded too early, take rate measured by days, fractions of a second), fixed by matching the written rule, not by loosening a tolerance. Two definition questions surfaced: 276 of 2,033 revenue "moves" in the last 12 months are changes under one cent, and revenue figures use whole months whatever days are picked. Not covered: browser formatting, page-derived percentages, every column of every query, and a metric layer that enforces definitions (not built; the owner asked for it through dbt).
+**Options considered / pushback:** An independent recalculation proves agreement; it does not by itself give each metric one definition.
+**Why it matters:** Coverage went from 28 metrics at one period to every query across periods and filters.
+**Generic vs specific (#skill):** generic: prove a new check can fail; treat each mismatch as unknown until traced to the test or the product. Specific: payments revenue rules.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Owner approvals; the old test fixed; semantic layer handed off
+**Type:** decision
+**What happened:** The owner approved updating the failing snapshot test and building a dbt semantic layer. The test now matches the front end's new files exactly; the demo export gained the current and last quarter and October, so the Overview works in the static demo and joined the browser and accessibility checks. The semantic layer starts in a new session from a written plan, because this one had grown very long.
+**Why it matters:** The whole accuracy test passes again, so the work could be committed.
+**Generic vs specific (#skill):** generic: hand over large new work with a plan that names the safety net and the open decisions. Specific: MetricFlow.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

@@ -82,3 +82,17 @@ unsupported, because it reads the same raw table as stage history. Its assertion
 The browser (Playwright) and accessibility (Lighthouse) checks may be updated for the new layout:
 Overview and Team added, chart lists following the moved and merged charts. **No current check is
 removed**: the group-by and focus controls stay on Source performance.
+
+## 2026-11-29 · Owner instruction: the accuracy test is a standing check
+
+Gate 6 now also runs `overview-check` and `accuracy-figures`, and CI runs both. This adds checks;
+none is removed or loosened. `make accuracy` runs the whole audit (CLAUDE.md rule 15).
+
+## 2026-11-29 · Owner approval: static demo periods test (rule 1a); dbt semantic layer
+
+- `test_periods_match_the_front_end` now reads the date presets from `web/src/lib/period.ts` and the
+  demo's period list from `PeriodPicker.tsx`, and still requires an exact match with the exporter
+  (now including the current and last quarter and October). No other test in the file changed.
+- Overview added to the browser and accessibility checks (approved 2026-11-27).
+- The owner approved building a dbt semantic layer (plan:
+  `docs/superpowers/plans/2026-11-29-semantic-layer.md`). Not started.

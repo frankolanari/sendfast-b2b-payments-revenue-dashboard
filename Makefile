@@ -22,6 +22,7 @@ SERVED := uv run python scripts/dashboard_checks.py serve
         dev db-roles dbt-docs gate-4 gate-5 gate-6 gate-7 web-check e2e lighthouse reader-check golden-3way \
         query-time worker-check card-registry card-registry-check writer-check \
         targets-check targets-worker-check overview-check \
+        accuracy accuracy-figures \
         generate compile-maps transform golden conformance web snapshot demo gate-0 gates
 
 help: ## List targets
@@ -124,6 +125,12 @@ overview-check: env ## The Overview's charts reconcile with its headline figures
 targets-worker-check: env ## The same on Cloudflare's local runtime
 	$(SERVED) --worker -- uv run python scripts/targets_check.py
 
+# ── Accuracy test (run after every change to data or a dashboard) ────────
+accuracy-figures: env ## Recalculate the dashboard's figures without SQL and compare
+	$(SERVED) -- uv run python scripts/accuracy.py --scale $(SCALE)
+accuracy: transform test golden-3way overview-check accuracy-figures ## Accuracy test: dbt tests, unit tests, golden, reconciliation, recalculation
+	@echo "Accuracy test passed."
+
 # ── Query layer (Stage 6) ────────────────────────────────────────────────
 card-registry: ## Regenerate the card registry and server SQL from queries/
 	uv run python scripts/export_card_registry.py
@@ -184,7 +191,7 @@ gate-4: gate-3 transform ## G4: dbt build with zero test failures, identity matc
 gate-5: gate-4 golden ## G5: every metric in metrics.yml matches the answer key (+ G0-4)
 	@echo "Gate 5 passed."
 
-gate-6: gate-5 reader-check golden-3way query-time ## G6: reader permissions, three-way golden, every query <= 2 s (+ G0-5)
+gate-6: gate-5 reader-check golden-3way query-time overview-check accuracy-figures ## G6: reader permissions, golden, every query <= 2 s, accuracy (+ G0-5)
 	@echo "Gate 6 passed."
 
 gate-7: gate-6 web-check worker-check snapshot e2e lighthouse ## G7: typecheck, tests, build, Workers runtime, e2e with no console errors, Lighthouse >= 90 (+ G0-6)

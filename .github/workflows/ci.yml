@@ -152,6 +152,8 @@ jobs:
         run: make reader-check
       - name: three-way golden check (answer key vs marts vs dashboard server, scale 0.1 key)
         run: make golden-3way SCALE=0.1
+      - name: accuracy test (reconciliation, and figures recalculated without SQL)
+        run: make overview-check accuracy-figures SCALE=0.1
       - name: every dashboard query answers within 2 seconds
         run: make query-time
       - name: the server on the Cloudflare Workers runtime gives the same answers

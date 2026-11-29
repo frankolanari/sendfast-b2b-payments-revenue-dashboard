@@ -79,7 +79,9 @@ ratios as (
         d.owner_id,
         count(*) as closed_deals,
         avg(case when d.is_won then 1.0 else 0.0 end) as win_rate,
-        percentile_cont(0.5) within group (order by d.sales_cycle_days) as sales_cycle_days,
+        -- Won deals only (metrics.yml: sales_cycle_days).
+        percentile_cont(0.5) within group (order by d.sales_cycle_days)
+        filter (where d.is_won) as sales_cycle_days,
         avg(d.amount_usd) filter (where d.is_won) as average_won_usd
     from analytics.fct_deal_forecast as d
     cross join bounds as b

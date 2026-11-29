@@ -2,6 +2,24 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = [
   {
+    path: "/overview",
+    name: "overview",
+    charts: [
+      "Won against target",
+      "Forecast against target",
+      "Pipeline coverage",
+      "Win rate",
+      "Sales cycle",
+      "Deal size",
+      "Cumulative performance",
+      "What makes up the forecast",
+      "Coverage of what is left",
+      "Pipeline by sales stage",
+      "Top deals closing",
+      "Needs attention",
+    ],
+  },
+  {
     path: "/pipeline",
     name: "pipeline",
     charts: [

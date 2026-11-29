@@ -28,8 +28,23 @@ PERIODS: dict[str, tuple[str | None, str | None]] = {
     "y2025": ("2025-01-01", "2025-12-31"),
     "all": (None, None),
 }
+# Calendar periods the demo also offers (web/src/components/PeriodPicker.tsx).
+EXTRA_PERIODS: dict[str, tuple[str | None, str | None]] = {
+    "q:2026-4": ("2026-10-01", "2026-12-31"),
+    "q:2026-3": ("2026-07-01", "2026-09-30"),
+    "m:2026-10": ("2026-10-01", "2026-10-31"),
+}
+# The basis switch's default; "selected period" sends none (web/src/state/filters.ts).
+BASIS_DAYS = "90"
+AS_OF = "2026-10-31"
 FILTERS = ("segment", "lead_source", "owner_id", "corridor")
-ACCOUNT_SOURCES = ("deals_list", "accounts_at_risk", "top_accounts")
+ACCOUNT_SOURCES = (
+    "deals_list",
+    "accounts_at_risk",
+    "top_accounts",
+    "top_deals",
+    "attention_deals",
+)
 DEFAULT_ACCOUNT = "10000006"
 
 
@@ -38,22 +53,33 @@ def key(params: dict[str, str]) -> str:
     return json.dumps(dict(sorted(params.items())), separators=(",", ":"))
 
 
-def presets(accepted: list[str], values: dict[str, list[str]]) -> list[dict[str, str]]:
+def presets(
+    accepted: list[str],
+    values: dict[str, list[str]],
+    periods: dict[str, tuple[str | None, str | None]] = PERIODS,
+) -> list[dict[str, str]]:
     """Distinct parameter sets for a card: period x (no filter, or one filter value)."""
     seen: dict[str, dict[str, str]] = {}
-    for date_from, date_to in PERIODS.values():
+    for date_from, date_to in periods.values():
         base = {}
         if date_from and "date_from" in accepted:
             base["date_from"] = date_from
         if date_to and "date_to" in accepted:
             base["date_to"] = date_to
+        if "quarter_start" in accepted:
+            # The quarter the period ends in, never past the data (filters.ts).
+            end = min(date_to or AS_OF, AS_OF)
+            month = (int(end[5:7]) - 1) // 3 * 3 + 1
+            base["quarter_start"] = f"{end[:4]}-{month:02d}-01"
+        bases = [base, {**base, "basis_days": BASIS_DAYS}] if "basis_days" in accepted else [base]
         singles: list[dict[str, str]] = [{}]
         for name in FILTERS:
             if name in accepted:
                 singles += [{name: v} for v in values[name]]
         for single in singles:
-            p = {**base, **single}
-            seen[key(p)] = p
+            for start in bases:
+                p = {**start, **single}
+                seen[key(p)] = p
     return list(seen.values())
 
 
@@ -92,17 +118,18 @@ def main(argv: list[str] | None = None) -> int:
         (slug, p)
         for slug, c in cards.items()
         if "account_id" not in c.params
-        for p in presets(c.params, values)
+        for p in presets(c.params, values, PERIODS | EXTRA_PERIODS)
     ]
     results = run_all(jobs)
 
     # Accounts reachable from the default view: the drill targets.
     accounts = {DEFAULT_ACCOUNT}
-    t12 = PERIODS["t12"]
+    # The default views: 12 months on most pages, the current quarter on the Overview.
+    opening = (PERIODS["t12"], EXTRA_PERIODS["q:2026-4"])
     for slug, params, out in results:
-        default = (
-            all(k in ("date_from", "date_to") for k in params)
-            and params.get("date_to", t12[1]) == t12[1]
+        dated = {k: v for k, v in params.items() if k.startswith("date_")}
+        default = set(params) <= {"date_from", "date_to", "basis_days"} and (
+            not dated or (dated.get("date_from"), dated.get("date_to")) in opening
         )
         if slug in ACCOUNT_SOURCES and default:
             col = [c["name"] for c in out["columns"]].index("account_id")
@@ -112,7 +139,9 @@ def main(argv: list[str] | None = None) -> int:
         if "account_id" not in c.params:
             continue
         for account in sorted(accounts):
-            for p in presets([x for x in c.params if x != "account_id"], values):
+            for p in presets(
+                [x for x in c.params if x != "account_id"], values, PERIODS | EXTRA_PERIODS
+            ):
                 account_jobs.append((slug, {**p, "account_id": account}))
     results += run_all(account_jobs)
 
