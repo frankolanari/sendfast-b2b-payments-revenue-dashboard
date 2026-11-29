@@ -574,6 +574,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: check what a colour token's name resolves to before relying on it. Specific: target cards.
 **Tags:** #skill
 
+## 2026-11-29 · Stage 7B · Owner: a progress bar only where something is progressing
+**Type:** decision
+**What happened:** The owner kept the bar for won against target and rejected it for forecast and coverage: a gauge implies something loading towards a target, a forecast is not happening yet, and the coverage bar could not be understood at a glance. "If the chart is not helping us do that, it's not the right chart." Five alternatives were put on a temporary page (/charts); the choice is open.
+**Why it matters:** One card style across three different questions misled on two of them. The agent had extended the bar to all three without asking what each one answers.
+**Generic vs specific (#skill):** generic: choose a chart by the question it answers (progress, comparison, ratio), not for a matching row of cards. Specific: forecast and coverage.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
