@@ -4,7 +4,9 @@
 -- params: [date_from, date_to, owner_id]
 -- description: Reps whose won plus weighted pipeline for the period is short of their target.
 with target as (
-    select rep_id, rep_name, round(sum(target_usd), 2) as target_usd
+    -- Compared with the unrounded target (nine places removes division noise); cents are for
+    -- display, in the final select.
+    select rep_id, rep_name, round(sum(target_usd), 9) as target_usd
     from analytics.fct_target_daily
     where 1 = 1
       [[ and date_day >= {{date_from}} ]]
@@ -33,12 +35,12 @@ reps as (
 )
 select
     rep_name,
-    target_usd,
+    round(target_usd, 2) as target_usd,
     won_usd,
     forecast_usd,
-    target_usd - forecast_usd as short_usd,
+    round(target_usd - forecast_usd, 2) as short_usd,
     count(*) over () as reps_below,
     reps_with_target
 from reps
 where forecast_usd < target_usd
-order by short_usd desc, rep_name
+order by reps.target_usd - reps.forecast_usd desc, rep_name

@@ -201,7 +201,8 @@ class Truth:
 
     def target(self, f: dict[str, str], owner: str | None = None) -> float | None:
         days = self.daily_targets(f, owner)
-        return round(sum(days.values()), 2) if days else None
+        # Ratios divide by the unrounded target; nine places removes float noise only.
+        return round(sum(days.values()), 9) if days else None
 
     def window(self, f: dict[str, str], basis: str | None) -> tuple[date, date]:
         last = self.as_of

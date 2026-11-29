@@ -653,6 +653,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: compare a metric layer on empty and part periods, not only the headline period; read the generated SQL when a setting seems ignored. Specific: MetricFlow on dbt 1.12.7.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Owner decisions: unrounded targets; what take rate's volume covers
+**Type:** decision
+**What happened:** The owner approved both recommendations. Attainment, coverage and the reps-behind list now divide by the unrounded target and round money to cents only for display (nine places inside the query remove division noise, so a whole quarter's target stays exact). The accuracy rule changed first and failed on one rep's part-week attainment (2 cases), then passed with the queries changed. Payment volume stays by day; the take rate note now says its volume is over whole months.
+**Why it matters:** The dashboard and the dbt metrics now agree on part periods without loosening a tolerance.
+**Generic vs specific (#skill):** generic: round at the edge of the output, never before arithmetic. Specific: daily target spread.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

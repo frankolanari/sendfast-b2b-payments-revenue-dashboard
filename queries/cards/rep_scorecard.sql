@@ -34,7 +34,9 @@ reps as (
       [[ and rep_id = {{owner_id}} ]]
 ),
 target as (
-    select rep_id, round(sum(target_usd), 2) as target_usd
+    -- Ratios divide by the unrounded target (nine places removes division noise); cents are
+    -- for display, in the final select.
+    select rep_id, round(sum(target_usd), 9) as target_usd
     from analytics.fct_target_daily
     where 1 = 1
       [[ and date_day >= {{date_from}} ]]
@@ -42,7 +44,7 @@ target as (
     group by rep_id
 ),
 year_target as (
-    select t.rep_id, round(sum(t.target_usd), 2) as target_usd
+    select t.rep_id, round(sum(t.target_usd), 9) as target_usd
     from analytics.fct_target_daily as t
     cross join bounds as b
     where t.date_day > b.last_day - 365 and t.date_day <= b.last_day
@@ -105,7 +107,7 @@ select
     r.rep_id,
     r.rep_name,
     r.team,
-    t.target_usd,
+    round(t.target_usd, 2) as target_usd,
     coalesce(p.won_usd, 0) as won_usd,
     coalesce(p.won_usd, 0) / nullif(t.target_usd, 0) as attainment,
     coalesce(yw.won_usd, 0) / nullif(yt.target_usd, 0) as year_attainment,

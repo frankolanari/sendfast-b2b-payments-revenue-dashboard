@@ -213,4 +213,9 @@ test("figures built from whole months say so", async ({ page }) => {
     await settled(page);
     await expect(page.getByText(/whole months/i)).toHaveCount(labels);
   }
+  // The payment volume beside it is by day, so take rate says what its own volume covers.
+  await page.goto("/revenue");
+  await expect(
+    page.getByText(/payment volume, both over whole months/i),
+  ).toBeVisible();
 });

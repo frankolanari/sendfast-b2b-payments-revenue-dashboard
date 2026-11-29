@@ -132,7 +132,7 @@ export function RevenuePage() {
           label="Take rate"
           column="take_rate"
           format={(v) => bps(v)}
-          note={`Net revenue / payment volume, ${periodText} · whole months`}
+          note={`Net revenue / payment volume, both over whole months, ${periodText}`}
         />
         <KpiTile
           slug="platform_mrr"

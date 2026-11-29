@@ -25,9 +25,11 @@ sales as (
     from deals
 ),
 target as (
+    -- Ratios divide by the unrounded target (nine places removes division noise); cents are
+    -- for display, in the final select.
     select
-        round(sum(target_usd), 2) as target_usd,
-        round(sum(seeded_target_usd), 2) as seeded_target_usd
+        round(sum(target_usd), 9) as target_usd,
+        round(sum(seeded_target_usd), 9) as seeded_target_usd
     from analytics.fct_target_daily
     where 1 = 1
       [[ and date_day >= {{date_from}} ]]
@@ -45,17 +47,17 @@ select
     s.open_deals,
     s.overdue_usd,
     s.overdue_deals,
-    t.target_usd,
+    round(t.target_usd, 2) as target_usd,
     s.won_usd / nullif(t.target_usd, 0) as attainment,
     (s.won_usd + s.weighted_usd) / nullif(t.target_usd, 0) as forecast_attainment,
     s.open_usd / nullif(greatest(t.target_usd - s.won_usd, 0), 0) as coverage,
     s.won_usd >= t.target_usd as is_target_met,
-    case when t.target_usd is not null then greatest(t.target_usd - s.won_usd, 0) end as remaining_usd,
-    s.won_usd + s.weighted_usd - t.target_usd as forecast_gap_usd,
-    s.won_usd - t.target_usd as won_gap_usd,
-    case when t.target_usd is not null then greatest(s.open_usd - greatest(t.target_usd - s.won_usd, 0), 0) end as excess_usd,
-    case when t.target_usd is not null then greatest(greatest(t.target_usd - s.won_usd, 0) - s.open_usd, 0) end as shortfall_usd,
-    t.seeded_target_usd,
+    round(case when t.target_usd is not null then greatest(t.target_usd - s.won_usd, 0) end, 2) as remaining_usd,
+    round(s.won_usd + s.weighted_usd - t.target_usd, 2) as forecast_gap_usd,
+    round(s.won_usd - t.target_usd, 2) as won_gap_usd,
+    round(case when t.target_usd is not null then greatest(s.open_usd - greatest(t.target_usd - s.won_usd, 0), 0) end, 2) as excess_usd,
+    round(case when t.target_usd is not null then greatest(greatest(t.target_usd - s.won_usd, 0) - s.open_usd, 0) end, 2) as shortfall_usd,
+    round(t.seeded_target_usd, 2) as seeded_target_usd,
     s.open_usd / nullif(greatest(t.seeded_target_usd - s.won_usd, 0), 0) as seeded_coverage
 from sales as s
 cross join target as t

@@ -117,3 +117,10 @@ The owner approved all recommendations ("All yes"):
    Pipeline, Revenue and Account health changes later in Stage 7B.
 4. Semantic layer: `metrics.yml` keeps the monthly table for Won; "golden quarter" wording stays
    until after step 5; open pipeline and target amount are supporting dbt metrics.
+
+## 2026-11-30 · Owner approval: unrounded targets in ratios (rule 1a); volume note
+
+1. The dashboard divides by the unrounded target and rounds to cents for display only. **Changes
+   the accuracy test's expected target** (`scripts/accuracy.py`), which rounded it to cents first.
+   No tolerance or golden value changes.
+2. Payment volume stays by day; the take rate note says its volume covers whole months.
