@@ -646,6 +646,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: set a materiality floor for counts, keep the money in the totals. Specific: revenue bridge.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Overview metrics in dbt, the equality check, and two silent dbt behaviours
+**Type:** surprise
+**What happened:** Step 3: seven dictionary metrics shown on the Overview are in dbt (won, weighted pipeline, forecast, attainment, coverage, win rate, sales cycle), plus three supporting metrics, and `make semantic-check` (in `make accuracy`) holds names, labels and definitions equal to `metrics.yml`. A one-off comparison with the dashboard server and the answer key first found empty results where the card shows 0: dbt 1.12.7 accepts `fill_nulls_with` in the new metric spec and drops it. Fixed with `coalesce` in derived metrics. Editing a derived metric then broke `dbt parse` ("two metrics with the name"): partial parsing, now switched off in `dbt_project.yml`. Last, 133 of 135 comparisons agree; the other two differ in the sixth decimal because the card rounds a part-month target to cents before dividing.
+**Why it matters:** An accepted setting that does nothing is only found by comparing results.
+**Generic vs specific (#skill):** generic: compare a metric layer on empty and part periods, not only the headline period; read the generated SQL when a setting seems ignored. Specific: MetricFlow on dbt 1.12.7.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

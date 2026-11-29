@@ -308,19 +308,127 @@ models:
         dimension:
           type: categorical
       - name: owner_id
-        dimension:
-          type: categorical
+        entity:
+          type: foreign
+          name: rep
     metrics:
-      # Name, label and description follow metrics/metrics.yml (PLAN.md D7).
+      # Name, label and description follow metrics/metrics.yml (PLAN.md D7); make semantic-check.
       - name: won_usd
         label: Won
         description: >-
-          Sum of amount_usd of won opportunities with close_date in the golden quarter.
+          Sum of amount_usd of won opportunities with close_date in the golden
+          quarter.
         type: simple
         agg: sum
         expr: won_usd
+      - name: weighted_pipeline_usd
+        label: Weighted pipeline
+        description: >-
+          Open opportunities due in the current quarter and not past due:
+          amount_usd times the probability of their current stage, summed.
+        type: simple
+        agg: sum
+        expr: weighted_usd
+      - name: open_pipeline_usd
+        label: Open pipeline
+        description: >-
+          Amount of open opportunities that are not past due, by close date.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: "case when is_due then coalesce(amount_usd, 0) else 0 end"
+      - name: win_rate
+        label: Win rate
+        description: >-
+          Won / closed (won + lost) opportunities with close_date in the
+          trailing 12 months (2025-11-01..2026-10-31).
+        type: simple
+        agg: average
+        expr: "case when is_won then 1.0 when is_closed then 0.0 end"
+      - name: sales_cycle_days
+        label: "Sales cycle (days)"
+        description: >-
+          Median days from created_at (UTC date) to close_date for won
+          opportunities closed in the trailing 12 months, excluding rows whose
+          close_date is before their created date.
+        type: simple
+        agg: median
+        expr: "case when is_won then sales_cycle_days end"
 
   - name: fct_target_daily
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [date_day, rep_id] }
+    semantic_model:
+      enabled: true
+    primary_entity: target_day
+    agg_time_dimension: date_day
+    columns:
+      - name: date_day
+        granularity: day
+        dimension:
+          type: time
+      - name: rep_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: target_usd
+        label: Target
+        description: >-
+          The sales target in force, dashboard edits included, spread evenly
+          over days.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: target_usd
+      - name: seeded_target_usd
+        label: Seeded target
+        description: >-
+          The sales target as generated, spread evenly over days; dashboard
+          edits are left out.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: seeded_target_usd
+      # Metrics built from other metrics.
+      - name: forecast_usd
+        label: Forecast
+        description: >-
+          Won in the current quarter plus its weighted pipeline; past-due
+          opportunities are left out.
+        type: derived
+        # A period with no deals reads 0. (dbt 1.12 drops fill_nulls_with, so coalesce here.)
+        expr: coalesce(won_usd, 0) + coalesce(weighted_pipeline_usd, 0)
+        input_metrics:
+          - name: won_usd
+          - name: weighted_pipeline_usd
+      - name: target_attainment
+        label: Target attainment
+        description: >-
+          Per rep in the golden quarter: won amount_usd / seeded target.
+          Dashboard edits to targets are left out of checks.
+        type: derived
+        expr: coalesce(won_usd, 0) / nullif(seeded_target_usd, 0)
+        input_metrics:
+          - name: won_usd
+          - name: seeded_target_usd
+      - name: pipeline_coverage
+        label: Pipeline coverage
+        description: >-
+          Current quarter: open pipeline due and not past due / (seeded targets
+          - won). Empty when nothing remains to be won.
+        type: derived
+        expr: >-
+          coalesce(open_pipeline_usd, 0) / nullif(case when seeded_target_usd > coalesce(won_usd, 0)
+          then seeded_target_usd - coalesce(won_usd, 0) else 0 end, 0)
+        input_metrics:
+          - name: open_pipeline_usd
+          - name: seeded_target_usd
+          - name: won_usd

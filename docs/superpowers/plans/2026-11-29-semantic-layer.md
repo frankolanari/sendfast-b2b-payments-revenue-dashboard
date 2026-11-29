@@ -1,6 +1,8 @@
 # dbt semantic layer: handoff plan
 
-Status, 2026-11-29: **steps 1 and 2 done; step 3 started** (`won_usd` on `fct_deal_forecast`).
+Status, 2026-11-29: **steps 1 to 3 done for the Overview's dictionary
+metrics**, with `make semantic-check`. Steps 4 to 6 remain. For step 5: a simple metric with no rows
+returns blank (the card shows 0), and the card rounds targets to cents before dividing.
 Decision: `docs/proposals/2026-11-29-semantic-layer.md`. Approved by the owner. Read CLAUDE.md (rules 4, 6, 15),
 `PLAN.md` D7, `docs/gates/log.md` and the latest `JOURNAL.md` entries first.
 

@@ -10,6 +10,11 @@ test-paths: ["tests"]
 target-path: target
 clean-targets: [target, dbt_packages]
 
+flags:
+  # dbt 1.12.7 fails with "two metrics with the name ..." when partial parsing re-reads an edited
+  # derived metric. A full parse takes about a second here.
+  partial_parse: false
+
 vars:
   as_of_date: "2026-10-31" # fixed (D11); never now()
   window_start: "2024-11-01" # first day of the 24-month data window
