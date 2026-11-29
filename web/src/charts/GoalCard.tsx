@@ -3,12 +3,22 @@ import type { ReactNode } from "react";
 import { SNAPSHOT } from "@/api/client";
 import type { Row } from "@/api/useCard";
 import { NotchedBar } from "@/charts/NotchedBar";
+import { TargetColumns } from "@/charts/TargetColumns";
 import { currency } from "@/lib/format";
 
 export interface Goal {
-  /** The figure shown above the bar, in USD, and what it is. */
-  value: number;
+  /**
+   * How the figure is drawn. A bar fills towards a target, so it is only for money already
+   * won; a forecast is two columns side by side; a ratio is the figure alone.
+   */
+  kind: "bar" | "columns" | "figure";
+  /** The main figure, already formatted, and what it is. */
+  headline: string;
   label: string;
+  /** The figure in USD. */
+  value: number;
+  /** For columns: the parts the figure is made of, bottom first. */
+  parts?: { label: string; value: number }[];
   /** What the figure is measured against, marked on the bar; null when there is nothing. */
   target: number | null;
   /** What that mark is called: "Target". */
@@ -22,9 +32,9 @@ export interface Goal {
 }
 
 /**
- * A figure against its goal (owner, 2026-11-27; after shadcn.io's linear gauge): name and what it
- * measures, the figure over a notched bar with the target marked on it, and the result in a footer. Only labelled figures and
- * fixed forms: nothing that would need rewriting for other data.
+ * A figure against its goal: name and what it measures, the figure with its picture, and the
+ * result in a footer. Only labelled figures and fixed forms: nothing that would need rewriting
+ * for other data (owner, 2026-11-27).
  */
 export function GoalCard({
   name,
@@ -52,7 +62,7 @@ export function GoalCard({
         </div>
         {filter}
       </header>
-      <div className="flex flex-1 flex-col justify-end px-5 py-6">
+      <div className="flex flex-1 flex-col px-5 py-5">
         {query.isPending ? (
           <div
             className="h-20 animate-pulse rounded-lg bg-muted/60"
@@ -67,15 +77,33 @@ export function GoalCard({
           </p>
         ) : (
           <>
-            <p className="text-2xl font-semibold">{currency(shown.value)}</p>
+            <p
+              className={
+                shown.kind === "figure"
+                  ? "font-display text-5xl tracking-tight"
+                  : "text-2xl font-semibold"
+              }
+            >
+              {shown.headline}
+            </p>
             <p className="mb-2 text-sm text-muted-foreground">{shown.label}</p>
-            <NotchedBar
-              value={shown.value}
-              target={shown.target}
-              targetLabel={`${shown.targetName} ${currency(shown.target)}`}
-              endLabel={shown.endLabel}
-              ariaLabel={`${name}: ${shown.label} ${currency(shown.value)}. ${shown.endLabel ? `${shown.endLabel} of target. ` : ""}${shown.summary}`}
-            />
+            {shown.kind === "bar" && (
+              <NotchedBar
+                value={shown.value}
+                target={shown.target}
+                targetLabel={`${shown.targetName} ${currency(shown.target)}`}
+                endLabel={shown.endLabel}
+                ariaLabel={`${name}: ${shown.label} ${shown.headline}. ${shown.endLabel ? `${shown.endLabel} of target. ` : ""}${shown.summary}`}
+              />
+            )}
+            {shown.kind === "columns" && (
+              <TargetColumns
+                name={name}
+                target={shown.target}
+                targetName={shown.targetName}
+                parts={shown.parts ?? []}
+              />
+            )}
           </>
         )}
       </div>

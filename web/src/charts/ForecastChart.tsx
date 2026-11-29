@@ -3,8 +3,8 @@ import { useState } from "react";
 import type { Row } from "@/api/useCard";
 import { currency, month, toNumber } from "@/lib/format";
 import { TooltipBody } from "./TooltipBody";
+import { useWidth } from "./useWidth";
 
-const WIDTH = 960;
 const HEIGHT = 300;
 const MARGIN = { top: 12, right: 8, bottom: 28, left: 64 };
 /** Above this many months, axis labels thin to fit. */
@@ -26,6 +26,7 @@ const SERIES = [
  * what was won in the same month a year earlier as a dot.
  */
 export function ForecastChart({ rows }: { rows: Row[] }) {
+  const [ref, WIDTH] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   const v = (r: Row, k: string) => toNumber(r[k]) ?? 0;
   const x = scaleBand<number>()
@@ -46,14 +47,16 @@ export function ForecastChart({ rows }: { rows: Row[] }) {
     .domain([0, top])
     .nice(4)
     .range([HEIGHT - MARGIN.bottom, MARGIN.top]);
-  const every = Math.ceil(rows.length / MAX_LABELS);
+  const every = Math.ceil(
+    rows.length / Math.max(1, Math.min(MAX_LABELS, Math.floor(WIDTH / 90))),
+  );
   const hit = active === null ? undefined : rows[active];
 
   return (
-    <div className="relative" onMouseLeave={() => setActive(null)}>
+    <div ref={ref} className="relative" onMouseLeave={() => setActive(null)}>
       <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="w-full"
+        width={WIDTH}
+        height={HEIGHT}
         role="group"
         aria-label="Won and weighted pipeline by month, with target and last year"
       >

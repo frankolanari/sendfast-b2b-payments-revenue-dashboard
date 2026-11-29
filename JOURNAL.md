@@ -588,6 +588,20 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: label a mark where it is drawn instead of repeating it in text. Specific: won card.
 **Tags:** #skill
 
+## 2026-11-29 · Stage 7B · Overview expanded to four sections; forecast categories don't exist
+**Type:** milestone
+**What happened:** On the owner's written brief the Overview gained cumulative actual, forecast and target, a forecast composition bar and a pipeline health section. The brief asked for Commit and Best Case; the CRM data has no forecast category, so none was inferred from stages: the open part is split by stage and the card says why. New reconciliation check: trend, composition, coverage and stage chart agree with the headline in seven filter cases. Also fixed on the way: page overflow on phones (the navigation), a filter bar that covered most of a phone screen, and overlapping stage names.
+**Why it matters:** A chart asked for by name can need data that doesn't exist; saying so beats a plausible guess.
+**Generic vs specific (#skill):** generic: check a brief's categories against source columns before building; reconcile every new chart with the headline it breaks down. Specific: HubSpot forecast categories.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · An older test has been failing since the period filter change
+**Type:** surprise
+**What happened:** `test_periods_match_the_front_end` reads the period presets from the filter file; they moved to `lib/period.ts` on 2026-11-27. The commits after that ran web tests and golden checks but not the Python tests, so it went unnoticed. Not edited: it needs the owner's approval (rule 1a), together with updating the snapshot exporter for the new periods.
+**Why it matters:** Run the whole test set before a commit, not only the part that was touched.
+**Generic vs specific (#skill):** generic: a cross-language test breaks from either side. Specific: snapshot presets.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

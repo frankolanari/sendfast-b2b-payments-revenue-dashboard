@@ -95,9 +95,12 @@ export function App() {
         >
           Skip to content
         </a>
-        <header className="glass-bar sticky top-2 z-20 mx-auto mt-2 flex max-w-6xl items-center gap-6 rounded-2xl px-4 py-2">
+        <header className="glass-bar sticky top-2 z-20 mx-auto mt-2 flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 rounded-2xl px-4 py-2">
           <span className="font-display text-xl tracking-tight">SendFast</span>
-          <nav className="flex gap-1 text-sm" aria-label="Pages">
+          <nav
+            className="order-last flex w-full gap-1 overflow-x-auto whitespace-nowrap text-sm lg:order-none lg:w-auto"
+            aria-label="Pages"
+          >
             {PAGES.map((p) => (
               <NavLink
                 key={p.path}

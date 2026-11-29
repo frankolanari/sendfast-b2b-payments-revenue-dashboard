@@ -19,6 +19,8 @@ const PERIOD = "Oct 1 – Dec 31, 2026";
 describe("won against target", () => {
   it("marks the target and says what is left", () => {
     expect(wonGoal(row, PERIOD, false)).toEqual({
+      kind: "bar",
+      headline: "$372.6K",
       value: 372600,
       label: "Won",
       target: 2825000,
@@ -81,18 +83,17 @@ describe("forecast against target", () => {
 });
 
 describe("pipeline coverage", () => {
-  it("marks what is left to win on the open pipeline", () => {
+  it("is the ratio with the two figures behind it", () => {
     expect(coverageGoal(row, false)).toMatchObject({
-      value: 6757900,
-      target: 2452400,
-      targetName: "Left to win",
-      summary: "2.8× what is left to win",
+      kind: "figure",
+      headline: "2.8×",
+      summary: "$6.8M open · $2.5M left to win",
     });
   });
   it("handles a met target and a missing one", () => {
     expect(coverageGoal({ ...row, is_target_met: true }, false)).toMatchObject({
+      headline: "Met",
       summary: "Target met",
-      target: null,
     });
     expect(
       coverageGoal(
@@ -100,8 +101,9 @@ describe("pipeline coverage", () => {
         true,
       ),
     ).toMatchObject({
+      headline: "–",
       summary: "No target by segment or lead source",
-      target: null,
+      details: ["$6.8M open"],
     });
   });
 });

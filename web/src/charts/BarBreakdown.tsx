@@ -10,9 +10,12 @@ import {
 import type { Row } from "@/api/useCard";
 import { toNumber } from "@/lib/format";
 import { TooltipBody, type TooltipRow } from "./TooltipBody";
+import { useWidth } from "./useWidth";
 
 /** Above this many categories (e.g. 24 months), axis labels thin to fit. */
 const MAX_LABELLED_CATEGORIES = 8;
+/** Width one full category name needs under a vertical chart, in px. */
+const LABEL_ROOM = 105;
 
 export interface Series {
   key: string;
@@ -35,10 +38,12 @@ export function BarBreakdown({
   series,
   format,
   highlight,
+  highlightColor = "var(--brand-accent)",
   horizontal = false,
   ariaLabel,
   aspectRatio,
   categoryLabel = (v) => String(v),
+  shortLabel,
   labelWidth = 120,
   details,
   onSelect,
@@ -49,10 +54,14 @@ export function BarBreakdown({
   series?: Series[];
   format: (v: unknown) => string;
   highlight?: (row: Row) => boolean;
+  /** The highlighted bar's colour, when it stands for something other than emphasis. */
+  highlightColor?: string;
   horizontal?: boolean;
   ariaLabel: string;
   aspectRatio?: string;
   categoryLabel?: (v: unknown) => string;
+  /** Used instead of categoryLabel where the chart is too narrow for full names. */
+  shortLabel?: (v: unknown) => string;
   /** Room for category labels on a horizontal chart, in px. */
   labelWidth?: number;
   /** Tooltip rows for a bar: counts, shares, comparisons. Replaces the default series rows. */
@@ -62,8 +71,11 @@ export function BarBreakdown({
 }) {
   const hovered = useRef<Row | null>(null);
   const stacked = Boolean(series);
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const name =
+    shortLabel && width < rows.length * LABEL_ROOM ? shortLabel : categoryLabel;
   const data = rows.map((r) => {
-    const out: Row = { ...r, __cat: categoryLabel(r[category]) };
+    const out: Row = { ...r, __cat: name(r[category]) };
     if (!stacked && value) {
       const n = toNumber(r[value]) ?? 0;
       const hl = highlight?.(r) ?? false;
@@ -76,7 +88,7 @@ export function BarBreakdown({
     ? series!
     : [
         { key: "__base", label: "Value", color: "var(--chart-neutral-bar)" },
-        { key: "__hl", label: "Highlighted", color: "var(--brand-accent)" },
+        { key: "__hl", label: "Highlighted", color: highlightColor },
       ];
   const total = (p: Row) =>
     stacked
@@ -85,6 +97,7 @@ export function BarBreakdown({
 
   return (
     <div
+      ref={ref}
       className={onSelect ? "cursor-pointer" : undefined}
       onClick={() => hovered.current && onSelect?.(hovered.current)}
       onKeyDown={(e) =>

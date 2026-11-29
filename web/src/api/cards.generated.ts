@@ -170,6 +170,19 @@ export const cards = {
     ],
     "required": []
   },
+  "bookings_trend": {
+    "name": "Cumulative bookings against target",
+    "collection": "Overview",
+    "display": "line",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "churn_by_activation_speed": {
     "name": "Churn rate by activation speed",
     "collection": "Revenue",
@@ -335,6 +348,19 @@ export const cards = {
     ],
     "required": []
   },
+  "forecast_composition": {
+    "name": "Forecast composition",
+    "collection": "Overview",
+    "display": "bar",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "forecast_track_record": {
     "name": "Past forecasts against actual",
     "collection": "Overview",
@@ -470,6 +496,19 @@ export const cards = {
   "pipeline_by_month": {
     "name": "Pipeline created by month and lead source",
     "collection": "Pipeline",
+    "display": "bar",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "pipeline_by_stage": {
+    "name": "Open pipeline by stage",
+    "collection": "Overview",
     "display": "bar",
     "params": [
       "date_from",

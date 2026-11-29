@@ -31,6 +31,8 @@ export function wonGoal(row: Row, period: string, narrowed: boolean): Goal {
   const against = againstTarget(row, row.attainment, row.won_gap_usd, narrowed);
   const gap = num(row.won_gap_usd);
   return {
+    kind: "bar",
+    headline: currency(row.won_usd),
     value: num(row.won_usd),
     label: "Won",
     ...against,
@@ -56,8 +58,14 @@ export function forecastGoal(
   record: Row | undefined,
 ): Goal {
   return {
+    kind: "columns",
+    headline: currency(row.forecast_usd),
     value: num(row.forecast_usd),
     label: "Forecast",
+    parts: [
+      { label: "Won", value: num(row.won_usd) },
+      { label: "Weighted pipeline", value: num(row.weighted_usd) },
+    ],
     ...againstTarget(
       row,
       row.forecast_attainment,
@@ -75,23 +83,29 @@ export function forecastGoal(
   };
 }
 
-/** Coverage marks what is left to win on the open pipeline's bar. */
+export const multiple = (v: unknown) => {
+  const n = toNumber(v);
+  return n === null ? "–" : `${n.toFixed(1)}×`;
+};
+
+/** Coverage is a ratio: the figure alone. Its bar is in the pipeline health section. */
 export function coverageGoal(row: Row, narrowed: boolean): Goal {
-  const base = {
-    value: num(row.open_usd),
-    label: "Open pipeline",
-    targetName: "Left to win",
-    details: [] as string[],
-  };
-  if (row.is_target_met)
-    return { ...base, target: null, summary: "Target met" };
+  const open = `${currency(row.open_usd)} open`;
   const times = toNumber(row.coverage);
-  const left = toNumber(row.remaining_usd);
-  if (times === null || left === null)
-    return { ...base, target: null, summary: noTarget(narrowed) };
+  const known = times !== null && toNumber(row.remaining_usd) !== null;
+  const summary = row.is_target_met
+    ? "Target met"
+    : known
+      ? `${open} · ${currency(row.remaining_usd)} left to win`
+      : noTarget(narrowed);
   return {
-    ...base,
-    target: left,
-    summary: `${times.toFixed(1)}× what is left to win`,
+    kind: "figure",
+    headline: row.is_target_met ? "Met" : multiple(known ? times : null),
+    label: "Open pipeline ÷ left to win",
+    value: num(row.open_usd),
+    target: null,
+    targetName: "Left to win",
+    summary,
+    details: row.is_target_met || !known ? [open] : [],
   };
 }

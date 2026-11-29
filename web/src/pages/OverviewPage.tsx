@@ -1,7 +1,11 @@
 import { useState } from "react";
 import type { CardSlug } from "@/api/cards.generated";
 import { useCard, type Row } from "@/api/useCard";
+import { BarBreakdown } from "@/charts/BarBreakdown";
 import { ChartCard } from "@/charts/ChartCard";
+import { CompositionBar } from "@/charts/CompositionBar";
+import { CoverageBar } from "@/charts/CoverageBar";
+import { CumulativeChart } from "@/charts/CumulativeChart";
 import { DataTable } from "@/charts/DataTable";
 import { ForecastChart } from "@/charts/ForecastChart";
 import { GoalCard } from "@/charts/GoalCard";
@@ -9,9 +13,16 @@ import { StatTile } from "@/charts/StatTile";
 import { AccountLink } from "@/components/AccountLink";
 import { ChartFilter } from "@/components/ChartFilter";
 import { FilterBar } from "@/components/FilterBar";
+import { Section } from "@/components/Section";
 import { cap, num, plural } from "@/insights/common";
 import { coverageGoal, forecastGoal, wonGoal } from "@/insights/goals";
-import { changeFinding, trackRecordFinding } from "@/insights/sales";
+import {
+  compositionHeadline,
+  coverageHeadline,
+  stageHeadline,
+  trendHeadline,
+} from "@/insights/overview";
+import { changeFinding } from "@/insights/sales";
 import { count, currency, day, days, percent } from "@/lib/format";
 import { span } from "@/lib/period";
 import {
@@ -165,6 +176,9 @@ function NeedsAttention() {
   );
 }
 
+const stageNote = (row: Row | undefined, when: string) =>
+  `Open deals due ${when}, by stage in order.${num(row?.past_due_deals) ? ` Not included: ${plural(num(row!.past_due_deals), "past-due deal")} worth ${currency(row!.past_due_usd)}.` : ""}`;
+
 export function OverviewPage() {
   const won = useChartCard("sales_headline", "won");
   const forecast = useChartCard("sales_headline", "forecast");
@@ -173,8 +187,12 @@ export function OverviewPage() {
   const cycle = useChartCard("sales_ratios", "cycle");
   const size = useChartCard("sales_ratios", "deal_size");
   const record = useChartCard("forecast_track_record", "forecast");
-  const monthRecord = useChartCard("forecast_track_record", "forecast_month");
-  const byMonth = useChartCard("forecast_by_month", "forecast_month");
+  const trend = useChartCard("bookings_trend", "trend");
+  const byMonth = useChartCard("forecast_by_month", "trend");
+  const composition = useChartCard("forecast_composition", "composition");
+  const gap = useChartCard("sales_headline", "coverage_detail");
+  const stages = useChartCard("pipeline_by_stage", "stages");
+  const [view, setView] = useState<"cumulative" | "month">("cumulative");
   const top = useChartCard("top_deals", "top_deals");
 
   const filter = (chart: string, name: string, basis = false) => (
@@ -182,138 +200,240 @@ export function OverviewPage() {
   );
   const period = (f: Filters) => periodOf(f);
   const partial = (f: Filters) => (period(f).partial ? " · part week" : "");
+  const viewSwitch = (
+    <div
+      className="inline-flex rounded-lg bg-foreground/5 p-0.5"
+      role="group"
+      aria-label="Show"
+    >
+      {(
+        [
+          ["cumulative", "Cumulative"],
+          ["month", "By month"],
+        ] as const
+      ).map(([key, text]) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={view === key}
+          onClick={() => setView(key)}
+          className={`rounded-md px-3 py-1 text-sm ${view === key ? "bg-card font-medium shadow-sm" : "text-ink-secondary hover:text-foreground"}`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <>
       <FilterBar show={WHO} basis />
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        <GoalCard
-          name="Won against target"
-          measures="Deals won, by close date"
-          query={won.query}
-          filter={filter("won", "Won against target")}
-          goal={(r) =>
-            wonGoal(
-              r,
-              `${period(won.f).label}${partial(won.f)}`,
-              narrowed(won.f),
-            )
-          }
-        />
-        <GoalCard
-          name="Forecast against target"
-          measures="Won plus weighted pipeline"
-          query={forecast.query}
-          filter={filter("forecast", "Forecast against target")}
-          goal={(r) =>
-            forecastGoal(
-              r,
-              `${period(forecast.f).label}${partial(forecast.f)}`,
-              narrowed(forecast.f),
-              record.query.data?.[0],
-            )
-          }
-        />
-        <GoalCard
-          name="Pipeline coverage"
-          measures="Open pipeline, not past due"
-          query={coverage.query}
-          filter={filter("coverage", "Pipeline coverage")}
-          goal={(r) => coverageGoal(r, narrowed(coverage.f))}
-        />
-        <StatTile
-          name="Win rate"
-          query={winRate.query}
-          filter={filter("win_rate", "Win rate", true)}
-          value={(r) => percent(r.win_rate, 0)}
-          finding={(r) =>
-            changeFinding(
-              r,
-              r.win_rate_change,
-              (v) => `${Math.abs(v * 100).toFixed(0)} points`,
-            )
-          }
-          note={basisNote}
-        />
-        <StatTile
-          name="Sales cycle"
-          query={cycle.query}
-          filter={filter("cycle", "Sales cycle", true)}
-          value={(r) => days(r.sales_cycle_days)}
-          finding={(r) =>
-            changeFinding(r, r.sales_cycle_change_days, (v) =>
-              days(Math.abs(v)),
-            )
-          }
-          note={(r) => `Median, won deals · ${basisNote(r)}`}
-        />
-        <StatTile
-          name="Deal size"
-          query={size.query}
-          filter={filter("deal_size", "Deal size", true)}
-          value={(r) => currency(r.deal_size_usd)}
-          finding={(r) =>
-            changeFinding(r, r.deal_size_change_usd, (v) =>
-              currency(Math.abs(v)),
-            )
-          }
-          note={(r) => `Median won deal · ${basisNote(r)}`}
-        />
-      </div>
-
-      <div className="mt-4">
-        <ChartCard
-          name="Forecast by month"
-          insight={trackRecordFinding(monthRecord.query.data?.[0])}
-          note={`Won plus open deals weighted by their stage's chance of winning, ${period(byMonth.f).inline}. A month's target is a third of its quarter's.`}
-          query={byMonth.query}
-          filter={filter("forecast_month", "Forecast by month")}
-        >
-          <ForecastChart rows={byMonth.query.data ?? []} />
-        </ChartCard>
-      </div>
-
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
-        <ChartCard
-          name="Top deals closing"
-          insight={
-            top.query.data?.length
-              ? `The ${top.query.data.length === 1 ? "largest" : `${top.query.data.length} largest`} total ${currency(top.query.data[0]!.listed_usd)}`
-              : "No open deal is due in this period"
-          }
-          note={`Open deals due ${period(top.f).inline}, not past their close date`}
-          query={top.query}
-          filter={filter("top_deals", "Top deals closing")}
-        >
-          <DataTable
-            caption="Top deals closing"
-            rows={top.query.data ?? []}
-            columns={[
-              {
-                key: "account_name",
-                label: "Account",
-                render: (r) => (
-                  <AccountLink id={r.account_id} name={r.account_name} />
-                ),
-              },
-              { key: "rep_name", label: "Rep" },
-              { key: "stage", label: "Stage", render: (r) => cap(r.stage) },
-              {
-                key: "close_date",
-                label: "Closes",
-                render: (r) => day(r.close_date),
-              },
-              {
-                key: "amount_usd",
-                label: "Amount",
-                render: (r) => currency(r.amount_usd),
-              },
-            ]}
+      <Section title="Executive overview">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
+          <GoalCard
+            name="Won against target"
+            measures="Deals won, by close date"
+            query={won.query}
+            filter={filter("won", "Won against target")}
+            goal={(r) =>
+              wonGoal(
+                r,
+                `${period(won.f).label}${partial(won.f)}`,
+                narrowed(won.f),
+              )
+            }
           />
+          <GoalCard
+            name="Forecast against target"
+            measures="Won plus weighted pipeline"
+            query={forecast.query}
+            filter={filter("forecast", "Forecast against target")}
+            goal={(r) =>
+              forecastGoal(
+                r,
+                `${period(forecast.f).label}${partial(forecast.f)}`,
+                narrowed(forecast.f),
+                record.query.data?.[0],
+              )
+            }
+          />
+          <GoalCard
+            name="Pipeline coverage"
+            measures="Open pipeline, not past due"
+            query={coverage.query}
+            filter={filter("coverage", "Pipeline coverage")}
+            goal={(r) => coverageGoal(r, narrowed(coverage.f))}
+          />
+          <StatTile
+            name="Win rate"
+            query={winRate.query}
+            filter={filter("win_rate", "Win rate", true)}
+            value={(r) => percent(r.win_rate, 0)}
+            finding={(r) =>
+              changeFinding(
+                r,
+                r.win_rate_change,
+                (v) => `${Math.abs(v * 100).toFixed(0)} points`,
+              )
+            }
+            note={basisNote}
+          />
+          <StatTile
+            name="Sales cycle"
+            query={cycle.query}
+            filter={filter("cycle", "Sales cycle", true)}
+            value={(r) => days(r.sales_cycle_days)}
+            finding={(r) =>
+              changeFinding(r, r.sales_cycle_change_days, (v) =>
+                days(Math.abs(v)),
+              )
+            }
+            note={(r) => `Median, won deals · ${basisNote(r)}`}
+          />
+          <StatTile
+            name="Deal size"
+            query={size.query}
+            filter={filter("deal_size", "Deal size", true)}
+            value={(r) => currency(r.deal_size_usd)}
+            finding={(r) =>
+              changeFinding(r, r.deal_size_change_usd, (v) =>
+                currency(Math.abs(v)),
+              )
+            }
+            note={(r) => `Median won deal · ${basisNote(r)}`}
+          />
+        </div>
+      </Section>
+
+      <Section title="Revenue performance over time">
+        {view === "cumulative" ? (
+          <ChartCard
+            name="Cumulative performance"
+            insight={trendHeadline(trend.query.data ?? [])}
+            note={`Closed-won deal value (bookings, not billed revenue), ${period(trend.f).inline}. The forecast adds open deals, weighted by stage, on the day they are due.`}
+            query={trend.query}
+            filter={filter("trend", "Cumulative performance")}
+            actions={viewSwitch}
+          >
+            <CumulativeChart rows={trend.query.data ?? []} />
+          </ChartCard>
+        ) : (
+          <ChartCard
+            name="Forecast by month"
+            insight={trendHeadline(trend.query.data ?? [])}
+            note={`Won plus open deals weighted by stage, ${period(byMonth.f).inline}. A month's target is a third of its quarter's.`}
+            query={byMonth.query}
+            filter={filter("trend", "Forecast by month")}
+            actions={viewSwitch}
+          >
+            <ForecastChart rows={byMonth.query.data ?? []} />
+          </ChartCard>
+        )}
+      </Section>
+
+      <Section title="Forecast composition">
+        <ChartCard
+          name="What makes up the forecast"
+          insight={compositionHeadline(composition.query.data ?? [])}
+          note={`Closed won, then open deals due ${period(composition.f).inline} weighted by stage. Commit and Best case aren't shown: the CRM data has no forecast category.`}
+          query={composition.query}
+          isEmpty={
+            composition.query.data !== undefined &&
+            !num(composition.query.data[0]?.forecast_usd)
+          }
+          filter={filter("composition", "What makes up the forecast")}
+        >
+          <CompositionBar rows={composition.query.data ?? []} />
         </ChartCard>
-        <NeedsAttention />
-      </div>
+      </Section>
+
+      <Section title="Pipeline health">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+          <ChartCard
+            name="Coverage of what is left"
+            insight={coverageHeadline(gap.query.data?.[0] ?? {})}
+            note={`Open deals due ${period(gap.f).inline} and not past due, against target less won`}
+            query={gap.query}
+            filter={filter("coverage_detail", "Coverage of what is left")}
+          >
+            <CoverageBar row={gap.query.data?.[0] ?? {}} />
+          </ChartCard>
+          <ChartCard
+            name="Pipeline by sales stage"
+            insight={stageHeadline(stages.query.data?.[0])}
+            note={stageNote(stages.query.data?.[0], period(stages.f).inline)}
+            query={stages.query}
+            isEmpty={
+              stages.query.data !== undefined &&
+              !num(stages.query.data[0]?.all_deals)
+            }
+            filter={filter("stages", "Pipeline by sales stage")}
+          >
+            <BarBreakdown
+              rows={stages.query.data ?? []}
+              category="stage"
+              categoryLabel={cap}
+              shortLabel={(v) => `${cap(v).slice(0, 4)}.`}
+              value="open_usd"
+              highlight={() => true}
+              // Green is open, projected money everywhere on this page; blue is money won.
+              highlightColor="var(--status-good)"
+              format={(v) => currency(v)}
+              ariaLabel="Open pipeline value by sales stage, in stage order"
+              aspectRatio="16 / 10"
+              details={(r) => [
+                { label: "Open value", value: currency(r.open_usd) },
+                { label: "Deals", value: count(r.deals) },
+                { label: "Weighted value", value: currency(r.weighted_usd) },
+              ]}
+            />
+          </ChartCard>
+        </div>
+      </Section>
+
+      <Section title="Deals to act on">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+          <ChartCard
+            name="Top deals closing"
+            insight={
+              top.query.data?.length
+                ? `The ${top.query.data.length === 1 ? "largest" : `${top.query.data.length} largest`} total ${currency(top.query.data[0]!.listed_usd)}`
+                : "No open deal is due in this period"
+            }
+            note={`Open deals due ${period(top.f).inline}, not past their close date`}
+            query={top.query}
+            filter={filter("top_deals", "Top deals closing")}
+          >
+            <DataTable
+              caption="Top deals closing"
+              rows={top.query.data ?? []}
+              columns={[
+                {
+                  key: "account_name",
+                  label: "Account",
+                  render: (r) => (
+                    <AccountLink id={r.account_id} name={r.account_name} />
+                  ),
+                },
+                { key: "rep_name", label: "Rep" },
+                { key: "stage", label: "Stage", render: (r) => cap(r.stage) },
+                {
+                  key: "close_date",
+                  label: "Closes",
+                  render: (r) => day(r.close_date),
+                },
+                {
+                  key: "amount_usd",
+                  label: "Amount",
+                  render: (r) => currency(r.amount_usd),
+                },
+              ]}
+            />
+          </ChartCard>
+          <NeedsAttention />
+        </div>
+      </Section>
     </>
   );
 }

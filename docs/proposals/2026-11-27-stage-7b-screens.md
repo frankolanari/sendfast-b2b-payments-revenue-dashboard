@@ -50,6 +50,12 @@ Open: whether the same applies to every other card and chart.
 and the footer says only what is left to go (or how far over). Forecast and coverage get different
 charts, still to be chosen.
 
+**Overview enhancement** (owner brief, 2026-11-29, built; replaces the Overview wireframe): four
+sections (executive overview; cumulative bookings against target, with the monthly view kept as a
+switch; forecast composition; pipeline health), then the deal lists. Forecast shows two columns,
+coverage the ratio, with its bar under pipeline health. **Missing data:** Commit and Best Case need
+a CRM forecast category, which no source field provides; open deals are split by sales stage.
+
 **Two levels.**
 
 - A general filter applies to every chart on the page.

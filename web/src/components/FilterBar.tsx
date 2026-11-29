@@ -34,7 +34,8 @@ export function FilterBar({
     <div
       role="search"
       aria-label="Filters"
-      className="glass-bar sticky top-[4.75rem] z-10 flex flex-col gap-2 rounded-xl px-3 py-2"
+      // Stays in view on wide screens only: on a phone it would cover most of the page.
+      className="glass-bar z-10 flex flex-col gap-2 rounded-xl px-3 py-2 lg:sticky lg:top-[4.75rem]"
     >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <PeriodPicker value={f.period} onChange={(period) => set({ period })} />
