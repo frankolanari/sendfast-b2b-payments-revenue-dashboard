@@ -1,7 +1,8 @@
 # dbt semantic layer: handoff plan
 
 Status, 2026-11-29: **steps 1 to 4 done** (step 3 for the Overview's
-dictionary metrics, with `make semantic-check`). Steps 5 and 6 remain. For step 5: a simple metric with no rows
+dictionary metrics, with `make semantic-check`). Step 5 done
+(`scripts/accuracy_semantic.py`, part of `make accuracy`). Step 6 (gate 6 and CI) remains. For step 5: a simple metric with no rows
 returns blank (the card shows 0). Targets are no longer rounded before dividing (2026-11-30).
 Decision: `docs/proposals/2026-11-29-semantic-layer.md`. Approved by the owner. Read CLAUDE.md (rules 4, 6, 15),
 `PLAN.md` D7, `docs/gates/log.md` and the latest `JOURNAL.md` entries first.

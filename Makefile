@@ -22,7 +22,7 @@ SERVED := uv run python scripts/dashboard_checks.py serve
         dev db-roles dbt-docs gate-4 gate-5 gate-6 gate-7 web-check e2e lighthouse reader-check golden-3way \
         query-time worker-check card-registry card-registry-check writer-check \
         targets-check targets-worker-check overview-check \
-        accuracy accuracy-figures semantic-check \
+        accuracy accuracy-figures accuracy-semantic semantic-check \
         generate compile-maps transform golden conformance web snapshot demo gate-0 gates
 
 help: ## List targets
@@ -132,7 +132,9 @@ targets-worker-check: env ## The same on Cloudflare's local runtime
 # ── Accuracy test (run after every change to data or a dashboard) ────────
 accuracy-figures: env ## Recalculate the dashboard's figures without SQL and compare
 	$(SERVED) -- uv run python scripts/accuracy.py --scale $(SCALE)
-accuracy: transform semantic-check test golden-3way overview-check accuracy-figures ## Accuracy test: dbt tests, unit tests, golden, reconciliation, recalculation
+accuracy-semantic: env dbt-parse ## Accuracy: dashboard figures vs the dbt semantic layer
+	$(SERVED) -- uv run python scripts/accuracy_semantic.py --scale $(SCALE)
+accuracy: transform semantic-check test golden-3way overview-check accuracy-figures accuracy-semantic ## Accuracy test: dbt tests, unit tests, golden, reconciliation, recalculation, semantic layer
 	@echo "Accuracy test passed."
 
 # ── Query layer (Stage 6) ────────────────────────────────────────────────

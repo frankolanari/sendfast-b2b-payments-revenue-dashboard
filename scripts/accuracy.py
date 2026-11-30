@@ -778,6 +778,34 @@ def target_edits() -> list[tuple]:
         conn.close()
 
 
+# The periods and filters tried (the semantic layer comparison uses the same ones).
+PERIODS: list[dict[str, str]] = [
+    {"date_from": "2026-10-01", "date_to": "2026-12-31"},
+    {"date_from": "2026-07-01", "date_to": "2026-09-30"},
+    {"date_from": "2026-04-01", "date_to": "2026-06-30"},
+    {"date_from": "2025-01-01", "date_to": "2025-03-31"},
+    {"date_from": "2026-10-01", "date_to": "2026-10-31"},
+    {"date_from": "2026-10-15", "date_to": "2026-10-21"},
+    {"date_from": "2026-08-07", "date_to": "2026-11-18"},
+    {"date_from": "2025-11-01", "date_to": "2026-10-31"},
+    {},
+]
+
+
+def who_filters(t: Truth) -> list[dict[str, str]]:
+    top_rep = max(t.reps, key=lambda r: sum(d["usd"] for d in t.deals if d["owner_id"] == r))
+    story_rep = t.owner_id[int(t.cfg["stories"]["slipping_rep"]["rep"])]
+    return [
+        {},
+        {"segment": "smb"},
+        {"segment": "enterprise"},
+        {"lead_source": "partner"},
+        {"lead_source": "unknown"},
+        {"owner_id": top_rep},
+        {"owner_id": story_rep},
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scale", type=float, default=1.0, help="the scale of the loaded data")
@@ -790,28 +818,8 @@ def main(argv: list[str] | None = None) -> int:
     t = Truth(args.scale, edits)
     a = Audit()
 
-    top_rep = max(t.reps, key=lambda r: sum(d["usd"] for d in t.deals if d["owner_id"] == r))
-    story_rep = t.owner_id[int(t.cfg["stories"]["slipping_rep"]["rep"])]
-    periods = [
-        {"date_from": "2026-10-01", "date_to": "2026-12-31"},
-        {"date_from": "2026-07-01", "date_to": "2026-09-30"},
-        {"date_from": "2026-04-01", "date_to": "2026-06-30"},
-        {"date_from": "2025-01-01", "date_to": "2025-03-31"},
-        {"date_from": "2026-10-01", "date_to": "2026-10-31"},
-        {"date_from": "2026-10-15", "date_to": "2026-10-21"},
-        {"date_from": "2026-08-07", "date_to": "2026-11-18"},
-        {"date_from": "2025-11-01", "date_to": "2026-10-31"},
-        {},
-    ]
-    whos: list[dict[str, str]] = [
-        {},
-        {"segment": "smb"},
-        {"segment": "enterprise"},
-        {"lead_source": "partner"},
-        {"lead_source": "unknown"},
-        {"owner_id": top_rep},
-        {"owner_id": story_rep},
-    ]
+    periods = PERIODS
+    whos = who_filters(t)
     for period in periods:
         for who in whos:
             f = {**period, **who}

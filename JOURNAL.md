@@ -668,6 +668,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: row rules as columns, post-filter ratios as database functions, a source scan to keep it so, and a full before/after response capture for a refactor. Specific: the rules listed.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Semantic layer step 5: the accuracy test asks dbt too
+**Type:** milestone
+**What happened:** `make accuracy` now also compares the dashboard with every dbt metric over the same 9 periods and 7 filters: 4,877 figures across 10 cards and all 10 metrics agree, in about a minute. A defined metric that is never compared fails the run. It lists what has no comparison: 178 card figures on 56 cards (a figure is a card column); those rest on the independent recalculation. The first run showed 23 disagreements, all in the test: grouping by month widens a part month to the whole month, the same behaviour found in step 1, so each month is now asked for over its own days. Changing the sales cycle from median to average on purpose produced 506 disagreements. Not asked of the layer: targets under a segment or lead source filter (targets are per rep) and velocity grouped by rep, team or industry.
+**Why it matters:** Two independent routes now back the headline sales figures, and the gap that only one route covers is printed every run.
+**Generic vs specific (#skill):** generic: require every defined metric to be compared, print what isn't, and break a definition on purpose to prove the check. Specific: MetricFlow's time grain widening.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

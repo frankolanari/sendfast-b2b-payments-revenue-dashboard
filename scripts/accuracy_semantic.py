@@ -1,0 +1,368 @@
+"""Accuracy test, semantic layer part: dashboard figures against the dbt metrics.
+
+Every metric dbt defines is asked of the semantic layer (MetricFlow) over the accuracy test's
+periods and filters, and compared with what the dashboard server returns for the same choice. A
+defined metric that is never compared fails the run. Card figures with no comparison are listed:
+they rest on the independent recalculation (scripts/accuracy.py) alone.
+
+Output is aggregates only (rule 8). Needs the dashboard server up and `dbt parse` run:
+
+    uv run python scripts/dashboard_checks.py serve -- \\
+        uv run python scripts/accuracy_semantic.py --scale 1.0
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+CENT = 0.01  # the cards round targets to cents for display
+RATIO = 1e-6
+EXACT = 1e-9
+
+# metric -> (tolerance, whether "no rows" means zero, as it does for a plain sum)
+METRICS: dict[str, tuple[float, bool]] = {
+    "won_usd": (CENT, True),
+    "weighted_pipeline_usd": (CENT, True),
+    "open_pipeline_usd": (CENT, True),
+    "forecast_usd": (CENT, True),
+    "target_usd": (CENT, False),
+    "seeded_target_usd": (CENT, False),
+    "target_attainment": (RATIO, False),
+    "pipeline_coverage": (RATIO, False),
+    "win_rate": (RATIO, False),
+    "sales_cycle_days": (EXACT, False),
+}
+# Columns that order or identify rows; not figures.
+NOT_FIGURES = {"position", "step_order", "stage_rank"}
+
+
+class Checks:
+    def __init__(self) -> None:
+        self.compared: Counter[tuple[str, str]] = Counter()
+        self.metrics_compared: set[str] = set()
+        self.failures: list[tuple[str, str]] = []
+        self.skipped: Counter[str] = Counter()
+        self._figures: dict[str, set[str]] = defaultdict(set)
+
+    def eq(self, card: str, column: str, metric: str, at: dict, shown: Any, layer: Any) -> None:
+        """One dashboard figure against one semantic layer figure."""
+        tolerance, blank_is_zero = METRICS[metric]
+        self.compared[(card, column)] += 1
+        self.metrics_compared.add(metric)
+        if blank_is_zero and layer is None:
+            layer = 0
+        if shown is None or layer is None:
+            agree = shown is None and layer is None
+        else:
+            agree = abs(float(shown) - float(layer)) <= tolerance
+        if not agree:
+            detail = f"{at}: dashboard {shown}, semantic layer {metric} {layer}"
+            self.failures.append((f"{card}.{column}", detail))
+
+    def saw(self, card: str, rows: list[dict[str, Any]]) -> None:
+        for row in rows:
+            for column, value in row.items():
+                number = isinstance(value, (int, float)) and not isinstance(value, bool)
+                if number and column not in NOT_FIGURES:
+                    self._figures[card].add(column)
+
+    def never_compared(self, defined: list[str]) -> list[str]:
+        return sorted(set(defined) - self.metrics_compared)
+
+    def not_compared(self) -> dict[str, list[str]]:
+        out = {
+            card: sorted(c for c in columns if (card, c) not in self.compared)
+            for card, columns in sorted(self._figures.items())
+        }
+        return {card: columns for card, columns in out.items() if columns}
+
+
+class Layer:
+    """The semantic layer, asked in process (starting `mf` once per question is too slow)."""
+
+    def __init__(self) -> None:
+        from dbt_metricflow.cli.cli_configuration import CLIConfiguration
+
+        os.chdir(ROOT / "dbt")
+        config = CLIConfiguration()
+        config.setup(
+            dbt_profiles_path=ROOT / "dbt",
+            dbt_project_path=ROOT / "dbt",
+            configure_file_logging=False,
+        )
+        self.engine = config.mf
+        self.metrics = [m.name for m in config.semantic_manifest.metrics]
+        self._asked: dict[tuple, list[dict[str, Any]]] = {}
+
+    def rows(
+        self, metrics: list[str], f: dict[str, str], group: str | None = None
+    ) -> list[dict[str, Any]]:
+        from metricflow.engine.metricflow_engine import MetricFlowQueryRequest
+
+        where = []
+        for key, dimension in (("segment", "deal__segment"), ("lead_source", "deal__lead_source")):
+            if key in f:
+                where.append(f"{{{{ Dimension('{dimension}') }}}} = '{f[key]}'")
+        if "owner_id" in f:
+            where.append(f"{{{{ Entity('rep') }}}} = '{f['owner_id']}'")
+        start, end = (
+            datetime.fromisoformat(f[k]) if k in f else None for k in ("date_from", "date_to")
+        )
+        key = (tuple(metrics), start, end, tuple(where), group)
+        if key not in self._asked:
+            result = self.engine.query(
+                MetricFlowQueryRequest.create(
+                    metric_names=metrics,
+                    group_by_names=[group] if group else None,
+                    where_constraints=where or None,
+                    time_constraint_start=start,
+                    time_constraint_end=end,
+                )
+            )
+            table = result.result_df
+            self._asked[key] = [dict(zip(table.column_names, r, strict=True)) for r in table.rows]
+        return self._asked[key]
+
+    def one(self, metrics: list[str], f: dict[str, str]) -> dict[str, Any]:
+        found = self.rows(metrics, f)
+        return found[0] if found else dict.fromkeys(metrics)
+
+    def by(self, metrics: list[str], f: dict[str, str], group: str) -> dict[Any, dict[str, Any]]:
+        return {r[group]: r for r in self.rows(metrics, f, group)}
+
+
+# ── One comparison per card ──────────────────────────────────────────────
+SALES = ["won_usd", "weighted_pipeline_usd", "forecast_usd", "open_pipeline_usd"]
+TARGETS = ["target_usd", "seeded_target_usd", "target_attainment", "pipeline_coverage"]
+
+
+def has_targets(f: dict) -> bool:
+    """Targets are per rep: the cards show none under a segment or lead source filter."""
+    return "segment" not in f and "lead_source" not in f
+
+
+def unedited(row: dict[str, Any]) -> bool:
+    """Attainment and coverage are defined on the seeded target; a dashboard edit changes it."""
+    target, seeded = row.get("target_usd"), row.get("seeded_target_usd")
+    if target is None or seeded is None:
+        return target is None and seeded is None
+    return abs(float(target) - float(seeded)) < EXACT
+
+
+def headline(card, layer: Layer, c: Checks, f: dict) -> None:
+    name = "sales_headline"
+    got = card(name, f)[0]
+    sales = layer.one(SALES, f)
+    for column, metric in (
+        ("won_usd", "won_usd"),
+        ("weighted_usd", "weighted_pipeline_usd"),
+        ("forecast_usd", "forecast_usd"),
+        ("open_usd", "open_pipeline_usd"),
+    ):
+        c.eq(name, column, metric, f, got[column], sales[metric])
+    if not has_targets(f):
+        c.skipped["targets under a segment or lead source filter"] += 1
+        return
+    t = layer.one(TARGETS, f)
+    for column in ("target_usd", "seeded_target_usd"):
+        c.eq(name, column, column, f, got[column], t[column])
+    coverage = t["pipeline_coverage"]
+    c.eq(name, "seeded_coverage", "pipeline_coverage", f, got["seeded_coverage"], coverage)
+    if unedited(t):
+        c.eq(name, "attainment", "target_attainment", f, got["attainment"], t["target_attainment"])
+        c.eq(name, "coverage", "pipeline_coverage", f, got["coverage"], coverage)
+    else:
+        c.skipped["attainment and coverage under an edited target"] += 1
+
+
+def ratio_window(card, at: dict, prefix: str = "") -> dict[str, str]:
+    """The days the card's ratios rest on, as the card itself reports them."""
+    got = card("sales_ratios", at)[0]
+    return {
+        **{k: v for k, v in at.items() if k != "basis_days"},
+        "date_from": str(got[f"{prefix}first_day"])[:10],
+        "date_to": str(got[f"{prefix}last_day"])[:10],
+    }
+
+
+def ratios(card, layer: Layer, c: Checks, f: dict) -> None:
+    for name, column in (("win_rate", "win_rate"), ("sales_cycle", "sales_cycle_days")):
+        c.eq(name, column, column, f, card(name, f)[0][column], layer.one([column], f)[column])
+    name = "sales_ratios"
+    for basis in (None, "90"):
+        at = {**f, **({"basis_days": basis} if basis else {})}
+        got = card(name, at)[0]
+        for prefix in ("", "previous_"):
+            found = layer.one(["win_rate", "sales_cycle_days"], ratio_window(card, at, prefix))
+            for metric in ("win_rate", "sales_cycle_days"):
+                c.eq(name, prefix + metric, metric, at, got[prefix + metric], found[metric])
+
+
+def by_source(card, layer: Layer, c: Checks, f: dict) -> None:
+    name = "win_rate_by_source"
+    found = layer.by(["win_rate", "won_usd"], f, "deal__lead_source")
+    for row in card(name, f):
+        theirs = found.get(row["lead_source"], {})
+        at = {**f, "lead_source": row["lead_source"]}
+        for column in ("win_rate", "won_usd"):
+            c.eq(name, column, column, at, row[column], theirs.get(column))
+
+
+def month_window(f: dict[str, str], month: str) -> dict[str, str]:
+    """The days of a month that the period covers. (MetricFlow's month grouping widens a part
+    month to the whole of it, so each month is asked for on its own.)"""
+    first = date.fromisoformat(month)
+    last = (first + timedelta(days=31)).replace(day=1) - timedelta(days=1)
+    return {
+        **f,
+        "date_from": max(f.get("date_from", month), month),
+        "date_to": min(f.get("date_to", str(last)), str(last)),
+    }
+
+
+def by_month(card, layer: Layer, c: Checks, f: dict) -> None:
+    name = "forecast_by_month"
+    for row in card(name, f):
+        month = str(row["month"])[:10]
+        window = month_window(f, month)
+        at = {**f, "month": month}
+        sales = layer.one(["won_usd", "weighted_pipeline_usd"], window)
+        c.eq(name, "won_usd", "won_usd", at, row["won_usd"], sales["won_usd"])
+        weighted = sales["weighted_pipeline_usd"]
+        c.eq(name, "weighted_usd", "weighted_pipeline_usd", at, row["weighted_usd"], weighted)
+        if has_targets(f):
+            target = layer.one(["target_usd"], window)["target_usd"]
+            c.eq(name, "target_usd", "target_usd", at, row["target_usd"], target)
+
+
+def composition(card, layer: Layer, c: Checks, f: dict) -> None:
+    name = "forecast_composition"
+    total = layer.one(["forecast_usd"], f)["forecast_usd"]
+    c.eq(name, "forecast_usd", "forecast_usd", f, card(name, f)[0]["forecast_usd"], total)
+
+
+def reps(card, layer: Layer, c: Checks, f: dict, names: dict[str, str]) -> None:
+    if not has_targets(f):
+        return
+    period = layer.by(["won_usd", "forecast_usd"], f, "rep")
+    targets = layer.by(["target_usd", "seeded_target_usd", "target_attainment"], f, "rep")
+    name = "rep_scorecard"
+    for basis in (None, "90"):
+        at = {**f, **({"basis_days": basis} if basis else {})}
+        ratio = layer.by(["win_rate", "sales_cycle_days"], ratio_window(card, at), "rep")
+        for row in card(name, at):
+            rep = str(row["rep_id"])
+            who = {**at, "rep": rep}
+            for column in ("won_usd", "forecast_usd"):
+                c.eq(name, column, column, who, row[column], period.get(rep, {}).get(column))
+            target = targets.get(rep, {})
+            c.eq(name, "target_usd", "target_usd", who, row["target_usd"], target.get("target_usd"))
+            if unedited(target):
+                attained = target.get("target_attainment")
+                c.eq(name, "attainment", "target_attainment", who, row["attainment"], attained)
+            else:
+                c.skipped["attainment and coverage under an edited target"] += 1
+            for column in ("win_rate", "sales_cycle_days"):
+                c.eq(name, column, column, who, row[column], ratio.get(rep, {}).get(column))
+    name = "reps_below_target"
+    by_name = {names[rep]: rep for rep in targets if rep in names}
+    for row in card(name, f):
+        rep = by_name.get(row["rep_name"])
+        who = {**f, "rep": rep}
+        target = targets.get(rep, {}).get("target_usd")
+        c.eq(name, "target_usd", "target_usd", who, row["target_usd"], target)
+        for column in ("won_usd", "forecast_usd"):
+            c.eq(name, column, column, who, row[column], period.get(rep, {}).get(column))
+
+
+def velocity(card, layer: Layer, c: Checks, f: dict) -> None:
+    name = "sales_velocity"
+    metrics = ["win_rate", "sales_cycle_days"]
+    groups = {
+        "all": {"all": layer.one(metrics, f)},
+        "segment": layer.by(metrics, f, "deal__segment"),
+        "lead_source": layer.by(metrics, f, "deal__lead_source"),
+    }
+    for row in card(name, f):
+        if row["dimension"] not in groups:
+            c.skipped["velocity grouped by rep, team or industry"] += 1
+            continue
+        theirs = groups[row["dimension"]].get(row["grp"], {})
+        at = {**f, row["dimension"]: row["grp"]}
+        c.eq(name, "win_rate", "win_rate", at, row["win_rate"], theirs.get("win_rate"))
+        cycle = theirs.get("sales_cycle_days")
+        c.eq(name, "cycle_days", "sales_cycle_days", at, row["cycle_days"], cycle)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--scale", type=float, default=1.0, help="the scale of the loaded data")
+    args = ap.parse_args(argv)
+
+    import accuracy as acc
+
+    whos = acc.who_filters(acc.Truth(args.scale, acc.target_edits()))
+    asked: dict[str, list] = {}
+
+    def card(slug: str, params: dict[str, str]) -> list[dict[str, Any]]:
+        key = f"{slug} {sorted(params.items())}"
+        if key not in asked:
+            asked[key] = acc.rows(slug, params)
+        return asked[key]
+
+    c = Checks()
+    names = {str(r["rep_id"]): r["rep_name"] for r in card("filter_reps", {})}
+    # Every card once, so that the figures without a comparison can be listed.
+    sample = {
+        "date_from": "2025-11-01",
+        "date_to": "2026-10-31",
+        "quarter_start": "2026-10-01",
+        "account_id": str(next(iter(card("filter_accounts", {})[0].values()))),
+    }
+    for path in sorted((acc.mc.QUERY_DIR / "cards").glob("*.sql")):
+        c.saw(path.stem, card(path.stem, sample))
+
+    layer = Layer()
+    for period in acc.PERIODS:
+        for who in whos:
+            f = {**period, **who}
+            for check in (headline, ratios, by_source, by_month, composition, velocity):
+                check(card, layer, c, f)
+            reps(card, layer, c, f, names)
+
+    total = sum(c.compared.values())
+    print(f"Semantic layer, scale {args.scale:g}: {len(acc.PERIODS)} periods x {len(whos)} filters")
+    for what, times in sorted(c.skipped.items()):
+        print(f"  not asked: {what} ({times} times)")
+    print("\nCard figures with no semantic layer comparison (independent recalculation only):")
+    for slug, columns in c.not_compared().items():
+        print(f"  {slug}: {', '.join(columns)}")
+    unproven = c.never_compared(layer.metrics)
+    if unproven:
+        print(f"\nFAIL  metrics defined in dbt but never compared: {', '.join(unproven)}")
+    if c.failures:
+        by_figure: dict[str, list[str]] = defaultdict(list)
+        for figure, detail in c.failures:
+            by_figure[figure].append(detail)
+        print(f"\n{len(c.failures):,} of {total:,} comparisons DISAGREE:")
+        for figure, found in sorted(by_figure.items()):
+            print(f"FAIL  {figure}: {len(found)} cases, e.g. {found[0]}")
+    if c.failures or unproven:
+        return 1
+    cards = len({card_name for card_name, _ in c.compared})
+    print(
+        f"\nPASS  {total:,} dashboard figures agree with the semantic layer "
+        f"({len(c.metrics_compared)} metrics, {cards} cards)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
