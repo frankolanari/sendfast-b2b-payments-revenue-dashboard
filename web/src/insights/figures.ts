@@ -9,6 +9,7 @@ import { count, currency, days, month, percent, toNumber } from "@/lib/format";
 import {
   cap,
   knownGroups,
+  knownSources,
   median,
   MIN_SAMPLE,
   num,
@@ -436,5 +437,130 @@ export function disputeFigures(rows: Row[]): Figured {
       ),
     ],
     highlight: peak,
+  };
+}
+
+/** Rows are one per month with its total, as the chart shows them. */
+export function trendFigures(rows: Row[]): Figured {
+  const shown = rows.length > 1 ? [rows[0], rows[rows.length - 1]] : rows;
+  return {
+    figures: shown.map((r) =>
+      figure(month(String(r.month)), currency(r.total)),
+    ),
+  };
+}
+
+export function bridgeFigures(
+  rows: Row[],
+  labels: Record<string, string>,
+): Figured {
+  const moves = rows.filter((r) => r.step !== "start" && r.step !== "end");
+  if (!moves.length) return { figures: [] };
+  const side = (label: string, sign: 1 | -1) => {
+    const top = pickBy(
+      moves.filter((r) => num(r.amount_usd) * sign > 0),
+      "amount_usd",
+      sign > 0 ? "max" : "min",
+    );
+    return figure(
+      label,
+      top
+        ? `${labels[String(top.step)] ?? cap(top.step)} ${currency(Math.abs(num(top.amount_usd)))}`
+        : "none",
+    );
+  };
+  return { figures: [side("Largest gain", 1), side("Largest loss", -1)] };
+}
+
+export function cohortFigures(grid: Row[]): Figured {
+  if (!grid.length) return { figures: [] };
+  const sized = grid.filter(
+    (r) =>
+      num(r.months_since_live) === 12 && num(r.cohort_accounts) >= MIN_SAMPLE,
+  );
+  if (sized.length < 2)
+    return {
+      figures: [
+        figure(
+          "Too few accounts to compare cohorts",
+          `under ${MIN_SAMPLE} a quarter`,
+        ),
+      ],
+    };
+  const weakest = pickBy(sized, "logo_retention", "min")!;
+  const others = median(
+    sized.filter((r) => r !== weakest).map((r) => num(r.logo_retention)),
+  );
+  return {
+    figures: [
+      figure(
+        "Lowest at month 12",
+        `${String(weakest.cohort_quarter)} ${percent(weakest.logo_retention, 0)}`,
+      ),
+    ],
+    highlight:
+      others - num(weakest.logo_retention) >= 0.1 ? weakest : undefined,
+  };
+}
+
+export function activationFigures(rows: Row[]): Figured {
+  const of = (speed: string) => rows.find((r) => r.activation_speed === speed);
+  const slow = of("slow");
+  const fast = of("fast");
+  if (
+    !slow ||
+    !fast ||
+    num(slow.accounts) < MIN_SAMPLE ||
+    num(fast.accounts) < MIN_SAMPLE
+  )
+    return {
+      figures: [
+        figure("Too few accounts to compare", `under ${MIN_SAMPLE} each`),
+      ],
+    };
+  const rate = (label: string, r: Row) =>
+    figure(label, `${percent(r.churn_rate)} of ${count(r.accounts)}`);
+  const [low, high] = [slow, fast].sort(
+    (a, b) => num(a.churn_rate) - num(b.churn_rate),
+  );
+  // Highlighted only when one rate is at least a fifth above the other.
+  const apart =
+    num(high.churn_rate) > 0 &&
+    num(high.churn_rate) >= 1.2 * num(low.churn_rate);
+  return {
+    figures: [
+      rate("Slow starters churned", slow),
+      rate("Fast starters churned", fast),
+    ],
+    highlight: apart ? high : undefined,
+  };
+}
+
+export function firstYearFigures(rows: Row[]): Figured {
+  const key = "median_net_revenue_first_12m_usd";
+  if (!rows.length) return { figures: [] };
+  const over = (r: Row) =>
+    `${currency(r[key])} over ${plural(num(r.accounts), "account")}`;
+  if (rows.length === 1)
+    return {
+      figures: [figure(`${cap(rows[0].lead_source)} median`, over(rows[0]))],
+    };
+  const sized = knownSources(rows).filter((r) => num(r.accounts) >= MIN_SAMPLE);
+  if (sized.length < 2)
+    return {
+      figures: [
+        figure(
+          "Too few accounts to compare sources",
+          `under ${MIN_SAMPLE} each`,
+        ),
+      ],
+    };
+  const best = pickBy(sized, key, "max")!;
+  const rest = median(sized.filter((r) => r !== best).map((r) => num(r[key])));
+  return {
+    figures: [
+      figure("Highest median", `${cap(best.lead_source)} ${over(best)}`),
+    ],
+    highlight: rest && num(best[key]) >= 1.2 * rest ? best : undefined,
   };
 }

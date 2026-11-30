@@ -20,6 +20,7 @@ models:
     description: One unified account (CRM accounts plus unmatched billing customers), with lifecycle and health.
     semantic_model:
       enabled: true
+    agg_time_dimension: won_date
     columns:
       - name: account_id
         entity:
@@ -32,6 +33,14 @@ models:
       - name: lead_source
         dimension:
           type: categorical
+      - name: won_date
+        granularity: day
+        dimension:
+          type: time
+      - name: live_date
+        granularity: day
+        dimension:
+          type: time
       - name: match_method
         data_tests:
           - not_null
@@ -62,6 +71,31 @@ models:
               arguments: { values: [fast, slow] }
       - name: net_revenue_first_12m_usd
         description: Net revenue in the first 12 calendar months from go-live; null unless all 12 are in the window.
+    metrics:
+      - name: activation_days
+        label: "Activation (days)"
+        description: >-
+          Median days from won date (close_date of the account's first won
+          opportunity) to its first succeeded transaction, for accounts won in
+          calendar 2025 that have transacted. Customers with no CRM match are
+          excluded: the warehouse can't know their won date.
+        type: simple
+        agg: median
+        expr: "case when is_customer and not is_excluded then activation_days end"
+        agg_time_dimension: won_date
+      - name: net_revenue_12m_per_account_by_lead_source
+        label: "12-month net revenue per account, by lead source"
+        description: >-
+          For accounts that went live inside the data window and on or before
+          2025-10-31: net revenue in their first 12 calendar months from the
+          go-live month; the median per account, by the lead source of the
+          account's first won opportunity (missing, or no CRM match -> unknown).
+          Median, not mean, so one very large account cannot decide the
+          comparison.
+        type: simple
+        agg: median
+        expr: "case when is_customer and not is_excluded then net_revenue_first_12m_usd end"
+        agg_time_dimension: live_date
 
   - name: dim_stages
     description: Opportunity stages in funnel order; lost is terminal and unranked.
@@ -175,6 +209,14 @@ models:
         dimension:
           type: categorical
     metrics:
+      - name: total_payment_volume_usd
+        label: "Total payment volume (TPV)"
+        description: >-
+          Sum of succeeded transaction amounts in USD (amount / FX rate of the
+          source currency on the transaction's UTC date) in the golden month.
+        type: simple
+        agg: sum
+        expr: volume_usd
       - name: transactions
         label: Transactions
         description: >-
@@ -241,12 +283,50 @@ models:
             {
               expression: "platform_fee_usd >= 0 and usage_fee_usd >= 0 and fx_margin_usd >= 0 and true_up_usd >= 0",
             }
+    semantic_model:
+      enabled: true
+    primary_entity: revenue_month_row
+    agg_time_dimension: revenue_month
     columns:
       - name: account_id
+        entity:
+          type: foreign
+          name: account
         data_tests:
           - not_null
           - relationships:
               arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: revenue_month
+        granularity: month
+        dimension:
+          type: time
+    metrics:
+      - name: net_revenue_usd
+        label: Net revenue
+        description: >-
+          Platform fee (invoice lines for the month) + usage fee (succeeded USD
+          volume x fee_bps effective on the transaction date) + FX margin
+          (cross-currency succeeded USD volume x fx_margin_bps) + minimum-commit
+          true-up (invoice lines whose period is the month), golden month.
+        type: simple
+        agg: sum
+        expr: net_revenue_usd
+      - name: platform_mrr_usd
+        label: Platform MRR
+        description: >-
+          Sum of platform-fee invoice lines whose period is the golden month.
+        type: simple
+        agg: sum
+        expr: platform_fee_usd
+      - name: take_rate
+        label: Take rate
+        description: >-
+          net_revenue_usd / total_payment_volume_usd, golden month.
+        type: derived
+        expr: net_revenue_usd / nullif(total_payment_volume_usd, 0)
+        input_metrics:
+          - name: net_revenue_usd
+          - name: total_payment_volume_usd
 
   - name: fct_revenue_bridge
     data_tests:

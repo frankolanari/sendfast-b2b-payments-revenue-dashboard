@@ -703,6 +703,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: a failure that moves between runs may be concurrent writes; check before debugging. Specific: target edits.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · The Revenue & retention page
+**Type:** milestone
+**What happened:** Findings became labelled figures, each chart has its own filter, and the monthly chart notes that the latest month reads low because its true-up is billed the month after. dbt gained net revenue, payment volume, take rate, platform MRR, activation days and first-year revenue by lead source. Audit: 28,178 semantic comparisons across 27 metrics and 35 cards, all agreeing. Net and gross revenue retention and the two logo churn rates have no dbt metric: they compare a cohort with itself a year earlier.
+**Why it matters:** Revenue figures now rest on two routes as the sales figures do.
+**Generic vs specific (#skill):** generic: say which dictionary metrics the semantic layer does not express. Specific: retention.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

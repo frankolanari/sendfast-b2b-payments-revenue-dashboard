@@ -1,7 +1,12 @@
 /** Labelled figures in place of written findings (owner, 2026-11-30), with the fairness rules. */
 import { describe, expect, it } from "vitest";
 import {
+  activationFigures,
   ageingFigures,
+  bridgeFigures,
+  cohortFigures,
+  firstYearFigures,
+  trendFigures,
   atRiskFigures,
   concentrationFigures,
   corridorFigures,
@@ -475,5 +480,145 @@ describe("concentration and disputes", () => {
     expect(text(disputeFigures([rows[1]]))).toBe(
       "Too few payments to judge: under 100 a month",
     );
+  });
+});
+
+describe("monthly net revenue", () => {
+  const rows = [
+    { month: "2025-11-01", total: 100 },
+    { month: "2026-10-01", total: 150 },
+  ];
+
+  it("gives the first and last month", () => {
+    expect(text(trendFigures(rows))).toBe("Nov 2025: $100 | Oct 2026: $150");
+  });
+
+  it("gives one month alone, and nothing without revenue", () => {
+    expect(text(trendFigures([rows[0]]))).toBe("Nov 2025: $100");
+    expect(trendFigures([]).figures).toEqual([]);
+  });
+});
+
+describe("revenue bridge", () => {
+  const labels = { new: "New", churn: "Churn" };
+
+  it("gives the largest gain and the largest loss", () => {
+    const rows = [
+      { step: "start", amount_usd: 1000 },
+      { step: "new", amount_usd: 500 },
+      { step: "churn", amount_usd: -200 },
+      { step: "end", amount_usd: 1300 },
+    ];
+    expect(text(bridgeFigures(rows, labels))).toBe(
+      "Largest gain: New $500 | Largest loss: Churn $200",
+    );
+  });
+
+  it("says when nothing was lost, and has nothing without moves", () => {
+    const rows = [{ step: "new", amount_usd: 500 }];
+    expect(text(bridgeFigures(rows, labels))).toBe(
+      "Largest gain: New $500 | Largest loss: none",
+    );
+    expect(bridgeFigures([], labels).figures).toEqual([]);
+  });
+});
+
+describe("cohort retention", () => {
+  const q = (cohort_quarter: string, logo_retention: number, n = 29) => ({
+    cohort_quarter,
+    months_since_live: 12,
+    cohort_accounts: n,
+    logo_retention,
+  });
+
+  it("gives the lowest quarter at month 12 and highlights a clear gap", () => {
+    const got = cohortFigures([
+      q("2024Q4", 0.72),
+      q("2025Q1", 0.31),
+      q("2025Q2", 0.8),
+      q("2025Q3", 0.47),
+    ]);
+    expect(text(got)).toBe("Lowest at month 12: 2025Q1 31%");
+    expect(got.highlight?.cohort_quarter).toBe("2025Q1");
+  });
+
+  it("does not highlight a small gap", () => {
+    const got = cohortFigures([q("2024Q4", 0.72), q("2025Q1", 0.7)]);
+    expect(got.highlight).toBeUndefined();
+  });
+
+  it("never ranks small cohorts", () => {
+    expect(text(cohortFigures([q("2025Q1", 0, 3)]))).toBe(
+      "Too few accounts to compare cohorts: under 10 a quarter",
+    );
+  });
+});
+
+describe("churn by activation speed", () => {
+  const speed = (
+    activation_speed: string,
+    accounts: number,
+    churn_rate: number,
+  ) => ({
+    activation_speed,
+    accounts,
+    churn_rate,
+  });
+
+  it("gives both rates and highlights the clearly higher one", () => {
+    const got = activationFigures([
+      speed("slow", 40, 0.5),
+      speed("fast", 60, 0.2),
+    ]);
+    expect(text(got)).toBe(
+      "Slow starters churned: 50.0% of 40 | Fast starters churned: 20.0% of 60",
+    );
+    expect(got.highlight?.activation_speed).toBe("slow");
+  });
+
+  it("highlights neither when the rates are alike", () => {
+    const got = activationFigures([
+      speed("slow", 40, 0.21),
+      speed("fast", 60, 0.2),
+    ]);
+    expect(got.highlight).toBeUndefined();
+  });
+
+  it("never compares small groups", () => {
+    expect(
+      text(activationFigures([speed("slow", 4, 1), speed("fast", 30, 0.1)])),
+    ).toBe("Too few accounts to compare: under 10 each");
+  });
+});
+
+describe("first-year revenue by lead source", () => {
+  const key = "median_net_revenue_first_12m_usd";
+  const src = (lead_source: string, accounts: number, v: number) => ({
+    lead_source,
+    accounts,
+    [key]: v,
+  });
+
+  it("gives the highest median and highlights a clear lead", () => {
+    const got = firstYearFigures([
+      src("partner", 16, 55000),
+      src("inbound", 30, 15000),
+      src("paid", 20, 16000),
+      src("unknown", 90, 99999),
+    ]);
+    expect(text(got)).toBe("Highest median: Partner $55K over 16 accounts");
+    expect(got.highlight?.lead_source).toBe("partner");
+  });
+
+  it("describes one source without calling it the highest", () => {
+    expect(text(firstYearFigures([src("partner", 16, 55239)]))).toBe(
+      "Partner median: $55.2K over 16 accounts",
+    );
+  });
+
+  it("never ranks small groups", () => {
+    expect(
+      text(firstYearFigures([src("partner", 2, 5), src("paid", 3, 9)])),
+    ).toBe("Too few accounts to compare sources: under 10 each");
   });
 });

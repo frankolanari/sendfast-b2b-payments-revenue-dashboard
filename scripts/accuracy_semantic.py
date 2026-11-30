@@ -43,6 +43,12 @@ METRICS: dict[str, tuple[float, bool]] = {
     "failure_rate": (RATIO, False),
     "dispute_return_rate": (RATIO, False),
     "revenue_at_risk_usd": (CENT, True),
+    "total_payment_volume_usd": (CENT, True),
+    "net_revenue_usd": (CENT, True),
+    "platform_mrr_usd": (CENT, True),
+    "take_rate": (RATIO, False),
+    "activation_days": (EXACT, False),
+    "net_revenue_12m_per_account_by_lead_source": (CENT, False),
     "target_usd": (CENT, False),
     "seeded_target_usd": (CENT, False),
     "target_attainment": (RATIO, False),
@@ -505,6 +511,74 @@ def at_risk(card, layer: Layer, c: Checks, f: dict) -> None:
         c.eq("accounts_at_risk", metric, metric, at, row[metric], theirs)
 
 
+def whole_months(f: dict[str, str]) -> dict[str, str]:
+    """Revenue is monthly: a period covers the whole of every month it touches."""
+    out = dict(f)
+    if "date_from" in f:
+        out["date_from"] = f["date_from"][:8] + "01"
+    if "date_to" in f:
+        first = date.fromisoformat(f["date_to"][:8] + "01")
+        out["date_to"] = str((first + timedelta(days=31)).replace(day=1) - timedelta(days=1))
+    return out
+
+
+REVENUE = ("date_from", "date_to", "segment", "lead_source")
+
+
+def revenue(card, layer: Layer, c: Checks, f: dict) -> None:
+    who = only(f, *REVENUE)
+    months = whole_months(who)
+    plain = only(who, "segment", "lead_source")
+
+    def one(metric: str, at: dict) -> Any:
+        return layer.one([metric], at, "account")[metric]
+
+    def same(slug: str, column: str, metric: str, at: dict, shown: Any, window: dict) -> None:
+        c.eq(slug, column, metric, at, shown, one(metric, window))
+
+    for slug, column, metric, window in (
+        ("net_revenue", "net_revenue_usd", "net_revenue_usd", months),
+        ("total_payment_volume", "total_payment_volume_usd", "total_payment_volume_usd", who),
+        ("take_rate", "take_rate", "take_rate", months),
+        ("activation_days", "activation_days", "activation_days", who),
+    ):
+        same(slug, column, metric, who, card(slug, who)[0][column], window)
+    if "date_to" in who:
+        month = month_window(plain, who["date_to"][:8] + "01")
+        shown = card("platform_mrr", who)[0]["platform_mrr_usd"]
+        same("platform_mrr", "platform_mrr_usd", "platform_mrr_usd", who, shown, month)
+    by_month: dict[str, float] = defaultdict(float)
+    for row in card("revenue_by_month", who):
+        by_month[str(row["month"])[:10]] += row["amount_usd"]
+    for month, shown in by_month.items():
+        window = month_window(plain, month)
+        at = {**who, "month": month}
+        same("revenue_by_month", "amount_usd", "net_revenue_usd", at, shown, window)
+    if "date_from" in who and "date_to" in who:
+        steps = {r["step"]: r for r in card("revenue_bridge_period", who)}
+        before = (date.fromisoformat(months["date_from"]) - timedelta(days=1)).replace(day=1)
+        for step, month in (("start", str(before)), ("end", who["date_to"][:8] + "01")):
+            at = {**who, "step": step}
+            shown = steps[step]["amount_usd"]
+            window = month_window(plain, month)
+            same("revenue_bridge_period", "amount_usd", "net_revenue_usd", at, shown, window)
+    metric = "net_revenue_12m_per_account_by_lead_source"
+    found = layer.by([metric], plain, "account__lead_source", "account")
+    for row in card("revenue_first_12m_by_source", plain):
+        theirs = found.get(row["lead_source"], {}).get(metric)
+        at = {**plain, "lead_source": row["lead_source"]}
+        column = "median_net_revenue_first_12m_usd"
+        c.eq("revenue_first_12m_by_source", column, metric, at, row[column], theirs)
+    owned = whole_months(only(f, "date_from", "date_to", "segment", "owner_id"))
+    asked = only(f, "date_from", "date_to", "segment", "owner_id")
+    by_account = layer.by(["net_revenue_usd"], owned, "account", "account")
+    for row in card("top_accounts", asked):
+        theirs = by_account.get(row["account_id"], {}).get("net_revenue_usd")
+        at = {**asked, "account": "one of the top ten"}
+        c.eq("top_accounts", "net_revenue_usd", "net_revenue_usd", at,
+             row["net_revenue_usd"], theirs)  # fmt: skip
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scale", type=float, default=1.0, help="the scale of the loaded data")
@@ -539,7 +613,7 @@ def main(argv: list[str] | None = None) -> int:
             f = {**period, **who}
             for check in (headline, ratios, by_source, by_month, composition, velocity):
                 check(card, layer, c, f)
-            for check in (pipeline, quarterly, stages, payments, at_risk):
+            for check in (pipeline, quarterly, stages, payments, at_risk, revenue):
                 check(card, layer, c, f)
             reps(card, layer, c, f, names)
 
