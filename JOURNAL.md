@@ -696,6 +696,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: when merging charts, label each figure with its population. Specific: source performance.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · The Account health page
+**Type:** milestone
+**What happened:** Accounts to act on and revenue concentration come first, health next, payments last; findings became labelled figures and each chart has its own filter. dbt gained failure rate, dispute and return rate (with their four counts) and revenue at risk, joined to accounts for segment and owner. Audit: 107,210 recalculated figures and 26,530 semantic comparisons agree. Top-10 concentration has no dbt metric: ranking accounts before summing is not something one MetricFlow query expresses. One audit run failed because targets were being edited in the live dashboard while it ran; the edits were left alone and the run repeated.
+**Why it matters:** An accuracy test against a database someone is editing compares two moments; run it on steady data.
+**Generic vs specific (#skill):** generic: a failure that moves between runs may be concurrent writes; check before debugging. Specific: target edits.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

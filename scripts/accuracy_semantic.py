@@ -36,6 +36,13 @@ METRICS: dict[str, tuple[float, bool]] = {
     "lead_to_opp_conversion": (RATIO, False),
     "slippage_rate": (RATIO, False),
     "pipeline_movement_usd": (CENT, True),
+    "transactions": (EXACT, False),
+    "succeeded_transactions": (EXACT, False),
+    "failed_transactions": (EXACT, False),
+    "disputes_and_returns": (EXACT, False),
+    "failure_rate": (RATIO, False),
+    "dispute_return_rate": (RATIO, False),
+    "revenue_at_risk_usd": (CENT, True),
     "target_usd": (CENT, False),
     "seeded_target_usd": (CENT, False),
     "target_attainment": (RATIO, False),
@@ -109,7 +116,7 @@ class Layer:
         self,
         metrics: list[str],
         f: dict[str, str],
-        group: str | None = None,
+        group: str | tuple[str, ...] | None = None,
         model: str = "deal",
     ) -> list[dict[str, Any]]:
         from metricflow.engine.metricflow_engine import MetricFlowQueryRequest
@@ -119,16 +126,21 @@ class Layer:
             if key in f:
                 where.append(f"{{{{ Dimension('{model}__{key}') }}}} = '{f[key]}'")
         if "owner_id" in f:
-            where.append(f"{{{{ Entity('rep') }}}} = '{f['owner_id']}'")
+            # Deals and targets join on the rep; account figures on the account's owner.
+            owner = "Dimension('account__owner_id')" if model == "account" else "Entity('rep')"
+            where.append(f"{{{{ {owner} }}}} = '{f['owner_id']}'")
+        if "corridor" in f:
+            where.append(f"{{{{ Dimension('account_day__corridor') }}}} = '{f['corridor']}'")
         start, end = (
             datetime.fromisoformat(f[k]) if k in f else None for k in ("date_from", "date_to")
         )
-        key = (tuple(metrics), start, end, tuple(where), group)
+        groups = (group,) if isinstance(group, str) else group
+        key = (tuple(metrics), start, end, tuple(where), groups)
         if key not in self._asked:
             result = self.engine.query(
                 MetricFlowQueryRequest.create(
                     metric_names=metrics,
-                    group_by_names=[group] if group else None,
+                    group_by_names=list(groups) if groups else None,
                     where_constraints=where or None,
                     time_constraint_start=start,
                     time_constraint_end=end,
@@ -395,6 +407,104 @@ def stages(card, layer: Layer, c: Checks, f: dict) -> None:
             c.eq("stage_by_close_month", column, metric, at, row[column], theirs.get(metric))
 
 
+def only(f: dict[str, str], *keys: str) -> dict[str, str]:
+    """The filters a card accepts: the layer must be asked the same question."""
+    return {k: v for k, v in f.items() if k in keys}
+
+
+PAYMENT = ("date_from", "date_to", "segment", "owner_id", "corridor")
+
+
+def payments(card, layer: Layer, c: Checks, f: dict) -> None:
+    for corridor in (None, "USD-NGN"):
+        who = {**only(f, *PAYMENT), **({"corridor": corridor} if corridor else {})}
+        parts = [
+            "failure_rate", "transactions", "failed_transactions",
+            "dispute_return_rate", "succeeded_transactions", "disputes_and_returns",
+        ]  # fmt: skip
+        whole = layer.one(parts, who, "account")
+        for slug, column, metric in (
+            ("failure_rate", "failure_rate", "failure_rate"),
+            ("dispute_return_rate", "dispute_return_rate", "dispute_return_rate"),
+        ):
+            c.eq(slug, column, metric, who, card(slug, who)[0][column], whole[metric])
+        cells = layer.rows(
+            ["failure_rate", "transactions", "failed_transactions"],
+            who,
+            ("account_day__corridor", "account_day__rail"),
+            "account",
+        )
+        found = {(r["account_day__corridor"], r["account_day__rail"]): r for r in cells}
+        for row in card("corridor_rail_failures", who):
+            theirs = found.get((row["corridor"], row["rail"]), {})
+            at = {**who, "cell": (row["corridor"], row["rail"])}
+            for column, metric in (
+                ("failure_rate", "failure_rate"),
+                ("transactions", "transactions"),
+                ("failed", "failed_transactions"),
+            ):
+                c.eq("corridor_rail_failures", column, metric, at, row[column], theirs.get(metric))
+        if corridor:
+            continue  # month by month is asked once; the corridor filter is covered above
+        months: dict[str, dict] = {}
+        for row in card("failure_rate_by_corridor", who):
+            month = str(row["month"])[:10]
+            if month not in months:
+                months[month] = layer.by(
+                    ["failure_rate", "transactions", "failed_transactions"],
+                    month_window(who, month),
+                    "account_day__corridor",
+                    "account",
+                )
+            theirs = months[month].get(row["corridor"], {})
+            at = {**who, "month": month, "corridor": row["corridor"]}
+            for column, metric in (
+                ("failure_rate", "failure_rate"),
+                ("transactions", "transactions"),
+                ("failed", "failed_transactions"),
+            ):
+                c.eq("failure_rate_by_corridor", column, metric, at, row[column],
+                     theirs.get(metric))  # fmt: skip
+        for row in card("dispute_rate_by_month", who):
+            month = str(row["month"])[:10]
+            theirs = layer.one(
+                ["dispute_return_rate", "succeeded_transactions", "disputes_and_returns"],
+                month_window(who, month),
+                "account",
+            )
+            at = {**who, "month": month}
+            name = "dispute_rate_by_month"
+            c.eq(name, "dispute_return_rate", "dispute_return_rate", at,
+                 row["dispute_return_rate"], theirs["dispute_return_rate"])  # fmt: skip
+            c.eq(name, "succeeded", "succeeded_transactions", at, row["succeeded"],
+                 theirs["succeeded_transactions"])  # fmt: skip
+            both = row["disputes"] + row["returns"]
+            c.eq(name, "disputes + returns", "disputes_and_returns", at, both,
+                 theirs["disputes_and_returns"])  # fmt: skip
+
+
+def at_risk(card, layer: Layer, c: Checks, f: dict) -> None:
+    """Health figures are the status in the month of the period's last day."""
+    if "date_to" not in f:
+        return
+    who = only(f, "date_to", "segment", "owner_id")
+    month = f["date_to"][:8] + "01"
+    window = month_window(only(f, "segment", "owner_id"), month)
+    metric = "revenue_at_risk_usd"
+    whole = layer.one([metric], window, "account")[metric]
+    c.eq("revenue_at_risk", metric, metric, who, card("revenue_at_risk", who)[0][metric], whole)
+    by_owner = layer.by([metric], window, "account__owner_id", "account")
+    for row in card("revenue_at_risk_by_rep", who):
+        theirs = by_owner.get(row["owner_id"], {}).get(metric)
+        at = {**who, "rep": row["owner_id"]}
+        c.eq("revenue_at_risk_by_rep", metric, metric, at, row[metric], theirs)
+    by_account = layer.by([metric], window, "account", "account")
+    for row in card("accounts_at_risk", who):
+        theirs = by_account.get(row["account_id"], {}).get(metric)
+        at = {**who, "account": "one at risk"}
+        c.eq("accounts_at_risk", metric, metric, at, row[metric], theirs)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scale", type=float, default=1.0, help="the scale of the loaded data")
@@ -429,7 +539,7 @@ def main(argv: list[str] | None = None) -> int:
             f = {**period, **who}
             for check in (headline, ratios, by_source, by_month, composition, velocity):
                 check(card, layer, c, f)
-            for check in (pipeline, quarterly, stages):
+            for check in (pipeline, quarterly, stages, payments, at_risk):
                 check(card, layer, c, f)
             reps(card, layer, c, f, names)
 

@@ -18,9 +18,20 @@ models:
 
   - name: dim_accounts
     description: One unified account (CRM accounts plus unmatched billing customers), with lifecycle and health.
+    semantic_model:
+      enabled: true
     columns:
       - name: account_id
+        entity:
+          type: primary
+          name: account
         data_tests: [not_null, unique]
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
       - name: match_method
         data_tests:
           - not_null
@@ -39,6 +50,8 @@ models:
           - accepted_values:
               arguments: { values: [healthy, watch, at_risk] }
       - name: owner_id
+        dimension:
+          type: categorical
         data_tests:
           - relationships:
               arguments: { to: ref('dim_reps'), field: rep_id }
@@ -139,11 +152,84 @@ models:
       - expression_is_true:
           arguments:
             { expression: "volume_usd >= 0 and failed_count <= txn_count" }
+    semantic_model:
+      enabled: true
+    primary_entity: account_day
+    agg_time_dimension: activity_date
     columns:
       - name: account_id
+        entity:
+          type: foreign
+          name: account
         data_tests:
           - relationships:
               arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: activity_date
+        granularity: day
+        dimension:
+          type: time
+      - name: corridor
+        dimension:
+          type: categorical
+      - name: rail
+        dimension:
+          type: categorical
+    metrics:
+      - name: transactions
+        label: Transactions
+        description: >-
+          Payments of any status.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: txn_count
+      - name: succeeded_transactions
+        label: Succeeded payments
+        description: >-
+          Payments that succeeded.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: succeeded_count
+      - name: failed_transactions
+        label: Failed payments
+        description: >-
+          Payments that failed.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: failed_count
+      - name: disputes_and_returns
+        label: Disputes and returns
+        description: >-
+          Disputes plus returns opened.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: "disputes_opened + returns_opened"
+      - name: failure_rate
+        label: Failure rate
+        description: >-
+          Failed / all transactions (any status) in the golden month.
+        type: ratio
+        numerator: failed_transactions
+        denominator: transactions
+      - name: dispute_return_rate
+        label: Dispute and return rate
+        description: >-
+          Disputes plus returns opened in the golden month / succeeded
+          transactions in the golden month.
+        type: ratio
+        numerator: disputes_and_returns
+        denominator: succeeded_transactions
 
   - name: fct_revenue_monthly
     description: Account x month net revenue in USD.
@@ -252,6 +338,31 @@ models:
             {
               expression: "(failure_rate is null or failure_rate between 0 and 1) and health_score between 0 and 100",
             }
+    semantic_model:
+      enabled: true
+    primary_entity: account_month
+    agg_time_dimension: month_start
+    columns:
+      - name: account_id
+        entity:
+          type: foreign
+          name: account
+      - name: month_start
+        granularity: month
+        dimension:
+          type: time
+    metrics:
+      - name: revenue_at_risk_usd
+        label: Revenue at risk
+        description: >-
+          Accounts live before 2026-06-01 and not contract-churned by the end of
+          the golden month are at risk if golden-month volume < 0.5 x their
+          average monthly volume over the previous 3 months, or golden-month
+          failure rate > 0.1 on at least 20 transactions. Revenue at risk =
+          their average monthly net revenue over those 3 months.
+        type: simple
+        agg: sum
+        expr: revenue_at_risk_usd
 
   - name: fct_stage_probability
     data_tests:

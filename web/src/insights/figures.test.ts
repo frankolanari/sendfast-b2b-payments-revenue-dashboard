@@ -2,6 +2,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ageingFigures,
+  atRiskFigures,
+  concentrationFigures,
+  corridorFigures,
+  disputeFigures,
+  healthFigures,
+  railFigures,
+  riskByRepFigures,
   biggestLeak,
   byMonthFigures,
   closeMonthFigures,
@@ -349,5 +356,124 @@ describe("open pipeline by close month", () => {
       "Largest close month: Dec 2026 $9K",
     );
     expect(closeMonthFigures([]).figures).toEqual([]);
+  });
+});
+
+describe("at-risk accounts", () => {
+  const acct = (account_name: string, revenue_at_risk_usd: number) => ({
+    account_name,
+    revenue_at_risk_usd,
+  });
+
+  it("counts them and names the largest", () => {
+    expect(text(atRiskFigures([acct("A", 22000), acct("B", 19000)]))).toBe(
+      "Accounts: 2 | Largest: A $22K a month",
+    );
+  });
+
+  it("gives one account alone, and says when there is none", () => {
+    expect(text(atRiskFigures([acct("A", 500)]))).toBe(
+      "Accounts: 1 | A: $500 a month",
+    );
+    expect(text(atRiskFigures([]))).toBe("Accounts: none");
+  });
+});
+
+describe("health and rep ownership", () => {
+  it("counts each status", () => {
+    const rows = [
+      { health_status: "healthy", accounts: 208 },
+      { health_status: "watch", accounts: 48 },
+      { health_status: "at_risk", accounts: 8 },
+    ];
+    expect(text(healthFigures(rows))).toBe(
+      "Healthy: 208 | On watch: 48 | At risk: 8",
+    );
+    expect(healthFigures([]).figures).toEqual([]);
+  });
+
+  it("names the rep with the most at risk, highlighting only among several", () => {
+    const j = { rep_name: "J", revenue_at_risk_usd: 89 };
+    const got = riskByRepFigures([
+      j,
+      { rep_name: "B", revenue_at_risk_usd: 11 },
+    ]);
+    expect(text(got)).toBe("Most at risk: J $89");
+    expect(got.highlight?.rep_name).toBe("J");
+    expect(riskByRepFigures([j]).highlight).toBeUndefined();
+    expect(riskByRepFigures([]).figures).toEqual([]);
+  });
+});
+
+describe("corridor failures", () => {
+  const m = (corridor: string, month: string, failure_rate: number) => ({
+    corridor,
+    month,
+    failure_rate,
+    transactions: 1000,
+    failed: failure_rate * 1000,
+  });
+  const spike = [
+    m("USD-NGN", "2026-01-01", 0.04),
+    m("USD-NGN", "2026-02-01", 0.04),
+    m("USD-NGN", "2026-03-01", 0.175),
+  ];
+
+  it("finds a spike against the corridor's own usual rate", () => {
+    const got = corridorFigures(spike);
+    expect(text(got)).toBe(
+      "Spike: USD-NGN 17.5% in Mar 2026 | Its usual month: 4.0%",
+    );
+    expect(got.corridor).toBe("USD-NGN");
+  });
+
+  it("says when no corridor spiked, and when there are too few payments", () => {
+    expect(text(corridorFigures(spike.slice(0, 2)))).toBe(
+      "Spikes of twice the usual rate: none",
+    );
+    expect(text(corridorFigures([]))).toBe(
+      "Too few payments to judge: under 100 a month",
+    );
+  });
+
+  it("names the highest corridor and rail with enough payments", () => {
+    const cell = (rail: string, rate: number, transactions = 1000) => ({
+      corridor: "USD-NGN",
+      rail,
+      failure_rate: rate,
+      transactions,
+    });
+    expect(text(railFigures([cell("swift", 0.055), cell("nip", 0.9, 5)]))).toBe(
+      "Highest: USD-NGN on SWIFT 5.5%",
+    );
+    expect(text(railFigures([cell("nip", 0.9, 5)]))).toBe(
+      "Too few payments to compare: under 100",
+    );
+  });
+});
+
+describe("concentration and disputes", () => {
+  const first = { account_name: "J", share_of_net_revenue: 0.25 };
+
+  it("gives the largest account and the top ten's share", () => {
+    const got = concentrationFigures(
+      [first, { account_name: "K", share_of_net_revenue: 0.05 }],
+      0.5,
+    );
+    expect(text(got)).toBe("Largest account: J 25% | Top 10 together: 50%");
+    expect(got.highlight?.account_name).toBe("J");
+    expect(concentrationFigures([first], 1).highlight).toBeUndefined();
+    expect(concentrationFigures([], null).figures).toEqual([]);
+  });
+
+  it("gives the peak month among months with enough payments", () => {
+    const rows = [
+      { month: "2026-01-01", dispute_return_rate: 0.0037, succeeded: 30000 },
+      { month: "2026-02-01", dispute_return_rate: 0.5, succeeded: 20 },
+    ];
+    expect(text(disputeFigures(rows))).toBe("Peak month: Jan 2026 0.37%");
+    expect(text(disputeFigures([rows[1]]))).toBe(
+      "Too few payments to judge: under 100 a month",
+    );
   });
 });

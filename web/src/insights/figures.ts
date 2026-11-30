@@ -6,7 +6,15 @@
  */
 import type { Row } from "@/api/useCard";
 import { count, currency, days, month, percent, toNumber } from "@/lib/format";
-import { cap, knownGroups, MIN_SAMPLE, num, pickBy, plural } from "./common";
+import {
+  cap,
+  knownGroups,
+  median,
+  MIN_SAMPLE,
+  num,
+  pickBy,
+  plural,
+} from "./common";
 
 export interface Figure {
   label: string;
@@ -281,5 +289,152 @@ export function closeMonthFigures(rows: Row[]): Figured {
         `${month(String(top.month))} ${currency(top.month_open_usd)}`,
       ),
     ],
+  };
+}
+
+/** Rates on fewer payments than this are not compared. */
+const MIN_PAYMENTS = MIN_SAMPLE * 10;
+
+export function atRiskFigures(rows: Row[]): Figured {
+  const top = pickBy(rows, "revenue_at_risk_usd", "max");
+  if (!top) return { figures: [figure("Accounts", "none")] };
+  return {
+    figures: [
+      figure("Accounts", count(rows.length)),
+      figure(
+        rows.length > 1 ? "Largest" : String(top.account_name),
+        `${rows.length > 1 ? `${String(top.account_name)} ` : ""}${currency(top.revenue_at_risk_usd)} a month`,
+      ),
+    ],
+  };
+}
+
+export function healthFigures(rows: Row[]): Figured {
+  if (!rows.length) return { figures: [] };
+  const of = (status: string) =>
+    count(num(rows.find((r) => r.health_status === status)?.accounts));
+  return {
+    figures: [
+      figure("Healthy", of("healthy")),
+      figure("On watch", of("watch")),
+      figure("At risk", of("at_risk")),
+    ],
+  };
+}
+
+export function riskByRepFigures(rows: Row[]): Figured {
+  const top = pickBy(rows, "revenue_at_risk_usd", "max");
+  if (!top || !num(top.revenue_at_risk_usd)) return { figures: [] };
+  return {
+    figures: [
+      figure(
+        "Most at risk",
+        `${String(top.rep_name)} ${currency(top.revenue_at_risk_usd)}`,
+      ),
+    ],
+    highlight: rows.length > 1 ? top : undefined,
+  };
+}
+
+/**
+ * The corridor-month furthest above that corridor's usual (median) failure rate, from twice it.
+ * `corridor` is the one to draw in colour: the spike's, else the one with the highest usual rate.
+ */
+export function corridorFigures(rows: Row[]): Figured & { corridor?: string } {
+  const by = new Map<string, Row[]>();
+  for (const r of rows) {
+    if (num(r.transactions) < MIN_PAYMENTS) continue;
+    by.set(String(r.corridor), [...(by.get(String(r.corridor)) ?? []), r]);
+  }
+  if (!by.size)
+    return {
+      figures: [
+        figure("Too few payments to judge", `under ${MIN_PAYMENTS} a month`),
+      ],
+    };
+  let worst: { row: Row; ratio: number; usual: number } | undefined;
+  let highest: { corridor: string; usual: number } | undefined;
+  for (const [corridor, list] of by) {
+    const usual = median(list.map((r) => num(r.failure_rate)));
+    if (!highest || usual > highest.usual) highest = { corridor, usual };
+    for (const row of list) {
+      const ratio = usual ? num(row.failure_rate) / usual : 0;
+      if (list.length >= 3 && (!worst || ratio > worst.ratio))
+        worst = { row, ratio, usual };
+    }
+  }
+  if (!worst || worst.ratio < 2)
+    return {
+      figures: [figure("Spikes of twice the usual rate", "none")],
+      corridor: highest?.corridor,
+    };
+  return {
+    figures: [
+      figure(
+        "Spike",
+        `${String(worst.row.corridor)} ${percent(worst.row.failure_rate)} in ${month(String(worst.row.month))}`,
+      ),
+      figure("Its usual month", percent(worst.usual)),
+    ],
+    highlight: worst.row,
+    corridor: String(worst.row.corridor),
+  };
+}
+
+export function railFigures(rows: Row[]): Figured {
+  const top = pickBy(
+    rows.filter((r) => num(r.transactions) >= MIN_PAYMENTS),
+    "failure_rate",
+    "max",
+  );
+  if (!top)
+    return {
+      figures: [figure("Too few payments to compare", `under ${MIN_PAYMENTS}`)],
+    };
+  return {
+    figures: [
+      figure(
+        "Highest",
+        `${String(top.corridor)} on ${String(top.rail).toUpperCase()} ${percent(top.failure_rate)}`,
+      ),
+    ],
+    highlight: top,
+  };
+}
+
+export function concentrationFigures(top: Row[], top10Share: unknown): Figured {
+  const first = top[0];
+  if (!first) return { figures: [] };
+  const figures = [
+    figure(
+      "Largest account",
+      `${String(first.account_name)} ${percent(first.share_of_net_revenue, 0)}`,
+    ),
+  ];
+  if (toNumber(top10Share) !== null)
+    figures.push(figure("Top 10 together", percent(top10Share, 0)));
+  return { figures, highlight: top.length > 1 ? first : undefined };
+}
+
+export function disputeFigures(rows: Row[]): Figured {
+  const peak = pickBy(
+    rows.filter((r) => num(r.succeeded) >= MIN_PAYMENTS),
+    "dispute_return_rate",
+    "max",
+  );
+  if (!peak)
+    return {
+      figures: [
+        figure("Too few payments to judge", `under ${MIN_PAYMENTS} a month`),
+      ],
+    };
+  return {
+    figures: [
+      figure(
+        "Peak month",
+        `${month(String(peak.month))} ${percent(peak.dispute_return_rate, 2)}`,
+      ),
+    ],
+    highlight: peak,
   };
 }
