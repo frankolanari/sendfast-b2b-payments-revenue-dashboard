@@ -49,3 +49,6 @@ Out of scope: deployment, PGlite target editing in the static demo, `gate-7b` ta
 - Task 4 done. Ruling: no dbt metric for NRR, GRR or logo churn (offset cohort comparisons).
 - Task 5 done. Ruling: Account 360's timeline, profile and deals take no filter (all-time facts);
   headline tiles on any page keep following the page filter only (the brief says charts).
+- Task 6 done. `make gate-7` on a temporary database at full scale (the main one was in use), CI
+  steps at 0.1, target checks, Lighthouse, phone width (fixed Account 360). Final review:
+  self-review only; no review agent was used.

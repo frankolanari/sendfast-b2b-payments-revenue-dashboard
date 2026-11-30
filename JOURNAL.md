@@ -717,6 +717,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: when replacing prose with figures, move any arithmetic the prose did into the query. Specific: account totals.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Dashboard complete, ready for the owner's review
+**Type:** milestone
+**What happened:** All pages in the approved layout are built. `make gate-7` passed on a fresh database at full scale (107,245 recalculated figures, 28,330 semantic comparisons), and the CI database and browser steps at scale 0.1 (74,804 and 20,666), with Lighthouse 100 on six pages. A phone-width check, added last, found Account 360 33 pixels too wide; fixed. Seen but not fixed: at phone width the Sankey labels and some chart axes crowd each other. Not done: design sign-off, push and CI, `gate-7b`, target editing in the static demo.
+**Why it matters:** The review can be about design and meaning; the arithmetic has two independent routes behind it.
+**Generic vs specific (#skill):** generic: add a viewport check before review. Specific: the Sankey on phones.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

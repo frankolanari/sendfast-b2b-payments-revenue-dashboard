@@ -206,7 +206,7 @@ export function AccountPage() {
         </ChartCard>
       </section>
 
-      <section className="mt-4 grid gap-4 lg:grid-cols-2">
+      <section className="mt-4 grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <ChartCard
           name="Payment volume"
           insight={
@@ -273,7 +273,7 @@ export function AccountPage() {
         </ChartCard>
       </section>
 
-      <section className="mt-4 grid gap-4 lg:grid-cols-2">
+      <section className="mt-4 grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <ChartCard
           name="Timeline"
           insight={<Figures items={timelineFigures(events).figures} />}

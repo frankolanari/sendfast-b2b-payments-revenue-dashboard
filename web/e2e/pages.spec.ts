@@ -242,3 +242,22 @@ test("team: the demo shows targets and does not offer to save them", async ({
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(0);
 });
+
+test("no page scrolls sideways on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const p of PAGES) {
+    await page.goto(p.path);
+    await settled(page);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+          ),
+        { message: p.path },
+      )
+      .toBe(0);
+  }
+});

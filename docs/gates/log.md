@@ -136,3 +136,12 @@ gate pass: Stage 7B is unfinished and nothing was tagged.
 Sales velocity now accepts `basis_days`, like the scorecard beside it on Team. The owner approved
 adding `basis_days` to the one expected parameter list in `web/src/state/filters.test.ts`. The
 accuracy test gained recalculations on 90 and 30 days; no check was loosened.
+
+## 2026-11-30 · Dashboard completion: tests replaced and added
+
+Under the 2026-11-30 approval (findings become labelled figures), the sentence tests in
+`web/src/insights/insights.test.ts` and `risk.test.ts` were removed with the code they tested; their
+fairness cases are re-written against the figures in `figures.test.ts`. Browser checks follow the
+2026-11-27 layout approval (Pipeline and Team chart lists; the group-by test now names Source
+performance). Added: Team, target and phone-width browser checks, and more accuracy and semantic
+comparisons. No tolerance or golden value changed. Stage 7B is not tagged: design sign-off is open.
