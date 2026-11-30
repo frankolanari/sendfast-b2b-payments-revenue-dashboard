@@ -8,6 +8,7 @@ import { OverviewPage } from "@/pages/OverviewPage";
 import { PipelinePage } from "@/pages/PipelinePage";
 import { RiskPage } from "@/pages/RiskPage";
 import { RevenuePage } from "@/pages/RevenuePage";
+import { TeamPage } from "@/pages/TeamPage";
 import { navigate, usePath } from "@/state/filters";
 
 const queryClient = new QueryClient({
@@ -16,6 +17,7 @@ const queryClient = new QueryClient({
 
 const PAGES = [
   { path: "/overview", label: "Overview", title: "Overview" },
+  { path: "/team", label: "Team", title: "Team" },
   { path: "/pipeline", label: "Pipeline & funnel", title: "Pipeline & funnel" },
   {
     path: "/revenue",
@@ -121,6 +123,8 @@ export function App() {
           <div className="mt-6">
             {page.path === "/overview" ? (
               <OverviewPage />
+            ) : page.path === "/team" ? (
+              <TeamPage />
             ) : page.path === "/revenue" ? (
               <RevenuePage />
             ) : page.path === "/risk" ? (

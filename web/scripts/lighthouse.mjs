@@ -7,7 +7,14 @@ import lighthouse from "lighthouse";
 
 const PORT = Number(process.env.LH_PORT ?? 4175);
 const MIN = 0.9;
-const PAGES = ["/overview", "/pipeline", "/revenue", "/risk", "/accounts"];
+const PAGES = [
+  "/overview",
+  "/team",
+  "/pipeline",
+  "/revenue",
+  "/risk",
+  "/accounts",
+];
 const base = `http://localhost:${PORT}`;
 
 const server = spawn(

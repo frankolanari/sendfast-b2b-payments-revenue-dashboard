@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { cards, type CardSlug } from "@/api/cards.generated";
 import { SNAPSHOT, type CardParams } from "@/api/client";
+import { useCard } from "@/api/useCard";
 import { isDimension, type Dimension } from "@/lib/groups";
 import { AS_OF, resolvePeriod, type Period } from "@/lib/period";
 
@@ -232,6 +233,13 @@ export function useChartFilter(chart: string) {
     },
     clear: () => write(null),
   };
+}
+
+/** One card's rows under one chart's filter (the page's until the chart has its own). */
+export function useChartCard(slug: CardSlug, chart: string) {
+  const [f] = useFilters();
+  const own = chartFilters(f, chart);
+  return { query: useCard(slug, cardParams(slug, own)), f: own };
 }
 
 /** Active filters (including a non-default period) that none of a chart's cards accept. */

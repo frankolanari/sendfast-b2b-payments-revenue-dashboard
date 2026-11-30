@@ -64,3 +64,29 @@ export async function fetchCard(
   }
   return (await res.json()) as CardResult;
 }
+
+/** Whether this server accepts target edits (local only; never in the static demo). */
+export async function targetsEditable(): Promise<boolean> {
+  if (SNAPSHOT) return false;
+  const res = await fetch("/api/targets");
+  if (!res.ok) return false;
+  return Boolean(((await res.json()) as { editable?: boolean }).editable);
+}
+
+/** Save or remove one target setting; throws the server's reason when it is refused. */
+export async function putTarget(edit: object): Promise<void> {
+  const res = await fetch("/api/targets", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(edit),
+  });
+  if (res.ok) return;
+  const body = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    details?: string[];
+  };
+  throw new CardError(
+    [body.error, ...(body.details ?? [])].filter(Boolean).join(": ") ||
+      `the target could not be saved (${res.status})`,
+  );
+}

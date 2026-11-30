@@ -301,6 +301,10 @@ models:
         granularity: day
         dimension:
           type: time
+      - name: created_date
+        granularity: day
+        dimension:
+          type: time
       - name: segment
         dimension:
           type: categorical
@@ -356,6 +360,15 @@ models:
         type: simple
         agg: median
         expr: won_cycle_days
+      - name: pipeline_created_usd
+        label: Pipeline created
+        description: >-
+          Sum of amount_usd of opportunities created in the golden month (null
+          amounts excluded).
+        type: simple
+        agg: sum
+        expr: amount_usd
+        agg_time_dimension: created_date
 
   - name: fct_target_daily
     data_tests:

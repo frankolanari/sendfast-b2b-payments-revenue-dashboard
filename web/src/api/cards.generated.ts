@@ -704,6 +704,7 @@ export const cards = {
     "params": [
       "date_from",
       "date_to",
+      "basis_days",
       "segment",
       "lead_source",
       "owner_id"

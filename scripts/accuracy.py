@@ -710,9 +710,20 @@ def pipeline_cards(t: Truth, a: Audit, f: dict) -> None:
         common = max(sorted(set(ranks)), key=ranks.count) if ranks else None
         a.eq(c, "lost_stage_rank", at, common, r.get("lost_stage_rank"))
 
+    # The drivers rest on the period, or on the last N days ending with it.
+    for basis in (None, "90", "30"):
+        params = {**f, **({"basis_days": basis} if basis else {})}
+        if basis:
+            first, last = t.window(f, basis)
+            in_period = {d["id"] for d in selected if d["closed"] and first <= d["close"] <= last}
+        else:
+            in_period = {d["id"] for d in closed}
+        velocity(a, params, selected, in_period)
+
+
+def velocity(a: Audit, f: dict, selected: list[dict], in_period: set) -> None:
     c = "sales_velocity"
     got = {(r["dimension"], r["grp"]): r for r in rows(c, f)}
-    in_period = {d["id"] for d in closed}
     expected = {
         (dim, k): v
         for dim in ("all", *DIMENSIONS)

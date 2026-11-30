@@ -6,7 +6,6 @@ import { buildOutcomeFlow, GATES } from "@/charts/flows";
 import { Funnel } from "@/charts/Funnel";
 import { KpiTile } from "@/charts/KpiTile";
 import { Sankey } from "@/charts/Sankey";
-import { VelocityTable } from "@/charts/VelocityTable";
 import { FilterBar } from "@/components/FilterBar";
 import { GroupBy } from "@/components/GroupBy";
 import { cap, num } from "@/insights/common";
@@ -16,9 +15,7 @@ import {
   leadFunnelInsight,
   leakNote,
   pipelineByMonthInsight,
-  repInsight,
   stageDaysInsight,
-  velocityInsight,
   winRateInsight,
 } from "@/insights/pipeline";
 import { count, currency, days, month, percent } from "@/lib/format";
@@ -51,11 +48,9 @@ export function PipelinePage() {
 
   const funnel = useCard("lead_funnel", p("lead_funnel"));
   const ageing = useCard("pipeline_ageing", p("pipeline_ageing"));
-  const velocity = useCard("sales_velocity", p("sales_velocity"));
   const outcomes = useCard("deal_outcomes", p("deal_outcomes"));
   const winBySource = useCard("win_rate_by_source", p("win_rate_by_source"));
   const byMonth = useCard("pipeline_by_month", p("pipeline_by_month"));
-  const reps = useCard("open_pipeline_by_rep", p("open_pipeline_by_rep"));
   const stageDays = useCard("days_in_stage", p("days_in_stage"));
   const deals = useCard("deals_list", p("deals_list"));
   const repList = useCard("filter_reps", {});
@@ -97,14 +92,6 @@ export function PipelinePage() {
 
   const funnelI = leadFunnelInsight(funnel.data ?? [], f.period);
   const ageI = ageingInsight(ageRows);
-  const velocityBy = f.velocity_by ?? "segment";
-  const velocityTotal = velocity.data?.find((r) => r.dimension === "all");
-  const velocityGroups = groupRows(velocity.data ?? [], velocityBy);
-  const velocityI = velocityInsight(
-    velocityTotal,
-    velocityGroups,
-    DIMENSIONS[velocityBy].label.toLowerCase(),
-  );
   const leads = num(funnel.data?.[0]?.reached);
   const noDeal = leads - num(funnel.data?.[1]?.reached);
   const outcomeBy = f.outcome_by ?? "lead_source";
@@ -113,7 +100,6 @@ export function PipelinePage() {
   const focused = outcomeI.highlight?.grp;
   const winI = winRateInsight(winBySource.data ?? []);
   const monthI = pipelineByMonthInsight(monthRows, SOURCES, f.period);
-  const repI = repInsight(reps.data ?? []);
   const stageI = stageDaysInsight(stageDays.data ?? []);
   // The focused group keeps its colour (blue if it has none); every other band fades back.
   const flow = buildOutcomeFlow(
@@ -362,34 +348,6 @@ export function PipelinePage() {
 
       <section className="mt-4">
         <ChartCard
-          name="Sales velocity"
-          insight={velocityI.title}
-          note={`Open deals today × average won deal × win rate ÷ sales cycle. The last three come from deals closed ${periodText}. Group figures don't add up to the total.`}
-          query={velocity}
-          actions={
-            <GroupBy
-              name="Sales velocity"
-              value={velocityBy}
-              onChange={(d) => set({ velocity_by: d })}
-            />
-          }
-        >
-          <VelocityTable
-            total={velocityTotal}
-            rows={velocityGroups}
-            groupLabel={DIMENSIONS[velocityBy].label}
-            highlight={velocityI.highlight?.grp}
-            onSelect={
-              ["segment", "lead_source", "rep"].includes(velocityBy)
-                ? (r) => crossGroup(velocityBy, r.grp)
-                : undefined
-            }
-          />
-        </ChartCard>
-      </section>
-
-      <section className="mt-4">
-        <ChartCard
           name="Deal outcomes"
           insight={outcomeI.title}
           note={`Deals created, ${periodText}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()} and where they ended up. Click a card below to focus on it.${leakNote(outcomeI.highlight, GATES)}`}
@@ -555,36 +513,6 @@ export function PipelinePage() {
                 label: "Stage entries measured",
                 value: count(r.stage_entries),
               },
-            ]}
-          />
-        </ChartCard>
-      </section>
-
-      <section className="mt-4">
-        <ChartCard
-          name="Open pipeline by rep"
-          insight={repI.title}
-          note={`Open pipeline as of Oct 31, 2026${repI.highlight ? "; highlighted: the largest past-due share" : ""}`}
-          query={reps}
-          ignores={skip("open_pipeline_by_rep")}
-        >
-          <BarBreakdown
-            rows={reps.data ?? []}
-            category="rep_name"
-            value="open_pipeline_usd"
-            format={(v) => currency(v)}
-            highlight={(r) => r.owner_id === repI.highlight?.owner_id}
-            horizontal
-            aspectRatio="16 / 6"
-            ariaLabel="Open pipeline by rep"
-            onSelect={(r) => cross("owner_id", r.owner_id)}
-            details={(r) => [
-              { label: "Open deals", value: count(r.deals) },
-              {
-                label: "Past close date",
-                value: `${count(r.past_due_deals)} · ${currency(r.past_due_pipeline_usd)}`,
-              },
-              { label: "Past-due share", value: percent(r.past_due_share) },
             ]}
           />
         </ChartCard>

@@ -1,16 +1,30 @@
 -- name: Sales velocity by group
 -- collection: Pipeline
 -- display: table
--- params: [date_from, date_to, segment, lead_source, owner_id]
--- description: Open deals (as of 2026-10-31) x average won deal x win rate / median sales cycle, overall (dimension 'all') and grouped by segment, lead source, rep, sales team and industry. Won deal, win rate and cycle use deals closed in the period.
+-- params: [date_from, date_to, basis_days, segment, lead_source, owner_id]
+-- description: Open deals (as of 2026-10-31) x average won deal x win rate / median sales cycle, overall (dimension 'all') and grouped by segment, lead source, rep, sales team and industry. Won deal, win rate and cycle use deals closed in the period, or in the last N days ending with it.
 -- viz: {column_settings: {'["name","win_rate"]': {number_style: percent, decimals: 1}}}
-with deals as (
+with bounds as (
+    -- Where a last-N-days basis ends: the period's end, never past the data's last day.
+    select least([[ {{date_to}}, ]] max(as_of_date)) as last_day
+    from analytics.fct_deal_forecast
+),
+deals as (
     select
-        *,
-        is_closed
-        [[ and close_date >= {{date_from}} ]]
-        [[ and close_date <= {{date_to}} ]] as closed_in_period
-    from analytics.fct_opportunities
+        o.*,
+        o.is_closed
+        and o.close_date >= coalesce(
+            [[ analytics.basis_first_day(cast({{basis_days}} as text), b.last_day), ]]
+            [[ {{date_from}}, ]]
+            o.close_date
+        )
+        and o.close_date <= coalesce(
+            [[ case when cast({{basis_days}} as text) is not null then b.last_day end, ]]
+            [[ {{date_to}}, ]]
+            o.close_date
+        ) as closed_in_period
+    from analytics.fct_opportunities as o
+    cross join bounds as b
     where 1 = 1
       [[ and segment = {{segment}} ]]
       [[ and lead_source = {{lead_source}} ]]

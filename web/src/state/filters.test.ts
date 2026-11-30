@@ -81,6 +81,7 @@ describe("chart view choices", () => {
     expect(Object.keys(cardParams("sales_velocity", f))).toEqual([
       "date_from",
       "date_to",
+      "basis_days",
       "segment",
     ]);
   });

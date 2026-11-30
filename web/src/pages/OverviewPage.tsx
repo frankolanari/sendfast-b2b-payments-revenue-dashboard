@@ -1,6 +1,5 @@
 import { useState } from "react";
-import type { CardSlug } from "@/api/cards.generated";
-import { useCard, type Row } from "@/api/useCard";
+import type { Row } from "@/api/useCard";
 import { BarBreakdown } from "@/charts/BarBreakdown";
 import { ChartCard } from "@/charts/ChartCard";
 import { CompositionBar } from "@/charts/CompositionBar";
@@ -26,10 +25,8 @@ import { changeFinding } from "@/insights/sales";
 import { count, currency, day, days, percent } from "@/lib/format";
 import { span } from "@/lib/period";
 import {
-  cardParams,
-  chartFilters,
   periodOf,
-  useFilters,
+  useChartCard,
   type Filters,
   type FilterKey,
 } from "@/state/filters";
@@ -46,13 +43,6 @@ function basisNote(row: Row): string {
     String(row.last_day).slice(0, 10),
   );
   return `${days} · ${plural(num(row.closed_deals), "closed deal")}`;
-}
-
-/** One card's rows under one chart's filter. */
-function useChartCard(slug: CardSlug, chart: string) {
-  const [f] = useFilters();
-  const own = chartFilters(f, chart);
-  return { query: useCard(slug, cardParams(slug, own)), f: own };
 }
 
 type Attention = "past_due" | "moved" | "reps";

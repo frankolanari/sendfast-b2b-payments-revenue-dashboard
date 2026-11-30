@@ -20,17 +20,25 @@ const PAGES = [
     ],
   },
   {
+    path: "/team",
+    name: "team",
+    charts: [
+      "Rep scorecard",
+      "Set targets",
+      "Open pipeline by rep",
+      "Sales velocity",
+    ],
+  },
+  {
     path: "/pipeline",
     name: "pipeline",
     charts: [
       "Sales funnel",
       "Pipeline ageing",
-      "Sales velocity",
       "Deal outcomes",
       "Pipeline created by month",
       "Win rate by lead source",
       "Time in stage",
-      "Open pipeline by rep",
       "Deals",
     ],
   },
@@ -218,4 +226,15 @@ test("figures built from whole months say so", async ({ page }) => {
   await expect(
     page.getByText(/payment volume, both over whole months/i),
   ).toBeVisible();
+});
+
+test("team: the demo shows targets and does not offer to save them", async ({
+  page,
+}) => {
+  await page.goto("/team");
+  await settled(page);
+  await expect(
+    page.getByText(/can be changed on the local dashboard/i),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(0);
 });

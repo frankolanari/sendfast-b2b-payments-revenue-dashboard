@@ -1,10 +1,26 @@
 import { Download, Table2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { SNAPSHOT } from "@/api/client";
+import type { Figure } from "@/insights/figures";
 import { toCsv } from "@/lib/table";
 import { DataTable } from "./DataTable";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+
+/** Labelled figures in a fixed form: what a chart says, in place of a written sentence. */
+export function Figures({ items }: { items: Figure[] }) {
+  if (!items.length) return <span>No figures for this selection</span>;
+  return (
+    <span className="flex flex-wrap gap-x-5 gap-y-1">
+      {items.map((f) => (
+        <span key={f.label} className="whitespace-nowrap">
+          <span className="font-normal text-muted-foreground">{f.label} </span>
+          <span className="text-foreground">{f.value}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
 
 function downloadCsv(name: string, rows: Record<string, unknown>[]) {
   const url = URL.createObjectURL(
@@ -37,7 +53,7 @@ export function ChartCard({
 }: {
   /** What the chart is, in a few words: "Sales funnel". */
   name: string;
-  /** What it says right now, computed from the data on screen. */
+  /** What it says right now, from the data on screen: labelled figures. */
   insight: ReactNode;
   /** What is measured and how to read it. */
   note?: ReactNode;

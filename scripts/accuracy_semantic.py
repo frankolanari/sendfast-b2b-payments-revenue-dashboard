@@ -32,6 +32,7 @@ METRICS: dict[str, tuple[float, bool]] = {
     "weighted_pipeline_usd": (CENT, True),
     "open_pipeline_usd": (CENT, True),
     "forecast_usd": (CENT, True),
+    "pipeline_created_usd": (CENT, True),
     "target_usd": (CENT, False),
     "seeded_target_usd": (CENT, False),
     "target_attainment": (RATIO, False),
@@ -252,6 +253,7 @@ def reps(card, layer: Layer, c: Checks, f: dict, names: dict[str, str]) -> None:
     if not has_targets(f):
         return
     period = layer.by(["won_usd", "forecast_usd"], f, "rep")
+    created = layer.by(["pipeline_created_usd"], f, "rep")
     targets = layer.by(["target_usd", "seeded_target_usd", "target_attainment"], f, "rep")
     name = "rep_scorecard"
     for basis in (None, "90"):
@@ -271,6 +273,8 @@ def reps(card, layer: Layer, c: Checks, f: dict, names: dict[str, str]) -> None:
                 c.skipped["attainment and coverage under an edited target"] += 1
             for column in ("win_rate", "sales_cycle_days"):
                 c.eq(name, column, column, who, row[column], ratio.get(rep, {}).get(column))
+            made = created.get(rep, {}).get("pipeline_created_usd")
+            c.eq(name, "created_usd", "pipeline_created_usd", who, row["created_usd"], made)
     name = "reps_below_target"
     by_name = {names[rep]: rep for rep in targets if rep in names}
     for row in card(name, f):
@@ -285,20 +289,23 @@ def reps(card, layer: Layer, c: Checks, f: dict, names: dict[str, str]) -> None:
 def velocity(card, layer: Layer, c: Checks, f: dict) -> None:
     name = "sales_velocity"
     metrics = ["win_rate", "sales_cycle_days"]
-    groups = {
-        "all": {"all": layer.one(metrics, f)},
-        "segment": layer.by(metrics, f, "deal__segment"),
-        "lead_source": layer.by(metrics, f, "deal__lead_source"),
-    }
-    for row in card(name, f):
-        if row["dimension"] not in groups:
-            c.skipped["velocity grouped by rep, team or industry"] += 1
-            continue
-        theirs = groups[row["dimension"]].get(row["grp"], {})
-        at = {**f, row["dimension"]: row["grp"]}
-        c.eq(name, "win_rate", "win_rate", at, row["win_rate"], theirs.get("win_rate"))
-        cycle = theirs.get("sales_cycle_days")
-        c.eq(name, "cycle_days", "sales_cycle_days", at, row["cycle_days"], cycle)
+    for basis in (None, "90"):
+        at = {**f, **({"basis_days": basis} if basis else {})}
+        days = ratio_window(card, at) if basis else f
+        groups = {
+            "all": {"all": layer.one(metrics, days)},
+            "segment": layer.by(metrics, days, "deal__segment"),
+            "lead_source": layer.by(metrics, days, "deal__lead_source"),
+        }
+        for row in card(name, at):
+            if row["dimension"] not in groups:
+                c.skipped["velocity grouped by rep, team or industry"] += 1
+                continue
+            theirs = groups[row["dimension"]].get(row["grp"], {})
+            who = {**at, row["dimension"]: row["grp"]}
+            c.eq(name, "win_rate", "win_rate", who, row["win_rate"], theirs.get("win_rate"))
+            cycle = theirs.get("sales_cycle_days")
+            c.eq(name, "cycle_days", "sales_cycle_days", who, row["cycle_days"], cycle)
 
 
 def main(argv: list[str] | None = None) -> int:

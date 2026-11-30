@@ -130,3 +130,9 @@ The owner approved all recommendations ("All yes"):
 On the owner's "go". Gate 6 and the CI dashboard job now also run `semantic-check` and
 `accuracy-semantic` (`PLAN.md` G6 updated). This adds checks; none is removed or loosened. Not a
 gate pass: Stage 7B is unfinished and nothing was tagged.
+
+## 2026-11-30 · Owner approval: velocity follows the day basis (rule 1a)
+
+Sales velocity now accepts `basis_days`, like the scorecard beside it on Team. The owner approved
+adding `basis_days` to the one expected parameter list in `web/src/state/filters.test.ts`. The
+accuracy test gained recalculations on 90 and 30 days; no check was loosened.

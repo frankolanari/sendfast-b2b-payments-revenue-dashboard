@@ -2,7 +2,13 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import { BasisSwitch, DimensionSelects } from "@/components/FilterFields";
 import { PeriodPicker } from "@/components/PeriodPicker";
-import { periodOf, useChartFilter, type FilterKey } from "@/state/filters";
+import { cards, type CardSlug } from "@/api/cards.generated";
+import {
+  FILTER_KEYS,
+  periodOf,
+  useChartFilter,
+  type FilterKey,
+} from "@/state/filters";
 
 /**
  * One chart's own filter (owner, 2026-11-27). Setting anything here detaches the chart from the
@@ -91,5 +97,34 @@ export function ChartFilter({
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * A chart's own filter, offering exactly what its cards accept: no period for "as of today"
+ * figures, and only the dimensions the queries filter by.
+ */
+export function CardFilter({
+  slugs,
+  chart,
+  name,
+  basis = false,
+}: {
+  slugs: CardSlug[];
+  chart: string;
+  name: string;
+  basis?: boolean;
+}) {
+  const accepts = new Set<string>(slugs.flatMap((s) => [...cards[s].params]));
+  return (
+    <ChartFilter
+      chart={chart}
+      name={name}
+      show={FILTER_KEYS.filter((k) => accepts.has(k))}
+      period={["date_from", "date_to", "quarter_start"].some((p) =>
+        accepts.has(p),
+      )}
+      basis={basis}
+    />
   );
 }

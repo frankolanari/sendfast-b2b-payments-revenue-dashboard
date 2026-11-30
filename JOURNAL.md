@@ -682,6 +682,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: rehearse CI on a fresh database at CI's data size before pushing. Specific: none.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · The Team page
+**Type:** milestone
+**What happened:** Team is built: rep scorecard by team, target setting (baseline by growth or amount, per-rep adjustments, removal of a quarter's changes; local only, read-only in the demo), and open pipeline by rep and sales velocity moved from Pipeline, each chart with its own filter and labelled figures. Saving was exercised in a real browser against the live server and left no edits behind. Velocity now follows the last-N-days basis like the scorecard beside it: on the current quarter it had read $288 a day against $36,000 on 90 days. The owner approved the one-line test change that needed. dbt gained pipeline created. Audit: 107,116 recalculated figures and 5,963 semantic comparisons agree.
+**Why it matters:** Two figures with one name on one page must rest on the same days.
+**Generic vs specific (#skill):** generic: when charts move onto one page, check their bases agree. Specific: sales velocity.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
