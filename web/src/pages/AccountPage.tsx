@@ -13,14 +13,26 @@ import {
 import type { CardSlug } from "@/api/cards.generated";
 import { useCard, type Row } from "@/api/useCard";
 import { BarBreakdown } from "@/charts/BarBreakdown";
-import { ChartCard } from "@/charts/ChartCard";
+import { ChartCard, Figures } from "@/charts/ChartCard";
 import { DataTable } from "@/charts/DataTable";
 import { TrendLine } from "@/charts/TrendLine";
+import { CardFilter } from "@/components/ChartFilter";
 import { FilterBar } from "@/components/FilterBar";
 import { cap, num } from "@/insights/common";
-import { accountInsight } from "@/insights/risk";
-import { count, currency, day, days, month, percent } from "@/lib/format";
-import { cardParams, periodOf, useFilters } from "@/state/filters";
+import {
+  accountFigures,
+  dealCountFigures,
+  healthScoreFigures,
+  timelineFigures,
+  totalFigures,
+} from "@/insights/figures";
+import { count, currency, day, days, month } from "@/lib/format";
+import {
+  cardParams,
+  periodOf,
+  useChartCard,
+  useFilters,
+} from "@/state/filters";
 
 /** The largest customer: the page needs an account to show before one is picked. */
 export const DEFAULT_ACCOUNT = "10000006";
@@ -59,32 +71,28 @@ export function AccountPage() {
   const [f, set] = useFilters();
   const id = f.account ?? DEFAULT_ACCOUNT;
   const p = (slug: CardSlug) => cardParams(slug, f, { account_id: id });
-  const periodText = periodOf(f).inline;
 
   const accounts = useCard("filter_accounts", {});
   const profile = useCard("account_profile", p("account_profile"));
   const timeline = useCard("account_timeline", p("account_timeline"));
-  const revenue = useCard("account_revenue", p("account_revenue"));
-  const volume = useCard("account_volume", p("account_volume"));
-  const health = useCard("account_health", p("account_health"));
   const opps = useCard("account_opportunities", p("account_opportunities"));
+  const who = { account_id: id };
+  const revenue = useChartCard("account_revenue", "revenue", who);
+  const volume = useChartCard("account_volume", "volume", who);
+  const health = useChartCard("account_health", "health", who);
+
+  /** A chart's own period; the account is the page's. */
+  const own = (slug: CardSlug, chart: string, name: string) => ({
+    filter: <CardFilter slugs={[slug]} chart={chart} name={name} />,
+  });
 
   const a = profile.data?.[0];
-  const revenueTotal = (revenue.data ?? []).reduce(
-    (s, r) => s + num(r.amount_usd),
-    0,
-  );
   const corridors = [
-    ...new Set((volume.data ?? []).map((r) => String(r.corridor))),
+    ...new Set((volume.query.data ?? []).map((r) => String(r.corridor))),
   ]
     .sort()
     .slice(0, 8);
-  const volumeTotal = (volume.data ?? []).reduce(
-    (s, r) => s + num(r.volume_usd),
-    0,
-  );
-  const healthRows: Row[] = health.data ?? [];
-  const latest = healthRows[healthRows.length - 1];
+  const healthRows: Row[] = health.query.data ?? [];
   const events: Row[] = timeline.data ?? [];
 
   const facts: [string, string][] = a
@@ -139,7 +147,7 @@ export function AccountPage() {
       <section className="mt-4">
         <ChartCard
           name="Account profile"
-          insight={accountInsight(a).title}
+          insight={<Figures items={accountFigures(a).figures} />}
           note="Who they are and where they stand"
           query={profile}
         >
@@ -158,15 +166,22 @@ export function AccountPage() {
         <ChartCard
           name="Net revenue"
           insight={
-            revenueTotal
-              ? `${currency(revenueTotal)} of net revenue, ${periodText}`
-              : "No revenue in this period"
+            <Figures
+              items={
+                totalFigures(
+                  revenue.query.data ?? [],
+                  "Net revenue",
+                  "period_net_revenue_usd",
+                ).figures
+              }
+            />
           }
-          note="Per month, by component · whole months"
-          query={revenue}
+          note={`Per month, by component, ${periodOf(revenue.f).inline} · whole months`}
+          query={revenue.query}
+          {...own("account_revenue", "revenue", "Net revenue")}
         >
           <BarBreakdown
-            rows={pivot(revenue.data ?? [], "component", "amount_usd")}
+            rows={pivot(revenue.query.data ?? [], "component", "amount_usd")}
             category="month"
             categoryLabel={(v) => month(v)}
             series={COMPONENTS}
@@ -195,15 +210,22 @@ export function AccountPage() {
         <ChartCard
           name="Payment volume"
           insight={
-            volumeTotal
-              ? `${currency(volumeTotal)} across ${corridors.length} corridor${corridors.length === 1 ? "" : "s"}`
-              : "No payments in this period"
+            <Figures
+              items={
+                totalFigures(
+                  volume.query.data ?? [],
+                  "Volume",
+                  "period_volume_usd",
+                ).figures
+              }
+            />
           }
-          note={`By corridor and month, ${periodText}`}
-          query={volume}
+          note={`By corridor and month, ${periodOf(volume.f).inline}`}
+          query={volume.query}
+          {...own("account_volume", "volume", "Payment volume")}
         >
           <TrendLine
-            rows={pivot(volume.data ?? [], "corridor", "volume_usd")}
+            rows={pivot(volume.query.data ?? [], "corridor", "volume_usd")}
             series={corridors.map((c, i) => ({
               key: c,
               label: c,
@@ -230,13 +252,10 @@ export function AccountPage() {
         </ChartCard>
         <ChartCard
           name="Health score"
-          insight={
-            latest
-              ? `${count(latest.health_score)} out of 100 in ${month(latest.month)}${latest.failure_rate !== null ? `, with ${percent(latest.failure_rate)} of payments failing` : ""}`
-              : "No health history in this period"
-          }
-          note="Falls with payment failures and shrinking volume"
-          query={health}
+          insight={<Figures items={healthScoreFigures(healthRows).figures} />}
+          note={`Falls with payment failures and shrinking volume, ${periodOf(health.f).inline}`}
+          query={health.query}
+          {...own("account_health", "health", "Health score")}
         >
           <TrendLine
             rows={healthRows}
@@ -257,11 +276,7 @@ export function AccountPage() {
       <section className="mt-4 grid gap-4 lg:grid-cols-2">
         <ChartCard
           name="Timeline"
-          insight={
-            events.length
-              ? `${events.length} events from ${day(events[events.length - 1].event_date)} to ${day(events[0].event_date)}`
-              : "No events"
-          }
+          insight={<Figures items={timelineFigures(events).figures} />}
           note="From first lead to today, newest first (all time)"
           query={timeline}
         >
@@ -298,7 +313,9 @@ export function AccountPage() {
         </ChartCard>
         <ChartCard
           name="Deals"
-          insight={`${count(opps.data?.length ?? 0)} deal${opps.data?.length === 1 ? "" : "s"} with this account`}
+          insight={
+            <Figures items={dealCountFigures(opps.data ?? []).figures} />
+          }
           note="Every opportunity, oldest first (all time)"
           query={opps}
         >

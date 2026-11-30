@@ -1,7 +1,6 @@
-/** Rules every chart title follows (owner, 2026-11-25: titles must hold under any filter). */
+/** Rules every chart's figures follow (owner, 2026-11-25: they must hold under any filter). */
 import type { Row } from "@/api/useCard";
 import { toNumber } from "@/lib/format";
-import { resolvePeriod } from "@/lib/period";
 
 /** A group needs at least this many records before it is compared or ranked. */
 export const MIN_SAMPLE = 10;
@@ -43,15 +42,5 @@ export const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/** The period as it reads inside a sentence. */
-export const inPeriod = (key: string): string =>
-  resolvePeriod(key)?.phrase ?? "in this period";
-
 export const plural = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
-
-export interface Insight {
-  title: string;
-  /** The row a chart should highlight, only when the comparison is fair. */
-  highlight?: Row;
-}

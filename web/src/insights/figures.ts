@@ -5,7 +5,15 @@
  * nothing to flag). No metric is worked out here.
  */
 import type { Row } from "@/api/useCard";
-import { count, currency, days, month, percent, toNumber } from "@/lib/format";
+import {
+  count,
+  currency,
+  day,
+  days,
+  month,
+  percent,
+  toNumber,
+} from "@/lib/format";
 import {
   cap,
   knownGroups,
@@ -563,4 +571,50 @@ export function firstYearFigures(rows: Row[]): Figured {
     ],
     highlight: rest && num(best[key]) >= 1.2 * rest ? best : undefined,
   };
+}
+
+export function accountFigures(profile: Row | undefined): Figured {
+  if (!profile) return { figures: [] };
+  const status = profile.churn_type
+    ? `Churned (${cap(profile.churn_type).toLowerCase()})`
+    : profile.health_status
+      ? cap(String(profile.health_status).replace("_", " "))
+      : "Not yet live";
+  return { figures: [figure("Status", status)] };
+}
+
+/** A total the query gives on every row. */
+export function totalFigures(
+  rows: Row[],
+  label: string,
+  column: string,
+): Figured {
+  if (!rows.length) return { figures: [] };
+  return { figures: [figure(label, currency(rows[0][column]))] };
+}
+
+export function healthScoreFigures(rows: Row[]): Figured {
+  const last = rows[rows.length - 1];
+  if (!last) return { figures: [] };
+  const figures = [
+    figure(month(String(last.month)), `${count(last.health_score)} of 100`),
+  ];
+  if (toNumber(last.failure_rate) !== null)
+    figures.push(figure("Payments failing", percent(last.failure_rate)));
+  return { figures };
+}
+
+/** Rows are newest first. */
+export function timelineFigures(rows: Row[]): Figured {
+  if (!rows.length) return { figures: [] };
+  return {
+    figures: [
+      figure("Events", count(rows.length)),
+      figure("Latest", day(String(rows[0].event_date).slice(0, 10))),
+    ],
+  };
+}
+
+export function dealCountFigures(rows: Row[]): Figured {
+  return { figures: [figure("Deals", count(rows.length))] };
 }

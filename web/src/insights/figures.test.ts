@@ -1,7 +1,12 @@
 /** Labelled figures in place of written findings (owner, 2026-11-30), with the fairness rules. */
 import { describe, expect, it } from "vitest";
 import {
+  accountFigures,
   activationFigures,
+  dealCountFigures,
+  healthScoreFigures,
+  timelineFigures,
+  totalFigures,
   ageingFigures,
   bridgeFigures,
   cohortFigures,
@@ -620,5 +625,52 @@ describe("first-year revenue by lead source", () => {
     expect(
       text(firstYearFigures([src("partner", 2, 5), src("paid", 3, 9)])),
     ).toBe("Too few accounts to compare sources: under 10 each");
+  });
+});
+
+describe("account 360", () => {
+  it("says where the account stands", () => {
+    expect(text(accountFigures({ health_status: "at_risk" }))).toBe(
+      "Status: At risk",
+    );
+    expect(
+      text(accountFigures({ churn_type: "silent", health_status: null })),
+    ).toBe("Status: Churned (silent)");
+    expect(text(accountFigures({}))).toBe("Status: Not yet live");
+    expect(accountFigures(undefined).figures).toEqual([]);
+  });
+
+  it("gives the period total the query worked out", () => {
+    const rows = [{ period_net_revenue_usd: 5000 }];
+    expect(
+      text(totalFigures(rows, "Net revenue", "period_net_revenue_usd")),
+    ).toBe("Net revenue: $5K");
+    expect(
+      totalFigures([], "Net revenue", "period_net_revenue_usd").figures,
+    ).toEqual([]);
+  });
+
+  it("gives the latest health score and its failure rate", () => {
+    const rows = [
+      { month: "2026-09-01", health_score: 90, failure_rate: 0.01 },
+      { month: "2026-10-01", health_score: 75, failure_rate: 0.05 },
+    ];
+    expect(text(healthScoreFigures(rows))).toBe(
+      "Oct 2026: 75 of 100 | Payments failing: 5.0%",
+    );
+    expect(healthScoreFigures([]).figures).toEqual([]);
+  });
+
+  it("counts events and deals", () => {
+    expect(
+      text(
+        timelineFigures([
+          { event_date: "2026-10-02" },
+          { event_date: "2025-01-05" },
+        ]),
+      ),
+    ).toBe("Events: 2 | Latest: Oct 2, 2026");
+    expect(timelineFigures([]).figures).toEqual([]);
+    expect(text(dealCountFigures([{}, {}]))).toBe("Deals: 2");
   });
 });

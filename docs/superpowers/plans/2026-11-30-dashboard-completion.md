@@ -47,3 +47,5 @@ Out of scope: deployment, PGlite target editing in the static demo, `gate-7b` ta
   its win rate from the velocity query, so it follows the dictionary (closed in the period).
 - Task 3 done. Ruling: no dbt metric for top-10 concentration (rank then sum).
 - Task 4 done. Ruling: no dbt metric for NRR, GRR or logo churn (offset cohort comparisons).
+- Task 5 done. Ruling: Account 360's timeline, profile and deals take no filter (all-time facts);
+  headline tiles on any page keep following the page filter only (the brief says charts).

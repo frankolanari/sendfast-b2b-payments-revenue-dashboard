@@ -710,6 +710,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: say which dictionary metrics the semantic layer does not express. Specific: retention.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Account 360; the written findings are gone from every page
+**Type:** milestone
+**What happened:** Account 360 shows labelled figures and gives its revenue, volume and health charts their own period. The period totals moved from the browser into the two queries, checked by the recalculation (which failed first) and by the semantic layer for the largest and at-risk accounts. With this the sentence-building modules for Pipeline, Revenue, Risk and Account 360 are deleted, their fairness rules now tested on the figures. Audit: 107,245 recalculated figures and 28,258 semantic comparisons agree.
+**Why it matters:** A figure summed in the browser is a metric no check sees.
+**Generic vs specific (#skill):** generic: when replacing prose with figures, move any arithmetic the prose did into the query. Specific: account totals.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

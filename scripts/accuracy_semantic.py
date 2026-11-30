@@ -579,6 +579,26 @@ def revenue(card, layer: Layer, c: Checks, f: dict) -> None:
              row["net_revenue_usd"], theirs)  # fmt: skip
 
 
+def accounts(card, layer: Layer, c: Checks, periods: list[dict[str, str]]) -> None:
+    """Account 360's period totals, for the accounts a reader is likely to open."""
+    top = card("top_accounts", {})[:3]
+    risky = card("accounts_at_risk", {"date_to": "2026-10-31"})[:2]
+    ids = sorted({str(r["account_id"]) for r in [*top, *risky]})
+    for period in periods:
+        revenue_by = layer.by(["net_revenue_usd"], whole_months(period), "account", "account")
+        volume_by = layer.by(["total_payment_volume_usd"], period, "account", "account")
+        for account in ids:
+            f = {**period, "account_id": account}
+            for slug, column, metric, found in (
+                ("account_revenue", "period_net_revenue_usd", "net_revenue_usd", revenue_by),
+                ("account_volume", "period_volume_usd", "total_payment_volume_usd", volume_by),
+            ):
+                rows = card(slug, f)
+                if rows:
+                    theirs = found.get(account, {}).get(metric)
+                    c.eq(slug, column, metric, f, rows[0][column], theirs)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scale", type=float, default=1.0, help="the scale of the loaded data")
@@ -616,6 +636,8 @@ def main(argv: list[str] | None = None) -> int:
             for check in (pipeline, quarterly, stages, payments, at_risk, revenue):
                 check(card, layer, c, f)
             reps(card, layer, c, f, names)
+
+    accounts(card, layer, c, acc.PERIODS)
 
     total = sum(c.compared.values())
     print(f"Semantic layer, scale {args.scale:g}: {len(acc.PERIODS)} periods x {len(whos)} filters")

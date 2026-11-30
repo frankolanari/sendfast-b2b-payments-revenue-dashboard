@@ -236,10 +236,14 @@ export function useChartFilter(chart: string) {
 }
 
 /** One card's rows under one chart's filter (the page's until the chart has its own). */
-export function useChartCard(slug: CardSlug, chart: string) {
+export function useChartCard(
+  slug: CardSlug,
+  chart: string,
+  extra: CardParams = {},
+) {
   const [f] = useFilters();
   const own = chartFilters(f, chart);
-  return { query: useCard(slug, cardParams(slug, own)), f: own };
+  return { query: useCard(slug, cardParams(slug, own, extra)), f: own };
 }
 
 /** Active filters (including a non-default period) that none of a chart's cards accept. */

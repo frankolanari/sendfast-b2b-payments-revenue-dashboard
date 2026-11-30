@@ -4,7 +4,11 @@
 -- params: [account_id, date_from, date_to]
 -- required: [account_id]
 -- viz: {graph.dimensions: [month, component], graph.metrics: [amount_usd], stackable.stack_type: stacked}
-select r.revenue_month as month, c.component, c.amount_usd
+select
+    r.revenue_month as month,
+    c.component,
+    c.amount_usd,
+    sum(c.amount_usd) over () as period_net_revenue_usd
 from analytics.fct_revenue_monthly as r
 cross join lateral (
     values

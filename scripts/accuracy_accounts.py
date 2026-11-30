@@ -321,7 +321,11 @@ def account_pages(lv: Lives, a: Audit, key: str, f: dict) -> None:
         if acc == account and first <= mm <= last
         for p in PARTS
     }
-    got = {(day_of(r["month"]), r["component"]): r["amount_usd"] for r in rows(c, g)}
+    shown = rows(c, g)
+    got = {(day_of(r["month"]), r["component"]): r["amount_usd"] for r in shown}
+    for r in shown[:1]:
+        total = sum(money.values())
+        a.eq(c, "period_net_revenue_usd", g, total, r.get("period_net_revenue_usd"), MONEY)
     a.eq(c, "cells", g, sorted(money), sorted(got))
     for cell, value in money.items():
         a.eq(c, "amount_usd", {**g, "cell": cell}, value, got.get(cell), MONEY)
@@ -330,7 +334,11 @@ def account_pages(lv: Lives, a: Audit, key: str, f: dict) -> None:
     for (acc, day, corridor, _), x in m.daily.items():
         if acc == account and Truth.within(day, f):
             volume[(month_of(day), corridor)] += x.get("volume", 0.0)
-    got = {(day_of(r["month"]), r["corridor"]): r["volume_usd"] for r in rows(c, g)}
+    shown = rows(c, g)
+    got = {(day_of(r["month"]), r["corridor"]): r["volume_usd"] for r in shown}
+    for r in shown[:1]:
+        total = sum(volume.values())
+        a.eq(c, "period_volume_usd", g, total, r.get("period_volume_usd"), MONEY)
     a.eq(c, "cells", g, sorted(volume), sorted(got))
     for cell, value in volume.items():
         a.eq(c, "volume_usd", {**g, "cell": cell}, value, got.get(cell), MONEY)
