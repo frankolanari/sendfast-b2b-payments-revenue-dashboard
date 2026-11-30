@@ -197,7 +197,7 @@ gate-4: gate-3 transform ## G4: dbt build with zero test failures, identity matc
 gate-5: gate-4 golden ## G5: every metric in metrics.yml matches the answer key (+ G0-4)
 	@echo "Gate 5 passed."
 
-gate-6: gate-5 reader-check golden-3way query-time overview-check accuracy-figures ## G6: reader permissions, golden, every query <= 2 s, accuracy (+ G0-5)
+gate-6: gate-5 reader-check golden-3way query-time overview-check semantic-check accuracy-figures accuracy-semantic ## G6: reader permissions, golden, every query <= 2 s, accuracy and semantic layer (+ G0-5)
 	@echo "Gate 6 passed."
 
 gate-7: gate-6 web-check worker-check snapshot e2e lighthouse ## G7: typecheck, tests, build, Workers runtime, e2e with no console errors, Lighthouse >= 90 (+ G0-6)

@@ -124,3 +124,9 @@ The owner approved all recommendations ("All yes"):
    the accuracy test's expected target** (`scripts/accuracy.py`), which rounded it to cents first.
    No tolerance or golden value changes.
 2. Payment volume stays by day; the take rate note says its volume covers whole months.
+
+## 2026-11-30 · Semantic layer step 6: checks added to gate 6 and CI
+
+On the owner's "go". Gate 6 and the CI dashboard job now also run `semantic-check` and
+`accuracy-semantic` (`PLAN.md` G6 updated). This adds checks; none is removed or loosened. Not a
+gate pass: Stage 7B is unfinished and nothing was tagged.

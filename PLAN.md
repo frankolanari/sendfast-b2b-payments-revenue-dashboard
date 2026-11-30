@@ -614,7 +614,7 @@ Each gate is one Makefile target: `make gate-N`. It runs that stage's checks plu
 | G3 | Generator | invariant tests; determinism hash matches; each planted story detectable in raw data; full run under 5 minutes | owner looks at 5 quick profile charts (deal sizes, volume curve, churn timing, failures by corridor, revenue trend) and confirms it looks real |
 | G4 | Transformations | `dbt build` with zero test failures; identity match rate ≥ 95% | none |
 | G5 | Golden numbers | every metric in `metrics.yml` matches the answer key within tolerance | none |
-| G6 | Query layer | `bi_reader` reads the marts only and cannot write; three-way golden check (answer key, marts, dashboard server); every query answers within 2 s | none |
+| G6 | Query layer | `bi_reader` reads the marts only and cannot write; three-way golden check (answer key, marts, dashboard server); every query answers within 2 s; dbt metrics agree with the dictionary and the dashboard (added 2026-11-30) | none |
 | G7 | Front end | typecheck, lint, Vitest, build; golden answers on the Cloudflare Workers runtime; Playwright on all 4 pages with zero console errors; Lighthouse accessibility ≥ 90 | owner confirms design quality and that every planted story is visible |
 | G8 | Swap rehearsal | full CI matrix green for `hubspot` and `salesforce`; conformance report passes with aggregate-only output; `what_broke.md` has entries; no diffs outside `mappings/` and the generator except those logged | owner reads `what_broke.md` |
 | G9 | Release | fresh-clone `make demo` succeeds on a clean CI runner; deploy succeeded; Definition of Done (Section 11) all ticked | owner watches the video and reads the README |

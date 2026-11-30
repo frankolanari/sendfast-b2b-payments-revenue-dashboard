@@ -154,6 +154,8 @@ jobs:
         run: make golden-3way SCALE=0.1
       - name: accuracy test (reconciliation, and figures recalculated without SQL)
         run: make overview-check accuracy-figures SCALE=0.1
+      - name: dbt metrics agree with the dictionary, and the dashboard with the semantic layer
+        run: make semantic-check accuracy-semantic SCALE=0.1
       - name: every dashboard query answers within 2 seconds
         run: make query-time
       - name: the server on the Cloudflare Workers runtime gives the same answers

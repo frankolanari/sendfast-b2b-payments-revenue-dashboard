@@ -675,6 +675,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: require every defined metric to be compared, print what isn't, and break a definition on purpose to prove the check. Specific: MetricFlow's time grain widening.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Semantic layer step 6: in gate 6 and CI; the plan is complete
+**Type:** milestone
+**What happened:** Gate 6 and CI now run the dictionary check and the semantic layer comparison. Rehearsed locally: CI's database steps on a brand-new database at scale 0.1 (63,097 recalculated figures and 4,676 semantic comparisons agree), then its other jobs, and Lighthouse scored 100 on all five pages. `make gate-7` then passed on the main database at full scale in under five minutes. One false start in the rehearsal: the shell passed each make command as a single word, so nothing ran until fixed. CI itself has not run: the branch is not pushed.
+**Why it matters:** The new checks now block a change that breaks them, not only warn whoever remembers to run them.
+**Generic vs specific (#skill):** generic: rehearse CI on a fresh database at CI's data size before pushing. Specific: none.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
