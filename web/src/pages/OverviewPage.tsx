@@ -219,7 +219,7 @@ export function OverviewPage() {
     <>
       <FilterBar show={WHO} />
 
-      <Section title="Executive overview">
+      <Section title="Forecast summary">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
           <GoalCard
             name="Won against target"

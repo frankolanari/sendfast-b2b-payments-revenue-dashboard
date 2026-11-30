@@ -732,6 +732,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: put exploration controls in a focused view, and make its state disposable. Specific: none.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Owner: pipeline first; Overview becomes Forecast
+**Type:** decision
+**What happened:** The owner reordered the pages (pipeline and funnel, forecast, revenue and retention, team, account risk, Account 360), correcting a first version in the same message that had account risk before team; the order was confirmed back before building. Overview is renamed Forecast, its first section "Forecast summary", and old links redirect.
+**Why it matters:** A demo opens on the story its owner leads with.
+**Generic vs specific (#skill):** generic: read a spoken list back before acting on it. Specific: page names.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

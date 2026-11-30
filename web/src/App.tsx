@@ -15,15 +15,16 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: Infinity, retry: 1 } },
 });
 
+// In the owner's order (2026-11-30); the first is the page the dashboard opens on.
 const PAGES = [
-  { path: "/overview", label: "Overview", title: "Overview" },
-  { path: "/team", label: "Team", title: "Team" },
   { path: "/pipeline", label: "Pipeline & funnel", title: "Pipeline & funnel" },
+  { path: "/forecast", label: "Forecast", title: "Forecast" },
   {
     path: "/revenue",
     label: "Revenue & retention",
     title: "Revenue & retention",
   },
+  { path: "/team", label: "Team", title: "Team" },
   {
     path: "/risk",
     label: "Account health & risk",
@@ -121,7 +122,7 @@ export function App() {
         <main id="main" className="mx-auto max-w-6xl px-4 pb-16 pt-8">
           <h1 className="font-display text-5xl tracking-tight">{page.title}</h1>
           <div className="mt-6">
-            {page.path === "/overview" ? (
+            {page.path === "/forecast" ? (
               <OverviewPage />
             ) : page.path === "/team" ? (
               <TeamPage />

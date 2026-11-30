@@ -155,3 +155,11 @@ replaces the 2026-11-27 rule that a chart keeps its own filter on the page.
 Test changes that follow: the per-chart URL tests in `web/src/state/charts.test.ts` are replaced by
 tests of the window's temporary filter; two browser tests now open the card or the Filters popover
 before the same checks. Four browser checks were added. No data check changed.
+
+## 2026-11-30 · Owner decision: page order; Overview renamed Forecast (rule 1a)
+
+Order: Pipeline & funnel, Forecast, Revenue & retention, Team, Account health & risk, Account 360.
+The dashboard opens on Pipeline; `/overview` leads to `/forecast`. Approved with "go". Test changes
+that follow: browser and accessibility page lists use the new path and order, and the default-period
+test expects `/forecast`, with the bare address on Pipeline's 12 months. Replaces the page order of
+the 2026-11-27 layout. Two browser checks added.

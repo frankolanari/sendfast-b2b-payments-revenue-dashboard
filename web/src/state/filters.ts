@@ -19,7 +19,7 @@ export const CURRENT_QUARTER = "q:2026-4";
 export const DEFAULT_BASIS = "90";
 
 export const defaultPeriod = (path: string) =>
-  ["/", "/overview", "/team"].includes(path) ? CURRENT_QUARTER : DEFAULT_PERIOD;
+  ["/forecast", "/team"].includes(path) ? CURRENT_QUARTER : DEFAULT_PERIOD;
 
 export interface Selection {
   /** A key lib/period.ts understands. */
@@ -120,6 +120,12 @@ export function chartFilters(f: Filters, chart: string): Filters {
 // ── The focus window: one card opened to explore (nothing here outlives it) ──
 let focus: { open: boolean; chart?: string; own?: Selection } = { open: false };
 const listeners = new Set<() => void>();
+// The Overview was renamed Forecast (owner, 2026-11-30): old links keep working.
+if (
+  typeof window !== "undefined" &&
+  window.location.pathname.startsWith("/overview")
+)
+  window.history.replaceState(null, "", "/forecast" + window.location.search);
 const notify = () => listeners.forEach((l) => l());
 
 export function openFocus(chart?: string) {

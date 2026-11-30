@@ -15,10 +15,11 @@ import {
 const Q4 = "q:2026-4";
 
 describe("page defaults", () => {
-  it("opens Overview and Team on the current quarter, other pages on 12 months", () => {
-    expect(defaultPeriod("/overview")).toBe(Q4);
+  it("opens Forecast and Team on the current quarter, other pages on 12 months", () => {
+    expect(defaultPeriod("/forecast")).toBe(Q4);
     expect(defaultPeriod("/team")).toBe(Q4);
-    expect(defaultPeriod("/")).toBe(Q4);
+    // The dashboard opens on Pipeline, so the bare address uses its period.
+    expect(defaultPeriod("/")).toBe("t12");
     expect(defaultPeriod("/pipeline")).toBe("t12");
   });
   it("keeps a chosen period in the URL when it isn't the page's default", () => {

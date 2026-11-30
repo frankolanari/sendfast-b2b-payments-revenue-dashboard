@@ -8,10 +8,10 @@ import lighthouse from "lighthouse";
 const PORT = Number(process.env.LH_PORT ?? 4175);
 const MIN = 0.9;
 const PAGES = [
-  "/overview",
-  "/team",
   "/pipeline",
+  "/forecast",
   "/revenue",
+  "/team",
   "/risk",
   "/accounts",
 ];

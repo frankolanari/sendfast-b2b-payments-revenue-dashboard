@@ -2,8 +2,23 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = [
   {
-    path: "/overview",
-    name: "overview",
+    path: "/pipeline",
+    name: "pipeline",
+    charts: [
+      "Sales funnel",
+      "Pipeline movement",
+      "Slippage by quarter",
+      "Open pipeline by close month",
+      "Pipeline ageing",
+      "Source performance",
+      "Pipeline created by month",
+      "Time in stage",
+      "Deals",
+    ],
+  },
+  {
+    path: "/forecast",
+    name: "forecast",
     charts: [
       "Won against target",
       "Forecast against target",
@@ -20,31 +35,6 @@ const PAGES = [
     ],
   },
   {
-    path: "/team",
-    name: "team",
-    charts: [
-      "Rep scorecard",
-      "Set targets",
-      "Open pipeline by rep",
-      "Sales velocity",
-    ],
-  },
-  {
-    path: "/pipeline",
-    name: "pipeline",
-    charts: [
-      "Sales funnel",
-      "Pipeline movement",
-      "Slippage by quarter",
-      "Open pipeline by close month",
-      "Pipeline ageing",
-      "Source performance",
-      "Pipeline created by month",
-      "Time in stage",
-      "Deals",
-    ],
-  },
-  {
     path: "/revenue",
     name: "revenue",
     charts: [
@@ -53,6 +43,16 @@ const PAGES = [
       "Cohort retention",
       "Churn by activation speed",
       "First-year revenue by lead source",
+    ],
+  },
+  {
+    path: "/team",
+    name: "team",
+    charts: [
+      "Rep scorecard",
+      "Set targets",
+      "Open pipeline by rep",
+      "Sales velocity",
     ],
   },
   {
@@ -308,7 +308,7 @@ test("a card opens in a focus window; its filters end when it closes", async ({
 });
 
 test("a number card opens too, and Escape closes it", async ({ page }) => {
-  await page.goto("/overview");
+  await page.goto("/forecast");
   await settled(page);
   await page.getByRole("button", { name: "Expand Win rate" }).click();
   const dialog = page.getByRole("dialog", { name: "Win rate" });
@@ -320,10 +320,39 @@ test("a number card opens too, and Escape closes it", async ({ page }) => {
 });
 
 test("the page filter bar shows one period control", async ({ page }) => {
-  await page.goto("/overview");
+  await page.goto("/forecast");
   await settled(page);
   const bar = page.getByRole("search", { name: "Filters" });
   await expect(bar.getByRole("combobox")).toHaveCount(1);
   await bar.getByRole("combobox").selectOption("q:2026-3");
   await expect(page).toHaveURL(/period=q%3A2026-3/);
+});
+
+test("pages come in the owner's order and the dashboard opens on Pipeline", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await settled(page);
+  await expect(
+    page.getByRole("navigation", { name: "Pages" }).getByRole("link"),
+  ).toHaveText([
+    "Pipeline & funnel",
+    "Forecast",
+    "Revenue & retention",
+    "Team",
+    "Account health & risk",
+    "Account 360",
+  ]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Pipeline & funnel",
+  );
+});
+
+test("an old Overview link leads to Forecast and keeps its filters", async ({
+  page,
+}) => {
+  await page.goto("/overview?period=q%3A2026-3");
+  await settled(page);
+  await expect(page).toHaveURL(/\/forecast\?period=q%3A2026-3$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Forecast");
 });
