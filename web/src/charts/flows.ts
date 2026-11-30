@@ -86,3 +86,35 @@ export function buildOutcomeFlow(rows: Row[]): {
   );
   return { nodes, links };
 }
+
+/** The colour of what is not picked. */
+export const FADED =
+  "color-mix(in oklab, var(--chart-neutral-bar) 25%, transparent)";
+
+/**
+ * The same flow with one source, one outcome, or that pair picked out (owner, 2026-12-01):
+ * everything else fades. Picked bands keep their source's colour, so an outcome shows where it
+ * comes from. Names are the node names; nothing picked, nothing changes.
+ */
+export function isolateFlow(
+  flow: { nodes: FlowNode[]; links: FlowLink[] },
+  pick: { source?: string; target?: string },
+): { nodes: FlowNode[]; links: FlowLink[] } {
+  if (!pick.source && !pick.target) return flow;
+  const on = (l: FlowLink) =>
+    (!pick.source || flow.nodes[l.source]!.name === pick.source) &&
+    (!pick.target || flow.nodes[l.target]!.name === pick.target);
+  const lit = new Set(
+    flow.links.filter(on).flatMap((l) => [l.source, l.target]),
+  );
+  return {
+    nodes: flow.nodes.map((n, i) => {
+      // The other end of the flow stays readable only if it is the picked one.
+      const other =
+        (pick.source && n.category === "source" && n.name !== pick.source) ||
+        (pick.target && n.category === "outcome" && n.name !== pick.target);
+      return lit.has(i) && !other ? n : { ...n, color: FADED };
+    }),
+    links: flow.links.map((l) => (on(l) ? l : { ...l, color: FADED })),
+  };
+}

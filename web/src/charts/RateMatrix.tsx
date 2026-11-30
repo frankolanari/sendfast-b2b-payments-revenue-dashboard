@@ -1,3 +1,4 @@
+import { useFocused } from "@/components/FocusCard";
 import type { Row } from "@/api/useCard";
 import { count, percent, toNumber } from "@/lib/format";
 
@@ -10,7 +11,7 @@ export function RateMatrix({
   rowKey,
   colKey,
   caption,
-  onSelectRow,
+  onSelectRow: given,
   selected,
 }: {
   rows: Row[];
@@ -20,6 +21,8 @@ export function RateMatrix({
   onSelectRow?: (v: string) => void;
   selected?: string;
 }) {
+  // A click filters only inside the card's focus window, and only that card.
+  const onSelectRow = useFocused() ? given : undefined;
   const ys = [...new Set(rows.map((r) => String(r[rowKey])))].sort();
   const xs = [...new Set(rows.map((r) => String(r[colKey])))].sort();
   const cell = new Map(rows.map((r) => [`${r[rowKey]}|${r[colKey]}`, r]));

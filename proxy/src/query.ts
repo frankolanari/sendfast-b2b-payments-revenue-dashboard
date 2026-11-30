@@ -15,7 +15,10 @@ const ROW_LIMIT = 2000; // no summary card needs more; protects the browser
  * Cards that list records one by one. Past its limit such a list is refused, never cut short: a
  * list that silently stops early reads as complete.
  */
-const LIST_LIMITS: Record<string, number> = { funnel_deals: 20_000 };
+const LIST_LIMITS: Record<string, number> = {
+  funnel_deals: 20_000,
+  source_deals: 20_000,
+};
 
 /** Card SQL -> SQL with bound parameters. Values are never pasted into the text. */
 export function renderQuery(

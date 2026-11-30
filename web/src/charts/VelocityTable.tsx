@@ -1,3 +1,4 @@
+import { useFocused } from "@/components/FocusCard";
 import type { Row } from "@/api/useCard";
 import { MIN_SAMPLE, num } from "@/insights/common";
 import { count, currency, days, percent } from "@/lib/format";
@@ -12,7 +13,7 @@ export function VelocityTable({
   rows,
   groupLabel,
   highlight,
-  onSelect,
+  onSelect: given,
 }: {
   total?: Row;
   rows: Row[];
@@ -21,6 +22,8 @@ export function VelocityTable({
   /** Click a group's name to filter the page by it. */
   onSelect?: (row: Row) => void;
 }) {
+  // A click filters only inside the card's focus window, and only that card.
+  const onSelect = useFocused() ? given : undefined;
   const ranked = (r: Row) => num(r.closed_deals) >= MIN_SAMPLE;
   const sorted = [...rows].sort(
     (a, b) =>

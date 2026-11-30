@@ -163,3 +163,10 @@ The dashboard opens on Pipeline; `/overview` leads to `/forecast`. Approved with
 that follow: browser and accessibility page lists use the new path and order, and the default-period
 test expects `/forecast`, with the bare address on Pipeline's 12 months. Replaces the page order of
 the 2026-11-27 layout. Two browser checks added.
+
+## 2026-12-01 · Owner decision: explicit expand; no chart click filters the page (rule 1a)
+
+Owner: cards zoom only from the expand button; clicks inside a chart explore that chart; no chart
+click filters the page ("I agree"). One browser test now opens a card with the button and checks
+that clicking the card opens nothing. Added browser checks for the section order, Source
+performance and the no-page-filter rule. No data check changed.

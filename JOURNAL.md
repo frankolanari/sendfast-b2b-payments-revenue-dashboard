@@ -753,6 +753,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: when a summary query becomes a record list, check the row cap and recalculate the longest period. Specific: 2,000-row server limit.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: clicks were confusing; one rule for charts
+**Type:** pushback
+**What happened:** The owner asked for an audit of filters and interactions on Pipeline. On Source performance similar clicks did four different things: filtered the whole page, zoomed the card, highlighted a group, or did nothing visible. New rule, on every page: a click inside a chart explores that chart; only the expand button zooms; the page is filtered from the top bar only. On Source performance a source, an outcome or a band can be isolated, with the others faded, so the sources of the won deals show at a glance, and "See deals" lists them (new query, 107,389 figures recalculated and agreeing). "Where deals come from" moved straight after the funnel.
+**Options considered / pushback:** Keeping click-to-filter-the-page with an undo; keeping click-to-zoom with a hover hint.
+**Why it matters:** This reverses yesterday's click-to-open choice and the earlier click-to-filter behaviour: surprise cost more than the shortcut saved.
+**Generic vs specific (#skill):** generic: give each click one meaning; make zoom and page filtering explicit controls. Specific: the source flow.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

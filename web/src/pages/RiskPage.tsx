@@ -240,7 +240,7 @@ export function RiskPage() {
           <ChartCard
             name="Revenue at risk by rep"
             insight={<Figures items={repI.figures} />}
-            note={`${snapshot(byRep)}. Click a bar to filter by rep.`}
+            note={snapshot(byRep)}
             query={byRep.query}
             {...own(
               "revenue_at_risk_by_rep",
@@ -272,7 +272,7 @@ export function RiskPage() {
           <ChartCard
             name="Failure rate by corridor"
             insight={<Figures items={corridorI.figures} />}
-            note={`Failed share of all payments per month, ${periodOf(corridors.f).inline}. ${focus ? `${focus} in orange; ` : ""}hover for the others, click to filter.`}
+            note={`Failed share of all payments per month, ${periodOf(corridors.f).inline}. ${focus ? `${focus} in orange; ` : ""}hover for the others.`}
             query={corridors.query}
             {...own(
               "failure_rate_by_corridor",
@@ -292,7 +292,7 @@ export function RiskPage() {
           <ChartCard
             name="Corridor and rail failures"
             insight={<Figures items={railI.figures} />}
-            note={`Failure rate for each corridor on each payment rail, ${periodOf(rails.f).inline}. Click a corridor to filter.`}
+            note={`Failure rate for each corridor on each payment rail, ${periodOf(rails.f).inline}.`}
             query={rails.query}
             {...own(
               "corridor_rail_failures",

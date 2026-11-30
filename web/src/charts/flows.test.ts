@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOutcomeFlow } from "./flows";
+import { buildOutcomeFlow, FADED, isolateFlow } from "./flows";
 
 const group = (
   label: string,
@@ -49,5 +49,37 @@ describe("buildOutcomeFlow", () => {
     expect(
       flow.links.every((l) => l.color === `color-${flow.nodes[l.source].name}`),
     ).toBe(true);
+  });
+});
+
+describe("isolating part of the flow", () => {
+  const lit = (f: typeof flow) =>
+    f.links
+      .filter((l) => l.color !== FADED)
+      .map((l) => `${f.nodes[l.source]!.name}>${f.nodes[l.target]!.name}`);
+  const faded = (f: typeof flow) =>
+    f.nodes.filter((n) => n.color === FADED).map((n) => n.name);
+
+  it("shows everything when nothing is picked", () => {
+    expect(isolateFlow(flow, {})).toEqual(flow);
+  });
+
+  it("one source: its flows to every outcome", () => {
+    const got = isolateFlow(flow, { source: "Inbound" });
+    expect(lit(got)).toEqual(["Inbound>Won"]);
+    expect(faded(got)).toEqual(["Partner", "Still open", "Lost"]);
+  });
+
+  it("one outcome: where it comes from, in each source's colour", () => {
+    const got = isolateFlow(flow, { target: "Won" });
+    expect(lit(got)).toEqual(["Partner>Won", "Inbound>Won"]);
+    expect(faded(got)).toEqual(["Still open", "Lost"]);
+    expect(got.links[0]!.color).toBe("color-Partner");
+  });
+
+  it("one source and one outcome: that band only", () => {
+    const got = isolateFlow(flow, { source: "Partner", target: "Lost" });
+    expect(lit(got)).toEqual(["Partner>Lost"]);
+    expect(faded(got)).toEqual(["Inbound", "Won", "Still open"]);
   });
 });

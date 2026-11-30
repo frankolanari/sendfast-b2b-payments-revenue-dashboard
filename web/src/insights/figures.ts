@@ -618,3 +618,32 @@ export function timelineFigures(rows: Row[]): Figured {
 export function dealCountFigures(rows: Row[]): Figured {
   return { figures: [figure("Deals", count(rows.length))] };
 }
+
+/** What is picked on Source performance, as figures; nothing picked: the usual ones. */
+export function flowFigures(
+  groups: Row[],
+  focus: string | undefined,
+  end: { label: string; count: string; amount: string } | undefined,
+  stages: readonly string[],
+): Figure[] {
+  if (!end) return outcomeFigures(groups, focus, stages).figures;
+  const picked = groups.find((r) => r.grp === focus);
+  if (picked)
+    return [
+      figure(
+        `${String(picked.label)} → ${end.label}`,
+        `${plural(num(picked[end.count]), "deal")} · ${currency(picked[end.amount])}`,
+      ),
+    ];
+  const top = pickBy(
+    knownGroups(groups).filter((r) => num(r[end.count]) > 0),
+    end.count,
+    "max",
+  );
+  return [
+    figure(
+      `Most ${end.label.toLowerCase()} from`,
+      top ? `${String(top.label)} ${count(top[end.count])}` : "none",
+    ),
+  ];
+}

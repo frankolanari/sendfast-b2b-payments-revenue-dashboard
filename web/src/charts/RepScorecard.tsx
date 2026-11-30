@@ -1,3 +1,4 @@
+import { useFocused } from "@/components/FocusCard";
 import { Fragment } from "react";
 import type { Row } from "@/api/useCard";
 import { cap, MIN_SAMPLE, num, plural } from "@/insights/common";
@@ -24,11 +25,13 @@ const HEADINGS = [
  */
 export function RepScorecard({
   rows,
-  onSelect,
+  onSelect: given,
 }: {
   rows: Row[];
-  onSelect: (row: Row) => void;
+  onSelect?: (row: Row) => void;
 }) {
+  // A click filters only inside the card's focus window, and only that card.
+  const onSelect = useFocused() ? given : undefined;
   const teams = [...new Set(rows.map((r) => String(r.team)))];
   const cell = "whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums";
   return (
@@ -84,14 +87,18 @@ export function RepScorecard({
                         scope="row"
                         className="sticky left-0 whitespace-nowrap bg-card px-3 py-2.5 text-left font-medium"
                       >
-                        <button
-                          type="button"
-                          onClick={() => onSelect(r)}
-                          title={`Filter by ${String(r.rep_name)}`}
-                          className="underline-offset-4 hover:underline"
-                        >
-                          {String(r.rep_name)}
-                        </button>
+                        {onSelect ? (
+                          <button
+                            type="button"
+                            onClick={() => onSelect(r)}
+                            title={`Filter by ${String(r.rep_name)}`}
+                            className="underline-offset-4 hover:underline"
+                          >
+                            {String(r.rep_name)}
+                          </button>
+                        ) : (
+                          String(r.rep_name)
+                        )}
                       </th>
                       <td className={cell}>{currency(r.target_usd)}</td>
                       <td className={cell}>{currency(r.won_usd)}</td>

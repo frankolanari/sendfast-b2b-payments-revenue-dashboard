@@ -21,10 +21,10 @@ export function Sankey({
   links: FlowLink[];
   ariaLabel: string;
   aspectRatio?: string;
-  /** Click on a group's node or band (the group's node name). */
-  onSelect?: (name: string) => void;
+  /** A click on a source, an outcome, or the band between them, by node name. */
+  onSelect?: (pick: { source?: string; target?: string }) => void;
 }) {
-  const hovered = useRef<string | null>(null);
+  const hovered = useRef<{ source?: string; target?: string } | null>(null);
   const all = links.reduce((a, l) => a + l.value, 0);
   const of = (side: "source" | "target", i: number) =>
     links.filter((l) => l[side] === i);
@@ -69,7 +69,10 @@ export function Sankey({
               (x) => x.source === link.source && x.target === link.target,
             );
             if (!l) return null;
-            hovered.current = nodes[l.source].name;
+            hovered.current = {
+              source: nodes[l.source].name,
+              target: nodes[l.target].name,
+            };
             const fromSource = sum(of("source", l.source), "value");
             return (
               <TooltipBody
@@ -92,7 +95,9 @@ export function Sankey({
           nodeContent={({ index }) => {
             const isSource = of("source", index).length > 0;
             const mine = of(isSource ? "source" : "target", index);
-            hovered.current = isSource ? nodes[index].name : null;
+            hovered.current = isSource
+              ? { source: nodes[index].name }
+              : { target: nodes[index].name };
             const deals = sum(mine, "value");
             return (
               <TooltipBody

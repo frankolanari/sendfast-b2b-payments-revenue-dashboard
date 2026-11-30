@@ -3,11 +3,11 @@ import { useCard, type Row } from "@/api/useCard";
 import { BarBreakdown } from "@/charts/BarBreakdown";
 import { ChartCard, Figures } from "@/charts/ChartCard";
 import { DataTable } from "@/charts/DataTable";
-import { buildOutcomeFlow, GATES } from "@/charts/flows";
+import { buildOutcomeFlow, GATES, isolateFlow, OUTCOMES } from "@/charts/flows";
 import { Funnel } from "@/charts/Funnel";
 import { KpiTile } from "@/charts/KpiTile";
 import { Sankey } from "@/charts/Sankey";
-import { StageDeals } from "@/charts/StageDeals";
+import { SourceDeals, StageDeals } from "@/charts/StageDeals";
 import { Waterfall } from "@/charts/Waterfall";
 import { AccountLink } from "@/components/AccountLink";
 import { CardFilter } from "@/components/ChartFilter";
@@ -19,9 +19,9 @@ import {
   ageingFigures,
   byMonthFigures,
   closeMonthFigures,
+  flowFigures,
   funnelFigures,
   movementFigures,
-  outcomeFigures,
   slippageFigures,
   stageDaysFigures,
 } from "@/insights/figures";
@@ -34,9 +34,10 @@ import {
   ignoredFilters,
   periodOf,
   useChartCard,
-  useCrossFilter,
   useFilters,
 } from "@/state/filters";
+
+type OutcomeKey = (typeof OUTCOMES)[number]["key"];
 
 const SOURCES = ["inbound", "outbound", "paid", "partner", "unknown"] as const;
 const SOURCE_COLOR: Record<string, string> = {
@@ -94,11 +95,12 @@ function Legend({
 
 export function PipelinePage() {
   const [f, set] = useFilters();
-  const cross = useCrossFilter();
   /** The funnel step whose records are listed, and the list it opens on. */
   const [drill, setDrill] = useState<{ rank: number; view: StageView } | null>(
     null,
   );
+  const [endKey, setEndKey] = useState<OutcomeKey | undefined>();
+  const [listing, setListing] = useState(false);
   const p = (slug: CardSlug) => cardParams(slug, f);
   const skip = (...slugs: CardSlug[]) => ignoredFilters(slugs, f);
   const periodLabel = periodOf(f).label;
@@ -113,7 +115,6 @@ export function PipelinePage() {
   const byMonth = useChartCard("pipeline_by_month", "created");
   const stageDays = useChartCard("days_in_stage", "stage_days");
   const deals = useChartCard("deals_list", "deals");
-  const repList = useCard("filter_reps", {});
   // Win rate per group is on deals closed in the chart's period (the velocity query, no day basis).
   const winRates = useCard(
     "sales_velocity",
@@ -130,15 +131,6 @@ export function PipelinePage() {
     ignores: ignoredFilters([slug], card.f),
     filter: <CardFilter slugs={[slug]} chart={chart} name={name} />,
   });
-
-  /** Filter the page by a group-by row, where a page filter exists for that grouping. */
-  const crossGroup = (dimension: string, key: unknown) => {
-    if (dimension === "segment" && key !== "unknown") cross("segment", key);
-    if (dimension === "lead_source") cross("lead_source", key);
-    const rep =
-      dimension === "rep" && repList.data?.find((r) => r.rep_name === key);
-    if (rep) cross("owner_id", rep.rep_id);
-  };
 
   // Pipeline by month: pivot (month, source) rows into one row per month, keeping deal counts.
   const months = new Map<string, Row>();
@@ -188,30 +180,31 @@ export function PipelinePage() {
 
   const outcomeBy = f.outcome_by ?? "lead_source";
   const outcomeGroups = groupRows(outcomes.query.data ?? [], outcomeBy);
-  const outcomeI = outcomeFigures(outcomeGroups, f.outcome_focus, GATES);
-  const focused = outcomeI.highlight?.grp;
+  // What is picked on the source chart: a group (kept in the URL), an outcome, or both.
+  const picked = outcomeGroups.find((r) => r.grp === f.outcome_focus);
+  const end = OUTCOMES.find((o) => o.key === endKey);
+  const sourceFigures = flowFigures(
+    outcomeGroups,
+    picked?.grp as string,
+    end,
+    GATES,
+  );
+  const pickedName = [picked && String(picked.label), end?.label]
+    .filter(Boolean)
+    .join(" → ");
   const winRate = (group: unknown) =>
     winRates.data?.find((r) => r.dimension === outcomeBy && r.grp === group);
   const winText = (r: Row | undefined) =>
     r && num(r.closed_deals)
       ? `${percent(r.win_rate, 0)} of ${count(r.closed_deals)}`
       : "–";
-  const focusedWin = winRate(focused);
-  // The focused group keeps its colour (blue if it has none); every other band fades back.
-  const flow = buildOutcomeFlow(
-    outcomeGroups.map((r) => {
-      if (focused === undefined) return r;
-      if (r.grp !== focused)
-        return {
-          ...r,
-          color:
-            "color-mix(in oklab, var(--chart-neutral-bar) 35%, transparent)",
-        };
-      return r.color === "var(--chart-neutral-bar)"
-        ? { ...r, color: "var(--chart-1)" }
-        : r;
-    }),
-  );
+  const pickedWin = picked && !end ? winRate(picked.grp) : undefined;
+  const flow = isolateFlow(buildOutcomeFlow(outcomeGroups), {
+    source: picked && String(picked.label),
+    target: end?.label,
+  });
+  const pickSource = (grp: unknown) =>
+    set({ outcome_focus: f.outcome_focus === grp ? undefined : String(grp) });
   // Cards in order of wins, so the best performer comes first.
   const outcomeCards = [...outcomeGroups].sort(
     (a, b) => num(b.won) - num(a.won) || num(b.won_usd) - num(a.won_usd),
@@ -388,6 +381,17 @@ export function PipelinePage() {
         </ChartCard>
       </Section>
 
+      {listing && pickedName && (
+        <SourceDeals
+          title={pickedName}
+          dimension={outcomeBy}
+          group={picked?.grp as string | undefined}
+          start={endKey ?? "all"}
+          params={cardParams("source_deals", outcomes.f)}
+          periodText={periodOf(outcomes.f).inline}
+          onClose={() => setListing(false)}
+        />
+      )}
       {drill && (
         <StageDeals
           key={`${drill.rank}:${drill.view}`}
@@ -403,6 +407,251 @@ export function PipelinePage() {
           onClose={() => setDrill(null)}
         />
       )}
+
+      <Section title="Where deals come from">
+        <div className="grid gap-4 [&>*]:min-w-0">
+          <ChartCard
+            name="Source performance"
+            insight={
+              <Figures
+                items={[
+                  ...sourceFigures,
+                  ...(pickedWin
+                    ? [
+                        {
+                          label: `Win rate, closed ${periodOf(outcomes.f).inline}`,
+                          value: winText(pickedWin),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            }
+            note={`Deals created ${periodOf(outcomes.f).inline}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()}, and where they ended up. Win rate is won ÷ closed for deals closed in the period. Pick a source, an outcome or a band to isolate it.`}
+            query={outcomes.query}
+            isEmpty={outcomes.query.data !== undefined && !outcomeGroups.length}
+            {...own("deal_outcomes", "source", "Source performance", outcomes)}
+            actions={
+              <GroupBy
+                name="Source performance"
+                value={outcomeBy}
+                onChange={(d) => {
+                  setEndKey(undefined);
+                  set({ outcome_by: d, outcome_focus: undefined });
+                }}
+              />
+            }
+          >
+            <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+              <span className="text-muted-foreground" aria-hidden>
+                Follow an outcome
+              </span>
+              <div
+                role="group"
+                aria-label="Follow an outcome"
+                className="inline-flex rounded-lg bg-foreground/5 p-0.5"
+              >
+                {OUTCOMES.map((o) => (
+                  <button
+                    key={o.key}
+                    type="button"
+                    aria-pressed={endKey === o.key}
+                    onClick={() =>
+                      setEndKey(endKey === o.key ? undefined : o.key)
+                    }
+                    className={`flex items-center gap-1.5 rounded-md px-3 py-1 ${endKey === o.key ? "bg-card font-medium shadow-sm" : "text-ink-secondary hover:text-foreground"}`}
+                  >
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ background: o.color }}
+                      aria-hidden
+                    />
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              {pickedName && (
+                <span className="ml-auto flex items-center gap-3">
+                  <span className="text-muted-foreground">{pickedName}</span>
+                  <button
+                    type="button"
+                    onClick={() => setListing(true)}
+                    className="rounded-lg bg-primary px-3 py-1.5 text-primary-foreground"
+                  >
+                    See deals
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEndKey(undefined);
+                      set({ outcome_focus: undefined });
+                    }}
+                    className="text-ink-secondary underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    Clear
+                  </button>
+                </span>
+              )}
+            </div>
+            <Sankey
+              key={`${outcomeBy}:${String(picked?.grp)}:${String(endKey)}`}
+              nodes={flow.nodes}
+              links={flow.links}
+              ariaLabel="Deals by group and outcome: won, still open or lost"
+              onSelect={(pick) => {
+                const grp = outcomeGroups.find((r) => r.label === pick.source)
+                  ?.grp as string | undefined;
+                const key = OUTCOMES.find((o) => o.label === pick.target)?.key;
+                // Picking the same thing again shows everything.
+                const same = grp === picked?.grp && key === endKey;
+                setEndKey(same ? undefined : key);
+                set({ outcome_focus: same ? undefined : grp });
+              }}
+              aspectRatio={outcomeGroups.length > 6 ? "16 / 10" : "16 / 6"}
+            />
+            <ul
+              className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+              aria-label="Focus on a group"
+            >
+              {outcomeCards.map((r) => {
+                const on = r.grp === picked?.grp;
+                const rate = winRate(r.grp);
+                return (
+                  <li key={String(r.grp)} className="flex">
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => pickSource(r.grp)}
+                      className={`w-full rounded-lg border px-3 py-2 text-left outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring ${
+                        on
+                          ? "border-brand-accent bg-foreground/10"
+                          : "hover:bg-foreground/5"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{
+                            background:
+                              on && r.color === "var(--chart-neutral-bar)"
+                                ? "var(--chart-1)"
+                                : String(r.color),
+                          }}
+                        />
+                        {String(r.label)}
+                      </span>
+                      {end ? (
+                        <>
+                          <span className="mt-1 block text-sm">
+                            <span className="font-medium">
+                              {count(r[end.count])}
+                            </span>
+                            <span className="text-muted-foreground">
+                              {" "}
+                              {end.label.toLowerCase()}
+                            </span>
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {currency(r[end.amount])}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="mt-1 block text-sm">
+                            <span className="font-medium">{count(r.won)}</span>
+                            <span className="text-muted-foreground">
+                              {" "}
+                              won of {count(r.deals)} created
+                            </span>
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {currency(r.open_usd)} still open
+                          </span>
+                          <span
+                            className={`block text-xs ${num(rate?.closed_deals) < MIN_SAMPLE ? "text-muted-foreground" : "text-ink-secondary"}`}
+                          >
+                            Win rate {winText(rate)} closed
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </ChartCard>
+
+          <ChartCard
+            name="Pipeline created by month"
+            insight={
+              <Figures items={byMonthFigures(monthRows, SOURCES).figures} />
+            }
+            note={`Pipeline created per month, by lead source, ${periodOf(byMonth.f).inline}`}
+            query={byMonth.query}
+            {...own(
+              "pipeline_by_month",
+              "created",
+              "Pipeline created by month",
+              byMonth,
+            )}
+          >
+            <BarBreakdown
+              rows={monthRows}
+              category="month"
+              categoryLabel={(v) => month(v)}
+              series={SOURCES.map((s) => ({
+                key: s,
+                label: cap(s),
+                color: SOURCE_COLOR[s],
+              }))}
+              format={(v) => currency(v)}
+              ariaLabel="Pipeline created by month and lead source"
+              aspectRatio="16 / 5"
+              details={(r) =>
+                [...SOURCES]
+                  .reverse()
+                  .filter((s) => num(r[`${s}__n`]) > 0)
+                  .map((s) => ({
+                    color: SOURCE_COLOR[s],
+                    label: `${cap(s)} · ${count(r[`${s}__n`])}`,
+                    value: currency(r[s]),
+                  }))
+              }
+            />
+            <Legend
+              items={SOURCES.map((s) => ({
+                label: cap(s),
+                color: SOURCE_COLOR[s],
+              }))}
+            />
+          </ChartCard>
+
+          <ChartCard
+            name="Time in stage"
+            insight={<Figures items={stageI.figures} />}
+            note={`Median days in each stage, for stages entered ${periodOf(stageDays.f).inline}`}
+            query={stageDays.query}
+            {...own("days_in_stage", "stage_days", "Time in stage", stageDays)}
+          >
+            <BarBreakdown
+              rows={stageDays.query.data ?? []}
+              category="stage"
+              categoryLabel={cap}
+              value="median_days_in_stage"
+              format={(v) => days(Math.round(num(v) * 10) / 10)}
+              highlight={(r) => r.stage === stageI.highlight?.stage}
+              ariaLabel="Median days in stage"
+              aspectRatio="16 / 5"
+              details={(r) => [
+                {
+                  label: "Stage entries measured",
+                  value: count(r.stage_entries),
+                },
+              ]}
+            />
+          </ChartCard>
+        </div>
+      </Section>
 
       <Section title="How the pipeline moved">
         <div className="grid gap-4 [&>*]:min-w-0">
@@ -552,177 +801,6 @@ export function PipelinePage() {
               items={[
                 { label: "On schedule", color: "var(--chart-neutral-bar)" },
                 { label: "Past close date", color: "var(--chart-negative)" },
-              ]}
-            />
-          </ChartCard>
-        </div>
-      </Section>
-
-      <Section title="Where deals come from">
-        <div className="grid gap-4 [&>*]:min-w-0">
-          <ChartCard
-            name="Source performance"
-            insight={
-              <Figures
-                items={[
-                  ...outcomeI.figures,
-                  ...(focusedWin
-                    ? [
-                        {
-                          label: `Win rate, closed ${periodOf(outcomes.f).inline}`,
-                          value: winText(focusedWin),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            }
-            note={`Deals created ${periodOf(outcomes.f).inline}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()}, and where they ended up. Win rate is won ÷ closed for deals closed in the period. Click a card below to focus on it.`}
-            query={outcomes.query}
-            isEmpty={outcomes.query.data !== undefined && !outcomeGroups.length}
-            {...own("deal_outcomes", "source", "Source performance", outcomes)}
-            actions={
-              <GroupBy
-                name="Source performance"
-                value={outcomeBy}
-                onChange={(d) =>
-                  set({ outcome_by: d, outcome_focus: undefined })
-                }
-              />
-            }
-          >
-            <Sankey
-              key={`${outcomeBy}:${String(focused)}`}
-              nodes={flow.nodes}
-              links={flow.links}
-              ariaLabel="Deals by group and outcome: won, still open or lost"
-              onSelect={(name) =>
-                crossGroup(
-                  outcomeBy,
-                  outcomeGroups.find((r) => r.label === name)?.grp,
-                )
-              }
-              aspectRatio={outcomeGroups.length > 6 ? "16 / 10" : "16 / 6"}
-            />
-            <ul
-              className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
-              aria-label="Focus on a group"
-            >
-              {outcomeCards.map((r) => {
-                const on = r.grp === focused;
-                const rate = winRate(r.grp);
-                return (
-                  <li key={String(r.grp)} className="flex">
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => set({ outcome_focus: String(r.grp) })}
-                      className={`w-full rounded-lg border px-3 py-2 text-left outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring ${
-                        on
-                          ? "border-brand-accent bg-foreground/10"
-                          : "hover:bg-foreground/5"
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 text-xs text-ink-secondary">
-                        <span
-                          className="size-2 shrink-0 rounded-full"
-                          style={{
-                            background:
-                              on && r.color === "var(--chart-neutral-bar)"
-                                ? "var(--chart-1)"
-                                : String(r.color),
-                          }}
-                        />
-                        {String(r.label)}
-                      </span>
-                      <span className="mt-1 block text-sm">
-                        <span className="font-medium">{count(r.won)}</span>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          won of {count(r.deals)} created
-                        </span>
-                      </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {currency(r.open_usd)} still open
-                      </span>
-                      <span
-                        className={`block text-xs ${num(rate?.closed_deals) < MIN_SAMPLE ? "text-muted-foreground" : "text-ink-secondary"}`}
-                      >
-                        Win rate {winText(rate)} closed
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </ChartCard>
-
-          <ChartCard
-            name="Pipeline created by month"
-            insight={
-              <Figures items={byMonthFigures(monthRows, SOURCES).figures} />
-            }
-            note={`Pipeline created per month, by lead source, ${periodOf(byMonth.f).inline}`}
-            query={byMonth.query}
-            {...own(
-              "pipeline_by_month",
-              "created",
-              "Pipeline created by month",
-              byMonth,
-            )}
-          >
-            <BarBreakdown
-              rows={monthRows}
-              category="month"
-              categoryLabel={(v) => month(v)}
-              series={SOURCES.map((s) => ({
-                key: s,
-                label: cap(s),
-                color: SOURCE_COLOR[s],
-              }))}
-              format={(v) => currency(v)}
-              ariaLabel="Pipeline created by month and lead source"
-              aspectRatio="16 / 5"
-              details={(r) =>
-                [...SOURCES]
-                  .reverse()
-                  .filter((s) => num(r[`${s}__n`]) > 0)
-                  .map((s) => ({
-                    color: SOURCE_COLOR[s],
-                    label: `${cap(s)} · ${count(r[`${s}__n`])}`,
-                    value: currency(r[s]),
-                  }))
-              }
-            />
-            <Legend
-              items={SOURCES.map((s) => ({
-                label: cap(s),
-                color: SOURCE_COLOR[s],
-              }))}
-            />
-          </ChartCard>
-
-          <ChartCard
-            name="Time in stage"
-            insight={<Figures items={stageI.figures} />}
-            note={`Median days in each stage, for stages entered ${periodOf(stageDays.f).inline}`}
-            query={stageDays.query}
-            {...own("days_in_stage", "stage_days", "Time in stage", stageDays)}
-          >
-            <BarBreakdown
-              rows={stageDays.query.data ?? []}
-              category="stage"
-              categoryLabel={cap}
-              value="median_days_in_stage"
-              format={(v) => days(Math.round(num(v) * 10) / 10)}
-              highlight={(r) => r.stage === stageI.highlight?.stage}
-              ariaLabel="Median days in stage"
-              aspectRatio="16 / 5"
-              details={(r) => [
-                {
-                  label: "Stage entries measured",
-                  value: count(r.stage_entries),
-                },
               ]}
             />
           </ChartCard>

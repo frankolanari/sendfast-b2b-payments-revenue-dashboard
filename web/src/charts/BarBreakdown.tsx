@@ -1,3 +1,4 @@
+import { useFocused } from "@/components/FocusCard";
 import { useRef } from "react";
 import {
   Bar,
@@ -46,7 +47,7 @@ export function BarBreakdown({
   shortLabel,
   labelWidth = 120,
   details,
-  onSelect,
+  onSelect: given,
 }: {
   rows: Row[];
   category: string;
@@ -69,6 +70,8 @@ export function BarBreakdown({
   /** Click (or Enter) on a bar: used to filter the page by that category. */
   onSelect?: (row: Row) => void;
 }) {
+  // A click filters only inside the card's focus window, and only that card.
+  const onSelect = useFocused() ? given : undefined;
   const hovered = useRef<Row | null>(null);
   const stacked = Boolean(series);
   const [ref, width] = useWidth<HTMLDivElement>();

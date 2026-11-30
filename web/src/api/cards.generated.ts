@@ -737,6 +737,19 @@ export const cards = {
     ],
     "required": []
   },
+  "source_deals": {
+    "name": "Source deals",
+    "collection": "Pipeline",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "stage_by_close_month": {
     "name": "Open pipeline by close month",
     "collection": "Pipeline",

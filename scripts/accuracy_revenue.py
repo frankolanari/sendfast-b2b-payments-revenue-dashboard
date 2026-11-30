@@ -446,6 +446,34 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
     differing = Counter(expected) - Counter(got_list)
     a.eq(c, "rows that differ", f, 0, sum(differing.values()))
 
+    # The drill-down behind Source performance: every deal created in the period.
+    c = "source_deals"
+    wanted = []
+    for d in t.select(f):
+        if not Truth.within(d["created"], f):
+            continue
+        outcome = "won" if d["won"] else "lost" if d["closed"] else "open"
+        entered = leads.entered.get((d["id"], d["stage"]))
+        wanted.append(
+            (
+                str(d["id"]), t.reps[d["owner_id"]]["name"], d["account"], d["segment"],
+                d["lead_source"], d["team"], d["industry"], d["stage"], outcome,
+                None if d["amount"] is None else round(d["amount"], 2), str(entered),
+            )
+        )  # fmt: skip
+    shown = [
+        (
+            str(r["opportunity_id"]), r["owner_name"], str(r["account_id"]), r["segment"],
+            r["lead_source"], r["rep_team"] or "unknown", r["industry"] or "unknown",
+            r["stage"], r["outcome"],
+            None if r["amount_usd"] is None else round(r["amount_usd"], 2),
+            str(r["entered_date"])[:10],
+        )
+        for r in rows(c, f)
+    ]  # fmt: skip
+    a.eq(c, "deals", f, len(wanted), len(shown))
+    a.eq(c, "rows that differ", f, 0, sum((Counter(wanted) - Counter(shown)).values()))
+
     c = "days_in_stage"
     keys = [k for k in ("segment", "lead_source", "owner_id") if k in f]
     per = defaultdict(list)

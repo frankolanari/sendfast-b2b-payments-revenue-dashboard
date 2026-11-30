@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   search,
   sortRows,
+  sourceRows,
   stageRows,
   viewsFor,
   type StageRow,
@@ -125,5 +126,71 @@ describe("search and sorting", () => {
     expect(ids(sortRows(listed, "entered", "asc"))).toEqual(["a", "b", "c"]);
     expect(ids(sortRows(listed, "amount", "desc"))).toEqual(["b", "a", "c"]);
     expect(ids(sortRows(listed, "company", "asc"))).toEqual(["b", "c", "a"]);
+  });
+});
+
+describe("the deals behind part of the source chart", () => {
+  const deal = (
+    opportunity_id: string,
+    lead_source: string | null,
+    outcome: string,
+    over: Record<string, unknown> = {},
+  ) => ({
+    opportunity_id,
+    account_id: "1",
+    account_name: `Company ${opportunity_id}`,
+    owner_name: "Ada Okafor",
+    segment: "smb",
+    lead_source,
+    rep_name: "Ada Okafor",
+    rep_team: "smb",
+    industry: null,
+    amount_usd: 100,
+    stage: outcome === "open" ? "proposal" : outcome,
+    outcome,
+    entered_date: "2026-02-01",
+    ...over,
+  });
+  const deals = [
+    deal("a", "partner", "won"),
+    deal("b", "partner", "lost"),
+    deal("c", "inbound", "won"),
+    deal("d", null, "open"),
+  ];
+
+  it("lists one outcome across every source", () => {
+    expect(ids(sourceRows(deals, "lead_source", undefined, "won"))).toEqual([
+      "a",
+      "c",
+    ]);
+  });
+
+  it("lists one source, all outcomes or one", () => {
+    expect(ids(sourceRows(deals, "lead_source", "partner", "all"))).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(ids(sourceRows(deals, "lead_source", "partner", "lost"))).toEqual([
+      "b",
+    ]);
+  });
+
+  it("reads a missing value as unknown, as the chart does", () => {
+    expect(ids(sourceRows(deals, "industry", "unknown", "open"))).toEqual([
+      "d",
+    ]);
+    expect(ids(sourceRows(deals, "lead_source", "unknown", "all"))).toEqual([
+      "d",
+    ]);
+  });
+
+  it("gives each deal its stage, the day it got there and its outcome", () => {
+    expect(sourceRows(deals, "lead_source", "unknown", "all")[0]).toMatchObject(
+      {
+        stage: "Proposal",
+        entered: "2026-02-01",
+        status: "Open",
+      },
+    );
   });
 });

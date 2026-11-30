@@ -284,8 +284,12 @@ test("a card opens in a focus window; its filters end when it closes", async ({
   await settled(page);
   const url = page.url();
   const note = /Pipeline created per month, by lead source, /;
-  // A click on the card itself opens it.
+  // A click on the card itself opens nothing (owner, 2026-12-01): only the expand button does.
   await page.getByText(note).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Expand Pipeline created by month" })
+    .click();
   const dialog = page.getByRole("dialog", {
     name: "Pipeline created by month",
   });
@@ -454,4 +458,79 @@ test("the stage list also opens from inside the funnel's window", async ({
   await expect(list.getByRole("table")).toBeVisible();
   await list.getByRole("button", { name: "Close" }).click();
   await expect(funnel).toBeVisible();
+});
+
+test("source performance isolates what is picked and lists its deals", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.goto("/pipeline");
+  await settled(page);
+  const card = page.locator("section", {
+    has: page.getByRole("heading", { name: "Source performance", exact: true }),
+  });
+  const ends = card.last().getByRole("group", { name: "Follow an outcome" });
+  await ends.getByRole("button", { name: "Won" }).click();
+  await expect(ends.getByRole("button", { name: "Won" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // Nothing else on the page moves, and the card does not open.
+  await expect(page).not.toHaveURL(/segment=|lead_source=/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const first = card
+    .last()
+    .getByRole("list", { name: "Focus on a group" })
+    .getByRole("button")
+    .first();
+  await expect(first).toContainText(/\d+ won/);
+  await card.last().getByRole("button", { name: "See deals" }).click();
+  const list = page.getByRole("dialog", { name: "Won" });
+  await expect(
+    list.getByRole("button", { name: "Won", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    list.getByRole("table").locator("tbody tr").first(),
+  ).toContainText("Won");
+  await list.getByRole("button", { name: "Close" }).click();
+  // One source too: the pair.
+  await first.click();
+  await card.last().getByRole("button", { name: "See deals" }).click();
+  await expect(page.getByRole("dialog", { name: /→ Won$/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await card.last().getByRole("button", { name: "Clear" }).click();
+  await expect(
+    card.last().getByRole("button", { name: "See deals" }),
+  ).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a chart click never filters the page", async ({ page }) => {
+  await page.goto("/team");
+  await settled(page);
+  await expect(page.getByRole("button", { name: /^Filter by / })).toHaveCount(
+    0,
+  );
+  await page.goto("/risk");
+  await settled(page);
+  const corridor = page
+    .locator("section", {
+      has: page.getByRole("heading", {
+        name: "Corridor and rail failures",
+        exact: true,
+      }),
+    })
+    .last();
+  await expect(corridor.getByRole("table").getByRole("button")).toHaveCount(0);
+});
+
+test("pipeline reads funnel, then sources, then movement", async ({ page }) => {
+  await page.goto("/pipeline");
+  await settled(page);
+  await expect(page.locator("main section[aria-labelledby] > h2")).toHaveText([
+    "Funnel and leakage",
+    "Where deals come from",
+    "How the pipeline moved",
+    "Deal list",
+  ]);
 });

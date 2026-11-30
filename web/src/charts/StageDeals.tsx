@@ -8,12 +8,16 @@ import { inputClass } from "@/components/Field";
 import { count, currency, day } from "@/lib/format";
 import {
   LEADS,
+  OUTCOME_VIEWS,
   search,
   sortRows,
+  sourceRows,
   stageRows,
   viewsFor,
   WON,
+  type OutcomeView,
   type SortKey,
+  type StageRow,
   type StageView,
 } from "@/lib/funnelDeals";
 import { downloadCsv } from "./ChartCard";
@@ -21,46 +25,43 @@ import { downloadCsv } from "./ChartCard";
 type Direction = "asc" | "desc";
 
 /**
- * The list behind one funnel step: who dropped off, who is still there, or everyone who reached
- * it. Searchable by company or owner, sortable by any column, and downloadable as shown.
+ * A list of records behind a chart: searchable by company or owner, sortable by any column, and
+ * downloadable as shown. The funnel and Source performance open it.
  */
-export function StageDeals({
-  rank,
-  stage,
+function RecordList<View extends string>({
+  title,
+  note,
+  views,
   start,
-  params,
-  periodText,
+  rowsFor,
+  dateLabel,
+  withStage = false,
+  query: q,
   onClose,
 }: {
-  rank: number;
-  /** The step's name: "Negotiation". */
-  stage: string;
-  /** The list it opens on. */
-  start: StageView;
-  /** The funnel's own filters, so the list matches its figures. */
-  params: CardParams;
-  periodText: string;
+  title: string;
+  /** What the records are. */
+  note: string;
+  views: { key: View; label: string }[];
+  start: View;
+  rowsFor: (view: View) => StageRow[];
+  dateLabel: string;
+  withStage?: boolean;
+  query: ReturnType<typeof useCard>;
   onClose: () => void;
 }) {
-  const q = useCard("funnel_deals", params);
-  const [view, setView] = useState<StageView>(start);
+  const [view, setView] = useState<View>(start);
   const [typed, setTyped] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; direction: Direction }>({
     key: "entered",
     direction: "desc",
   });
-  const rows = sortRows(
-    search(stageRows(q.data ?? [], rank, view), typed),
-    sort.key,
-    sort.direction,
-  );
-  const views = viewsFor(rank);
-  const dateLabel =
-    rank === LEADS ? "Created" : rank === WON ? "Won on" : "Entered stage";
+  const rows = sortRows(search(rowsFor(view), typed), sort.key, sort.direction);
   const columns: { key: SortKey; label: string; number?: boolean }[] = [
     { key: "company", label: "Company" },
     { key: "owner", label: "Owner" },
     { key: "amount", label: "Deal size", number: true },
+    ...(withStage ? [{ key: "stage" as const, label: "Stage" }] : []),
     { key: "entered", label: dateLabel },
     { key: "status", label: "Status" },
   ];
@@ -80,11 +81,12 @@ export function StageDeals({
   const viewName = views.find((v) => v.key === view)!.label;
   const save = () =>
     downloadCsv(
-      `${stage} ${viewName}`,
+      `${title} ${viewName}`,
       rows.map((r) => ({
         Company: r.company,
         Owner: r.owner,
         "Deal size (USD)": r.amount,
+        ...(withStage ? { Stage: r.stage } : {}),
         [dateLabel]: r.entered,
         Status: r.status,
       })),
@@ -101,11 +103,9 @@ export function StageDeals({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <Dialog.Title className="font-display text-xl tracking-tight">
-                {stage}
+                {title}
               </Dialog.Title>
-              <p className="text-xs text-muted-foreground">
-                Leads created {periodText}, followed to their deals
-              </p>
+              <p className="text-xs text-muted-foreground">{note}</p>
             </div>
             <div className="flex items-center gap-1">
               <button
@@ -165,7 +165,7 @@ export function StageDeals({
             className="mt-3 min-h-0 flex-1 overflow-auto rounded-lg border"
             tabIndex={0}
             role="region"
-            aria-label={`${stage}: list`}
+            aria-label={`${title}: list`}
           >
             {q.isError ? (
               <p className="py-16 text-center text-sm text-destructive">
@@ -176,7 +176,7 @@ export function StageDeals({
             ) : (
               <table className="w-full text-sm">
                 <caption className="sr-only">
-                  {stage}: {viewName}
+                  {title}: {viewName}
                 </caption>
                 <thead className="sticky top-0 bg-card">
                   <tr className="border-b">
@@ -232,6 +232,7 @@ export function StageDeals({
                           ? "–"
                           : currency(r.amount, { compact: false })}
                       </td>
+                      {withStage && <td className="px-3 py-2">{r.stage}</td>}
                       <td className="whitespace-nowrap px-3 py-2">
                         {r.entered ? day(r.entered) : "–"}
                       </td>
@@ -250,5 +251,76 @@ export function StageDeals({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** The list behind one funnel step: who dropped off, who is still there, or all who reached it. */
+export function StageDeals({
+  rank,
+  stage,
+  start,
+  params,
+  periodText,
+  onClose,
+}: {
+  rank: number;
+  /** The step's name: "Negotiation". */
+  stage: string;
+  /** The list it opens on. */
+  start: StageView;
+  /** The funnel's own filters, so the list matches its figures. */
+  params: CardParams;
+  periodText: string;
+  onClose: () => void;
+}) {
+  const q = useCard("funnel_deals", params);
+  return (
+    <RecordList
+      title={stage}
+      note={`Leads created ${periodText}, followed to their deals`}
+      views={viewsFor(rank)}
+      start={start}
+      rowsFor={(view) => stageRows(q.data ?? [], rank, view)}
+      dateLabel={
+        rank === LEADS ? "Created" : rank === WON ? "Won on" : "Entered stage"
+      }
+      query={q}
+      onClose={onClose}
+    />
+  );
+}
+
+/** The deals behind what is picked on Source performance. */
+export function SourceDeals({
+  title,
+  dimension,
+  group,
+  start,
+  params,
+  periodText,
+  onClose,
+}: {
+  title: string;
+  dimension: string;
+  /** The picked group's key; none lists every group. */
+  group?: string;
+  start: OutcomeView;
+  params: CardParams;
+  periodText: string;
+  onClose: () => void;
+}) {
+  const q = useCard("source_deals", params);
+  return (
+    <RecordList
+      title={title}
+      note={`Deals created ${periodText}`}
+      views={OUTCOME_VIEWS}
+      start={start}
+      rowsFor={(view) => sourceRows(q.data ?? [], dimension, group, view)}
+      dateLabel="Entered stage"
+      withStage
+      query={q}
+      onClose={onClose}
+    />
   );
 }

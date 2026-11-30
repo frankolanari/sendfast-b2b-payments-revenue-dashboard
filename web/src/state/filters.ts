@@ -188,10 +188,6 @@ export function focusCross(
   return true;
 }
 
-// A click that filtered something must not also open the card it was in.
-let justFiltered = false;
-export const clickFiltered = () => justFiltered;
-
 /** The first day of the quarter a period ends in, never past the data. */
 function quarterStart(p: Period): string {
   const end = p.to && p.to < AS_OF ? p.to : AS_OF;
@@ -322,14 +318,11 @@ export function ignoredFilters(
   return out;
 }
 
-/** Cross-filtering: clicking a thing filters the page to it; clicking it again clears it. */
+/**
+ * A click on a bar inside the focus window filters that card. No chart click filters the page
+ * (owner, 2026-12-01): the page is filtered from the top bar only.
+ */
 export function useCrossFilter(): (key: FilterKey, value: unknown) => void {
-  const [f, set] = useFilters();
-  return (key, value) => {
-    justFiltered = true;
-    setTimeout(() => (justFiltered = false), 0);
-    if (focusCross(f, key, value)) return;
-    const v = String(value);
-    set({ [key]: f[key] === v ? undefined : v });
-  };
+  const [f] = useFilters();
+  return (key, value) => void focusCross(f, key, value);
 }

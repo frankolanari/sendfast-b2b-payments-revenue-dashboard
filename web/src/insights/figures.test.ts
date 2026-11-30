@@ -11,6 +11,7 @@ import {
   bridgeFigures,
   cohortFigures,
   firstYearFigures,
+  flowFigures,
   trendFigures,
   atRiskFigures,
   concentrationFigures,
@@ -672,5 +673,28 @@ describe("account 360", () => {
     ).toBe("Events: 2 | Latest: Oct 2, 2026");
     expect(timelineFigures([]).figures).toEqual([]);
     expect(text(dealCountFigures([{}, {}]))).toBe("Deals: 2");
+  });
+});
+
+describe("a picked outcome on source performance", () => {
+  const won = { label: "Won", count: "won", amount: "won_usd" };
+  const rows = [
+    { grp: "partner", label: "Partner", deals: 9, won: 4, won_usd: 4000 },
+    { grp: "inbound", label: "Inbound", deals: 9, won: 6, won_usd: 900 },
+    { grp: "unknown", label: "Unknown", deals: 9, won: 8, won_usd: 1 },
+  ];
+  const say = (f: { label: string; value: string }[]) =>
+    f.map((x) => `${x.label}: ${x.value}`).join(" | ");
+
+  it("names the known source most of it comes from", () => {
+    expect(say(flowFigures(rows, undefined, won, []))).toBe(
+      "Most won from: Inbound 6",
+    );
+  });
+
+  it("gives the picked pair's own deals and value", () => {
+    expect(say(flowFigures(rows, "partner", won, []))).toBe(
+      "Partner → Won: 4 deals · $4K",
+    );
   });
 });
