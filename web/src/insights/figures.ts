@@ -5,8 +5,8 @@
  * nothing to flag). No metric is worked out here.
  */
 import type { Row } from "@/api/useCard";
-import { currency, percent, toNumber } from "@/lib/format";
-import { knownGroups, MIN_SAMPLE, num, pickBy, plural } from "./common";
+import { count, currency, days, month, percent, toNumber } from "@/lib/format";
+import { cap, knownGroups, MIN_SAMPLE, num, pickBy, plural } from "./common";
 
 export interface Figure {
   label: string;
@@ -91,4 +91,195 @@ export function velocityFigures(
     ),
   );
   return { figures, highlight: best };
+}
+
+/** Above this open share, deals are too young to say where they are lost. */
+const STILL_OPEN_SHARE = 0.35;
+
+/** The stage with the most lost value, when there are enough lost deals to rank stages. */
+export function biggestLeak(rows: Row[]): Row | undefined {
+  const stages = rows.filter(
+    (r) => num(r.stage_rank) >= 1 && num(r.stage_rank) <= 4,
+  );
+  const lost = stages.reduce((a, r) => a + num(r.lost_here), 0);
+  const top = pickBy(stages, "lost_here_usd", "max");
+  return lost >= MIN_SAMPLE && top && num(top.lost_here_usd) > 0
+    ? top
+    : undefined;
+}
+
+export function funnelFigures(rows: Row[]): Figured {
+  const at = (rank: number, key = "reached") =>
+    num(rows.find((r) => num(r.stage_rank) === rank)?.[key]);
+  const leads = at(0);
+  if (!leads) return { figures: [] };
+  const figures = [figure("Leads", count(leads)), figure("Won", count(at(5)))];
+  const deals = at(1);
+  const open = [1, 2, 3, 4].reduce((a, k) => a + at(k, "open_here"), 0);
+  if (deals && open / deals > STILL_OPEN_SHARE) {
+    figures.push(
+      figure("Deals still open", `${count(open)} of ${count(deals)}`),
+    );
+    return { figures };
+  }
+  const leak = leads >= MIN_SAMPLE ? biggestLeak(rows) : undefined;
+  if (leak)
+    figures.push(
+      figure(
+        "Most value lost at",
+        `${cap(leak.stage)} ${currency(leak.lost_here_usd)}`,
+      ),
+    );
+  return { figures, highlight: leak };
+}
+
+/** Rows are one per age bucket, as the chart shows them. */
+export function ageingFigures(buckets: Row[]): Figured {
+  if (!buckets.length) return { figures: [] };
+  const old = buckets.find((r) => r.age_bucket === "Over 90 days");
+  if (!old || !num(old.open_usd))
+    return { figures: [figure("Open over 90 days", "none")] };
+  const figures = [figure("Open over 90 days", currency(old.open_usd))];
+  if (num(old.past_due_usd))
+    figures.push(
+      figure("Of that, past close date", currency(old.past_due_usd)),
+    );
+  return { figures };
+}
+
+/** The most deals won, then the most won value. Missing CRM values never rank. */
+export function topPerformer(groups: Row[]): Row | undefined {
+  return [...knownGroups(groups)]
+    .filter((r) => num(r.won) > 0)
+    .sort(
+      (a, b) => num(b.won) - num(a.won) || num(b.won_usd) - num(a.won_usd),
+    )[0];
+}
+
+/**
+ * Source performance: the group the reader picked (or the only one), else the one with the most
+ * wins. `stages` names the funnel stages in order, for where lost deals most often stopped.
+ */
+export function outcomeFigures(
+  groups: Row[],
+  focus: string | undefined,
+  stages: readonly string[],
+): Figured {
+  if (!groups.some((r) => num(r.deals))) return { figures: [] };
+  const picked =
+    groups.find((r) => r.grp === focus) ??
+    (groups.length === 1 ? groups[0] : undefined);
+  const best = picked ?? topPerformer(groups);
+  if (!best) return { figures: [figure("Deals won", "none yet")] };
+  const won = `${count(best.won)} of ${plural(num(best.deals), "deal")}`;
+  const tied =
+    knownGroups(groups).filter((r) => num(r.won) === num(best.won)).length > 1;
+  const figures = picked
+    ? [
+        figure(String(best.label), `${won} won`),
+        figure("Still open", currency(best.open_usd)),
+      ]
+    : [
+        figure(
+          tied ? "Tied for most wins" : "Most wins",
+          `${String(best.label)} ${won}`,
+        ),
+      ];
+  const stage = stages[num(best.lost_stage_rank) - 1];
+  if (num(best.lost) >= 3 && stage)
+    figures.push(figure("Lost deals most often stopped at", stage));
+  return { figures, highlight: best };
+}
+
+/** Rows are one per month, with a column per source, as the chart shows them. */
+export function byMonthFigures(
+  rows: Row[],
+  sources: readonly string[],
+): Figured {
+  const sums = sources
+    .map((s) => ({ source: s, usd: rows.reduce((a, r) => a + num(r[s]), 0) }))
+    .filter((x) => x.usd > 0);
+  if (sums.length === 1)
+    return {
+      figures: [figure(cap(sums[0].source), currency(sums[0].usd))],
+    };
+  const top = sums
+    .filter((x) => x.source !== "unknown")
+    .sort((a, b) => b.usd - a.usd)[0];
+  return {
+    figures: top
+      ? [figure("Largest source", `${cap(top.source)} ${currency(top.usd)}`)]
+      : [],
+  };
+}
+
+const oneDecimal = (v: unknown) => days(Math.round(num(v) * 10) / 10);
+
+export function stageDaysFigures(rows: Row[]): Figured {
+  if (!rows.length) return { figures: [] };
+  const sized = rows.filter((r) => num(r.stage_entries) >= MIN_SAMPLE);
+  if (sized.length < 2)
+    return {
+      figures: [
+        figure("Too few stage entries to compare", `under ${MIN_SAMPLE}`),
+      ],
+    };
+  const slow = pickBy(sized, "median_days_in_stage", "max")!;
+  return {
+    figures: [
+      figure(
+        "Longest median wait",
+        `${cap(slow.stage)} ${oneDecimal(slow.median_days_in_stage)}`,
+      ),
+    ],
+    highlight: slow,
+  };
+}
+
+export function movementFigures(rows: Row[]): Figured {
+  if (!rows.some((r) => num(r.amount_usd))) return { figures: [] };
+  const of = (category: string) =>
+    Math.abs(num(rows.find((r) => r.category === category)?.amount_usd));
+  return {
+    figures: [
+      figure("At quarter start", currency(of("start"))),
+      figure("Now or at quarter end", currency(of("end"))),
+      figure("Won", currency(of("won"))),
+    ],
+  };
+}
+
+const quarterName = (iso: string) =>
+  `Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1} ${iso.slice(0, 4)}`;
+
+/** The last complete quarter, else the running one. Under the sample floor: counts, no rate. */
+export function slippageFigures(rows: Row[]): Figured {
+  const row =
+    [...rows].reverse().find((r) => r.is_complete === true) ?? rows.at(-1);
+  if (!row) return { figures: [] };
+  const due = num(row.due_deals);
+  const value =
+    due < MIN_SAMPLE
+      ? `${count(row.slipped_deals)} of ${plural(due, "deal")}`
+      : `${percent(row.slippage_rate, 0)} of ${plural(due, "deal")}`;
+  const so = row.is_complete === true ? "" : " so far";
+  return {
+    figures: [
+      figure(`${quarterName(String(row.quarter_start))} slipped${so}`, value),
+    ],
+    highlight: row,
+  };
+}
+
+export function closeMonthFigures(rows: Row[]): Figured {
+  const top = pickBy(rows, "month_open_usd", "max");
+  if (!top) return { figures: [] };
+  return {
+    figures: [
+      figure(
+        "Largest close month",
+        `${month(String(top.month))} ${currency(top.month_open_usd)}`,
+      ),
+    ],
+  };
 }

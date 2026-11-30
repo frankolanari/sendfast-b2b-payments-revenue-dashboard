@@ -599,10 +599,16 @@ def quarters(t: Truth, a: Audit, who: dict) -> None:
     for d in selected:
         if d["due"]:
             cells[(date(d["close"].year, d["close"].month, 1), d["stage"])] += d["usd"]
-    got_cells = {
-        (day_of(r["month"]), r["stage"]): r["open_usd"] for r in rows("stage_by_close_month", who)
-    }
+    by_stage_rows = rows("stage_by_close_month", who)
+    got_cells = {(day_of(r["month"]), r["stage"]): r["open_usd"] for r in by_stage_rows}
     c = "stage_by_close_month"
+    month_totals: dict[date, float] = defaultdict(float)
+    for (month, _), value in cells.items():
+        month_totals[month] += value
+    for r in by_stage_rows:
+        month = day_of(r["month"])
+        at = {**who, "month": str(month)}
+        a.eq(c, "month_open_usd", at, month_totals.get(month), r.get("month_open_usd"), MONEY)
     a.eq(c, "cells", who, sorted(cells), sorted(got_cells))
     for key, value in cells.items():
         a.eq(c, "open_usd", {**who, "cell": str(key)}, value, got_cells.get(key), MONEY)

@@ -34,10 +34,12 @@ const PAGES = [
     name: "pipeline",
     charts: [
       "Sales funnel",
+      "Pipeline movement",
+      "Slippage by quarter",
+      "Open pipeline by close month",
       "Pipeline ageing",
-      "Deal outcomes",
+      "Source performance",
       "Pipeline created by month",
-      "Win rate by lead source",
       "Time in stage",
       "Deals",
     ],
@@ -155,11 +157,13 @@ test("filters: one at a time in the static demo, kept in the URL, removable", as
   expect(errors).toEqual([]);
 });
 
-test("group by and focus change the outcomes chart", async ({ page }) => {
+test("group by and focus change the source performance chart", async ({
+  page,
+}) => {
   await page.goto("/pipeline");
   await settled(page);
   await page
-    .getByRole("group", { name: "Deal outcomes: group by" })
+    .getByRole("group", { name: "Source performance: group by" })
     .getByRole("button", { name: "Rep" })
     .click();
   await expect(page).toHaveURL(/outcome_by=rep/);

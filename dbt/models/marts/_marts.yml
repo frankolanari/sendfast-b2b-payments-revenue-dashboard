@@ -57,13 +57,41 @@ models:
         data_tests: [not_null, unique]
 
   - name: fct_leads_funnel
+    semantic_model:
+      enabled: true
+    agg_time_dimension: created_date
     columns:
       - name: lead_id
+        entity:
+          type: primary
+          name: lead
         data_tests: [not_null, unique]
       - name: lead_source
+        dimension:
+          type: categorical
         data_tests:
           - accepted_values:
               arguments: { values: [inbound, outbound, paid, partner, unknown] }
+      - name: created_date
+        granularity: day
+        dimension:
+          type: time
+      - name: segment
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: lead_to_opp_conversion
+        label: Lead to opportunity conversion
+        description: >-
+          Share of leads created in calendar 2025 (UTC) that have converted_at
+          set.
+        type: simple
+        agg: average
+        expr: converted_value
 
   - name: fct_opportunities
     data_tests:
@@ -237,6 +265,34 @@ models:
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [quarter_start, opportunity_id] }
+    semantic_model:
+      enabled: true
+    primary_entity: deal_quarter
+    agg_time_dimension: quarter_start
+    columns:
+      - name: quarter_start
+        granularity: quarter
+        dimension:
+          type: time
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: slippage_rate
+        label: Slippage
+        description: >-
+          Of opportunities open and due in the golden quarter at its start, the
+          share whose close date was later moved past the quarter's end.
+        type: simple
+        agg: average
+        expr: slip_value
 
   - name: fct_pipeline_movement
     data_tests:
@@ -247,8 +303,14 @@ models:
             }
       - expression_is_true:
           arguments: { expression: "amount_usd >= 0" }
+    semantic_model:
+      enabled: true
+    primary_entity: movement
+    agg_time_dimension: quarter_start
     columns:
       - name: category
+        dimension:
+          type: categorical
         data_tests:
           - not_null
           - accepted_values:
@@ -265,6 +327,30 @@ models:
                     won,
                     end,
                   ]
+      - name: quarter_start
+        granularity: quarter
+        dimension:
+          type: time
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: pipeline_movement_usd
+        label: Pipeline movement
+        description: >-
+          Golden quarter, per category: how the pipeline due in the quarter went
+          from its start to its end. start + created + moved_in + increased -
+          decreased - moved_out - lost - won = end.
+        type: simple
+        agg: sum
+        expr: amount_usd
 
   - name: fct_sales_forecast_month
     data_tests:
@@ -309,6 +395,9 @@ models:
         dimension:
           type: categorical
       - name: lead_source
+        dimension:
+          type: categorical
+      - name: stage
         dimension:
           type: categorical
       - name: owner_id

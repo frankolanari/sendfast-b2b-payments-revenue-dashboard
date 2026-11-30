@@ -68,7 +68,9 @@ select
     due.close_date_at_start,
     due.amount_at_start_usd,
     due.amount_at_start_usd * coalesce(probability.probability, 0) as weighted_at_start_usd,
-    slipped.opportunity_id is not null as is_slipped
+    slipped.opportunity_id is not null as is_slipped,
+    -- A slippage rate is the average of this (D7).
+    case when slipped.opportunity_id is not null then 1.0 else 0.0 end as slip_value
 from due
 inner join deals
     on due.opportunity_id = deals.opportunity_id

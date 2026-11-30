@@ -689,6 +689,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: when charts move onto one page, check their bases agree. Specific: sales velocity.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · The Pipeline page
+**Type:** milestone
+**What happened:** Pipeline gained movement, slippage by quarter and open pipeline by close month; "Deal outcomes" and "Win rate by lead source" became Source performance (group-by and focus kept, win rate on deals closed in the period added to each group); the win rate and sales cycle figures went; every chart has its own filter and labelled figures. dbt gained lead conversion, slippage and pipeline movement, and a stage column for open pipeline. Audit: 107,210 recalculated figures and 10,413 semantic comparisons agree. Source performance mixes two bases on purpose, and says so: outcomes are of deals created in the period, the win rate of deals closed in it.
+**Why it matters:** Merging two charts put two different "share won" figures side by side; naming the basis on each keeps them honest.
+**Generic vs specific (#skill):** generic: when merging charts, label each figure with its population. Specific: source performance.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

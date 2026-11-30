@@ -1,31 +1,36 @@
-import type { CardSlug } from "@/api/cards.generated";
+import { type CardSlug } from "@/api/cards.generated";
 import { useCard, type Row } from "@/api/useCard";
 import { BarBreakdown } from "@/charts/BarBreakdown";
-import { ChartCard } from "@/charts/ChartCard";
+import { ChartCard, Figures } from "@/charts/ChartCard";
+import { DataTable } from "@/charts/DataTable";
 import { buildOutcomeFlow, GATES } from "@/charts/flows";
 import { Funnel } from "@/charts/Funnel";
 import { KpiTile } from "@/charts/KpiTile";
 import { Sankey } from "@/charts/Sankey";
+import { Waterfall } from "@/charts/Waterfall";
+import { AccountLink } from "@/components/AccountLink";
+import { CardFilter } from "@/components/ChartFilter";
 import { FilterBar } from "@/components/FilterBar";
 import { GroupBy } from "@/components/GroupBy";
-import { cap, num } from "@/insights/common";
+import { Section } from "@/components/Section";
+import { cap, MIN_SAMPLE, num } from "@/insights/common";
 import {
-  outcomeInsight,
-  ageingInsight,
-  leadFunnelInsight,
-  leakNote,
-  pipelineByMonthInsight,
-  stageDaysInsight,
-  winRateInsight,
-} from "@/insights/pipeline";
+  ageingFigures,
+  byMonthFigures,
+  closeMonthFigures,
+  funnelFigures,
+  movementFigures,
+  outcomeFigures,
+  slippageFigures,
+  stageDaysFigures,
+} from "@/insights/figures";
 import { count, currency, days, month, percent } from "@/lib/format";
 import { DIMENSIONS, groupRows } from "@/lib/groups";
-import { DataTable } from "@/charts/DataTable";
-import { AccountLink } from "@/components/AccountLink";
 import {
   cardParams,
   ignoredFilters,
   periodOf,
+  useChartCard,
   useCrossFilter,
   useFilters,
 } from "@/state/filters";
@@ -38,23 +43,87 @@ const SOURCE_COLOR: Record<string, string> = {
   partner: "var(--chart-4)",
   unknown: "var(--chart-5)",
 };
+const STAGE_SERIES = [
+  { key: "discovery", label: "Discovery", color: "var(--chart-1)" },
+  { key: "qualified", label: "Qualified", color: "var(--chart-7)" },
+  { key: "proposal", label: "Proposal", color: "var(--chart-3)" },
+  { key: "negotiation", label: "Negotiation", color: "var(--chart-4)" },
+];
+const MOVEMENT_LABEL: Record<string, string> = {
+  start: "Start",
+  created: "Created",
+  moved_in: "Moved in",
+  increased: "Increased",
+  decreased: "Decreased",
+  moved_out: "Moved out",
+  lost: "Lost",
+  won: "Won",
+  end: "End",
+};
+
+const quarterName = (iso: unknown) => {
+  const s = String(iso);
+  return `Q${Math.floor((Number(s.slice(5, 7)) - 1) / 3) + 1} ${s.slice(0, 4)}`;
+};
+
+function Legend({
+  items,
+}: {
+  items: readonly { label: string; color: string }[];
+}) {
+  return (
+    <ul
+      className="mt-3 flex flex-wrap gap-4 text-xs text-ink-secondary"
+      aria-label="Legend"
+    >
+      {items.map((i) => (
+        <li key={i.label} className="flex items-center gap-1.5">
+          <span
+            className="size-2.5 rounded-full"
+            style={{ background: i.color }}
+          />
+          {i.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function PipelinePage() {
   const [f, set] = useFilters();
+  const cross = useCrossFilter();
   const p = (slug: CardSlug) => cardParams(slug, f);
   const skip = (...slugs: CardSlug[]) => ignoredFilters(slugs, f);
   const periodLabel = periodOf(f).label;
   const periodText = periodOf(f).inline;
 
-  const funnel = useCard("lead_funnel", p("lead_funnel"));
-  const ageing = useCard("pipeline_ageing", p("pipeline_ageing"));
-  const outcomes = useCard("deal_outcomes", p("deal_outcomes"));
-  const winBySource = useCard("win_rate_by_source", p("win_rate_by_source"));
-  const byMonth = useCard("pipeline_by_month", p("pipeline_by_month"));
-  const stageDays = useCard("days_in_stage", p("days_in_stage"));
-  const deals = useCard("deals_list", p("deals_list"));
+  const funnel = useChartCard("lead_funnel", "funnel");
+  const movement = useChartCard("pipeline_movement", "movement");
+  const slippage = useChartCard("slippage_by_quarter", "slippage");
+  const closing = useChartCard("stage_by_close_month", "close_month");
+  const ageing = useChartCard("pipeline_ageing", "ageing");
+  const outcomes = useChartCard("deal_outcomes", "source");
+  const byMonth = useChartCard("pipeline_by_month", "created");
+  const stageDays = useChartCard("days_in_stage", "stage_days");
+  const deals = useChartCard("deals_list", "deals");
   const repList = useCard("filter_reps", {});
-  const cross = useCrossFilter();
+  // Win rate per group is on deals closed in the chart's period (the velocity query, no day basis).
+  const winRates = useCard(
+    "sales_velocity",
+    cardParams("sales_velocity", { ...outcomes.f, basis: "period" }),
+  );
+
+  /** A chart's own filter button and the page filters its query can't apply. */
+  const own = (
+    slug: CardSlug,
+    chart: string,
+    name: string,
+    card: { f: typeof f },
+  ) => ({
+    ignores: ignoredFilters([slug], card.f),
+    filter: <CardFilter slugs={[slug]} chart={chart} name={name} />,
+  });
+
   /** Filter the page by a group-by row, where a page filter exists for that grouping. */
   const crossGroup = (dimension: string, key: unknown) => {
     if (dimension === "segment" && key !== "unknown") cross("segment", key);
@@ -66,7 +135,7 @@ export function PipelinePage() {
 
   // Pipeline by month: pivot (month, source) rows into one row per month, keeping deal counts.
   const months = new Map<string, Row>();
-  for (const r of byMonth.data ?? []) {
+  for (const r of byMonth.query.data ?? []) {
     const m = String(r.month);
     const row = months.get(m) ?? { month: m };
     row[String(r.lead_source)] = num(r.pipeline_created_usd);
@@ -75,11 +144,21 @@ export function PipelinePage() {
   }
   const monthRows = [...months.values()];
 
-  // Insight titles: computed from the data on screen, with fairness rules (insights/).
+  // Open pipeline by close month: one row per month, a column per stage.
+  const closeMonths = new Map<string, Row>();
+  for (const r of closing.query.data ?? []) {
+    const m = String(r.month);
+    const row = closeMonths.get(m) ?? { month: m };
+    row[String(r.stage)] = num(r.open_usd);
+    row[`${r.stage}__n`] = num(r.deals);
+    closeMonths.set(m, row);
+  }
+  const closeRows = [...closeMonths.values()];
+
   // Ageing: one row per age bucket, split into on schedule and past close date, with reps.
   const ageBuckets = new Map<string, Row>();
   const ageReps = new Map<string, Row[]>();
-  for (const r of ageing.data ?? []) {
+  for (const r of ageing.query.data ?? []) {
     const key = String(r.age_bucket);
     const row: Row = ageBuckets.get(key) ?? { age_bucket: key };
     for (const k of ["open_usd", "past_due_usd", "deals", "past_due_deals"])
@@ -90,17 +169,27 @@ export function PipelinePage() {
   }
   const ageRows = [...ageBuckets.values()];
 
-  const funnelI = leadFunnelInsight(funnel.data ?? [], f.period);
-  const ageI = ageingInsight(ageRows);
-  const leads = num(funnel.data?.[0]?.reached);
-  const noDeal = leads - num(funnel.data?.[1]?.reached);
+  const funnelI = funnelFigures(funnel.query.data ?? []);
+  const slipI = slippageFigures(slippage.query.data ?? []);
+  const stageI = stageDaysFigures(stageDays.query.data ?? []);
+  const movementQuarter = cardParams(
+    "pipeline_movement",
+    movement.f,
+  ).quarter_start!;
+  const leads = num(funnel.query.data?.[0]?.reached);
+  const noDeal = leads - num(funnel.query.data?.[1]?.reached);
+
   const outcomeBy = f.outcome_by ?? "lead_source";
-  const outcomeGroups = groupRows(outcomes.data ?? [], outcomeBy);
-  const outcomeI = outcomeInsight(outcomeGroups, f.period, f.outcome_focus);
+  const outcomeGroups = groupRows(outcomes.query.data ?? [], outcomeBy);
+  const outcomeI = outcomeFigures(outcomeGroups, f.outcome_focus, GATES);
   const focused = outcomeI.highlight?.grp;
-  const winI = winRateInsight(winBySource.data ?? []);
-  const monthI = pipelineByMonthInsight(monthRows, SOURCES, f.period);
-  const stageI = stageDaysInsight(stageDays.data ?? []);
+  const winRate = (group: unknown) =>
+    winRates.data?.find((r) => r.dimension === outcomeBy && r.grp === group);
+  const winText = (r: Row | undefined) =>
+    r && num(r.closed_deals)
+      ? `${percent(r.win_rate, 0)} of ${count(r.closed_deals)}`
+      : "–";
+  const focusedWin = winRate(focused);
   // The focused group keeps its colour (blue if it has none); every other band fades back.
   const flow = buildOutcomeFlow(
     outcomeGroups.map((r) => {
@@ -123,7 +212,7 @@ export function PipelinePage() {
 
   /** Funnel tooltip for step i: 0 = leads, then each stage (rank i). */
   const funnelDetails = (i: number) => {
-    const row = (k: number) => funnel.data?.[k];
+    const row = (k: number) => funnel.query.data?.[k];
     const here = num(row(i)?.reached);
     const name = (k: number) => (k === 0 ? "leads" : String(row(k)?.stage));
     return [
@@ -168,7 +257,7 @@ export function PipelinePage() {
     <>
       <FilterBar show={["segment", "lead_source", "owner_id"]} />
 
-      <section className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <section className="mt-6 grid gap-4 sm:grid-cols-3">
         <KpiTile
           slug="pipeline_created"
           params={p("pipeline_created")}
@@ -176,22 +265,6 @@ export function PipelinePage() {
           column="pipeline_created_usd"
           format={(v) => currency(v)}
           note={periodLabel}
-        />
-        <KpiTile
-          slug="win_rate"
-          params={p("win_rate")}
-          label="Win rate"
-          column="win_rate"
-          format={(v) => percent(v)}
-          note={`Deals closed, ${periodText}`}
-        />
-        <KpiTile
-          slug="sales_cycle"
-          params={p("sales_cycle")}
-          label="Sales cycle"
-          column="sales_cycle_days"
-          format={(v) => days(v)}
-          note="Median, won deals"
         />
         <KpiTile
           slug="open_pipeline"
@@ -212,16 +285,17 @@ export function PipelinePage() {
         />
       </section>
 
-      <section className="mt-4">
+      <Section title="Funnel and leakage">
         <ChartCard
           name="Sales funnel"
-          insight={funnelI.title}
-          note={`Leads created, ${periodText}, followed to their deals. Under each step: what leaked there. Hover a step for more.`}
-          query={funnel}
+          insight={<Figures items={funnelI.figures} />}
+          note={`Leads created, ${periodOf(funnel.f).inline}, followed to their deals. Under each step: what leaked there. Hover a step for more.`}
+          query={funnel.query}
           isEmpty={!leads}
+          {...own("lead_funnel", "funnel", "Sales funnel", funnel)}
         >
           <Funnel
-            rows={funnel.data ?? []}
+            rows={funnel.query.data ?? []}
             stage="stage"
             value="reached"
             unit="leads"
@@ -233,7 +307,7 @@ export function PipelinePage() {
             className="mt-3 grid grid-cols-6 gap-px"
             aria-label="Leakage at each step"
           >
-            {(funnel.data ?? []).map((r, i) => {
+            {(funnel.query.data ?? []).map((r, i) => {
               const leak = r.stage === funnelI.highlight?.stage;
               return (
                 <li
@@ -281,256 +355,354 @@ export function PipelinePage() {
             })}
           </ul>
         </ChartCard>
-      </section>
+      </Section>
 
-      <section className="mt-4">
-        <ChartCard
-          name="Pipeline ageing"
-          insight={ageI.title}
-          note="Open pipeline as of Oct 31, 2026, by how long ago each deal was created"
-          query={ageing}
-          ignores={skip("pipeline_ageing")}
-        >
-          <BarBreakdown
-            rows={ageRows}
-            category="age_bucket"
-            series={[
-              {
-                key: "on_time_usd",
-                label: "On schedule",
-                color: "var(--chart-neutral-bar)",
-              },
-              {
-                key: "past_due_usd",
-                label: "Past close date",
-                color: "var(--chart-negative)",
-              },
-            ]}
-            format={(v) => currency(v)}
-            ariaLabel="Open pipeline by age, on schedule and past close date"
-            aspectRatio="16 / 5"
-            details={(r) => [
-              { label: "Open deals", value: count(r.deals) },
-              {
-                label: "Past close date",
-                value: `${count(r.past_due_deals)} · ${currency(r.past_due_usd)}`,
-                color: "var(--chart-negative)",
-              },
-              ...(ageReps.get(String(r.age_bucket)) ?? [])
-                .slice(0, 3)
-                .map((x) => ({
-                  label: `${String(x.rep_name)} · ${count(x.deals)}`,
-                  value: currency(x.open_usd),
-                })),
-            ]}
-          />
-          <ul
-            className="mt-3 flex flex-wrap gap-4 text-xs text-ink-secondary"
-            aria-label="Legend"
+      <Section title="How the pipeline moved">
+        <div className="grid gap-4 [&>*]:min-w-0">
+          <ChartCard
+            name="Pipeline movement"
+            insight={
+              <Figures
+                items={movementFigures(movement.query.data ?? []).figures}
+              />
+            }
+            note={`Deals due in ${quarterName(movementQuarter)}: from its start to its end, or to Oct 31, 2026`}
+            query={movement.query}
+            {...own(
+              "pipeline_movement",
+              "movement",
+              "Pipeline movement",
+              movement,
+            )}
           >
-            <li className="flex items-center gap-1.5">
-              <span
-                className="size-2.5 rounded-full"
-                style={{ background: "var(--chart-neutral-bar)" }}
-              />
-              On schedule
-            </li>
-            <li className="flex items-center gap-1.5">
-              <span
-                className="size-2.5 rounded-full"
-                style={{ background: "var(--chart-negative)" }}
-              />
-              Past close date
-            </li>
-          </ul>
-        </ChartCard>
-      </section>
-
-      <section className="mt-4">
-        <ChartCard
-          name="Deal outcomes"
-          insight={outcomeI.title}
-          note={`Deals created, ${periodText}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()} and where they ended up. Click a card below to focus on it.${leakNote(outcomeI.highlight, GATES)}`}
-          query={outcomes}
-          isEmpty={outcomes.data !== undefined && !outcomeGroups.length}
-          actions={
-            <GroupBy
-              name="Deal outcomes"
-              value={outcomeBy}
-              onChange={(d) => set({ outcome_by: d, outcome_focus: undefined })}
+            <Waterfall
+              rows={movement.query.data ?? []}
+              step="category"
+              value="amount_usd"
+              label={(s) => MOVEMENT_LABEL[s] ?? cap(s)}
+              totals={["start", "end"]}
+              format={(v) => currency(v)}
+              ariaLabel="Pipeline movement: start, created, moved in, increased, decreased, moved out, lost, won, end"
+              note="Pipeline due in the quarter"
+              afterLabel="Pipeline after this step"
+              countKey="deals"
+              countLabel="Deals"
             />
-          }
-        >
-          <Sankey
-            key={`${outcomeBy}:${String(focused)}`}
-            nodes={flow.nodes}
-            links={flow.links}
-            ariaLabel="Deals by group and outcome: won, still open or lost"
-            onSelect={(name) =>
-              crossGroup(
-                outcomeBy,
-                outcomeGroups.find((r) => r.label === name)?.grp,
-              )
-            }
-            aspectRatio={outcomeGroups.length > 6 ? "16 / 10" : "16 / 6"}
-          />
-          <ul
-            className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6"
-            aria-label="Focus on a group"
-          >
-            {outcomeCards.map((r) => {
-              const on = r.grp === focused;
-              return (
-                <li key={String(r.grp)} className="flex">
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => set({ outcome_focus: String(r.grp) })}
-                    className={`w-full rounded-lg border px-3 py-2 text-left outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring ${
-                      on
-                        ? "border-brand-accent bg-foreground/10"
-                        : "hover:bg-foreground/5"
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 text-xs text-ink-secondary">
-                      <span
-                        className="size-2 shrink-0 rounded-full"
-                        style={{
-                          background:
-                            on && r.color === "var(--chart-neutral-bar)"
-                              ? "var(--chart-1)"
-                              : String(r.color),
-                        }}
-                      />
-                      {String(r.label)}
-                    </span>
-                    <span className="mt-1 block text-sm">
-                      <span className="font-medium">{count(r.won)}</span>
-                      <span className="text-muted-foreground">
-                        {" "}
-                        won of {count(r.deals)} · {percent(r.won_share, 0)}
-                      </span>
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {currency(r.open_usd)} still open
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </ChartCard>
-      </section>
-
-      <section className="mt-4">
-        <ChartCard
-          name="Pipeline created by month"
-          insight={monthI.title}
-          note={`Pipeline created per month, by lead source, ${periodText}`}
-          query={byMonth}
-        >
-          <BarBreakdown
-            rows={monthRows}
-            category="month"
-            categoryLabel={(v) => month(v)}
-            series={SOURCES.map((s) => ({
-              key: s,
-              label: cap(s),
-              color: SOURCE_COLOR[s],
-            }))}
-            format={(v) => currency(v)}
-            ariaLabel="Pipeline created by month and lead source"
-            aspectRatio="16 / 5"
-            details={(r) =>
-              [...SOURCES]
-                .reverse()
-                .filter((s) => num(r[`${s}__n`]) > 0)
-                .map((s) => ({
-                  color: SOURCE_COLOR[s],
-                  label: `${cap(s)} · ${count(r[`${s}__n`])}`,
-                  value: currency(r[s]),
-                }))
-            }
-          />
-          <ul
-            className="mt-3 flex flex-wrap gap-4 text-xs text-ink-secondary"
-            aria-label="Legend"
-          >
-            {SOURCES.map((s) => (
-              <li key={s} className="flex items-center gap-1.5">
-                <span
-                  className="size-2.5 rounded-full"
-                  style={{ background: SOURCE_COLOR[s] }}
+          </ChartCard>
+          <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+            <ChartCard
+              name="Slippage by quarter"
+              insight={<Figures items={slipI.figures} />}
+              note={`Of deals due in a quarter at its start, the share whose close date later moved past its end. Period: ${periodOf(slippage.f).inline}.`}
+              query={slippage.query}
+              {...own(
+                "slippage_by_quarter",
+                "slippage",
+                "Slippage by quarter",
+                slippage,
+              )}
+            >
+              <BarBreakdown
+                rows={slippage.query.data ?? []}
+                category="quarter_start"
+                categoryLabel={quarterName}
+                value="slippage_rate"
+                format={(v) => percent(v, 0)}
+                highlight={(r) =>
+                  r.quarter_start === slipI.highlight?.quarter_start
+                }
+                ariaLabel="Slippage rate by quarter"
+                details={(r) => [
+                  {
+                    label: "Slipped",
+                    value: `${count(r.slipped_deals)} of ${count(r.due_deals)} due`,
+                  },
+                  { label: "Value slipped", value: currency(r.slipped_usd) },
+                  ...(r.is_complete === false
+                    ? [{ label: "Quarter", value: "still running" }]
+                    : []),
+                ]}
+              />
+            </ChartCard>
+            <ChartCard
+              name="Open pipeline by close month"
+              insight={
+                <Figures
+                  items={closeMonthFigures(closing.query.data ?? []).figures}
                 />
-                {cap(s)}
-              </li>
-            ))}
-          </ul>
-        </ChartCard>
-      </section>
+              }
+              note="Open deals not past due, as of Oct 31, 2026, by the month they are due and their stage"
+              query={closing.query}
+              {...own(
+                "stage_by_close_month",
+                "close_month",
+                "Open pipeline by close month",
+                closing,
+              )}
+            >
+              <BarBreakdown
+                rows={closeRows}
+                category="month"
+                categoryLabel={(v) => month(v)}
+                series={STAGE_SERIES}
+                format={(v) => currency(v)}
+                ariaLabel="Open pipeline by close month and stage"
+                details={(r) =>
+                  [...STAGE_SERIES]
+                    .reverse()
+                    .filter((s) => num(r[`${s.key}__n`]) > 0)
+                    .map((s) => ({
+                      color: s.color,
+                      label: `${s.label} · ${count(r[`${s.key}__n`])}`,
+                      value: currency(r[s.key]),
+                    }))
+                }
+              />
+              <Legend items={STAGE_SERIES} />
+            </ChartCard>
+          </div>
+          <ChartCard
+            name="Pipeline ageing"
+            insight={<Figures items={ageingFigures(ageRows).figures} />}
+            note="Open pipeline as of Oct 31, 2026, by how long ago each deal was created"
+            query={ageing.query}
+            {...own("pipeline_ageing", "ageing", "Pipeline ageing", ageing)}
+          >
+            <BarBreakdown
+              rows={ageRows}
+              category="age_bucket"
+              series={[
+                {
+                  key: "on_time_usd",
+                  label: "On schedule",
+                  color: "var(--chart-neutral-bar)",
+                },
+                {
+                  key: "past_due_usd",
+                  label: "Past close date",
+                  color: "var(--chart-negative)",
+                },
+              ]}
+              format={(v) => currency(v)}
+              ariaLabel="Open pipeline by age, on schedule and past close date"
+              aspectRatio="16 / 5"
+              details={(r) => [
+                { label: "Open deals", value: count(r.deals) },
+                {
+                  label: "Past close date",
+                  value: `${count(r.past_due_deals)} · ${currency(r.past_due_usd)}`,
+                  color: "var(--chart-negative)",
+                },
+                ...(ageReps.get(String(r.age_bucket)) ?? [])
+                  .slice(0, 3)
+                  .map((x) => ({
+                    label: `${String(x.rep_name)} · ${count(x.deals)}`,
+                    value: currency(x.open_usd),
+                  })),
+              ]}
+            />
+            <Legend
+              items={[
+                { label: "On schedule", color: "var(--chart-neutral-bar)" },
+                { label: "Past close date", color: "var(--chart-negative)" },
+              ]}
+            />
+          </ChartCard>
+        </div>
+      </Section>
 
-      <section className="mt-4 grid gap-4 lg:grid-cols-2">
-        <ChartCard
-          name="Win rate by lead source"
-          insight={winI.title}
-          note={`Won / closed deals by lead source, closed ${periodText}`}
-          query={winBySource}
-        >
-          <BarBreakdown
-            rows={winBySource.data ?? []}
-            category="lead_source"
-            categoryLabel={cap}
-            value="win_rate"
-            format={(v) => percent(v)}
-            highlight={(r) => r.lead_source === winI.highlight?.lead_source}
-            ariaLabel="Win rate by lead source"
-            onSelect={(r) => cross("lead_source", r.lead_source)}
-            details={(r) => [
-              {
-                label: "Won",
-                value: `${count(r.won_opportunities)} of ${count(r.closed_opportunities)} closed`,
-              },
-              { label: "Value won", value: currency(r.won_usd) },
-            ]}
-          />
-        </ChartCard>
-        <ChartCard
-          name="Time in stage"
-          insight={stageI.title}
-          note={`Median days in each stage, for stages entered ${periodText}`}
-          query={stageDays}
-        >
-          <BarBreakdown
-            rows={stageDays.data ?? []}
-            category="stage"
-            categoryLabel={cap}
-            value="median_days_in_stage"
-            format={(v) => days(Math.round(num(v) * 10) / 10)}
-            highlight={(r) => r.stage === stageI.highlight?.stage}
-            ariaLabel="Median days in stage"
-            details={(r) => [
-              {
-                label: "Stage entries measured",
-                value: count(r.stage_entries),
-              },
-            ]}
-          />
-        </ChartCard>
-      </section>
+      <Section title="Where deals come from">
+        <div className="grid gap-4 [&>*]:min-w-0">
+          <ChartCard
+            name="Source performance"
+            insight={
+              <Figures
+                items={[
+                  ...outcomeI.figures,
+                  ...(focusedWin
+                    ? [
+                        {
+                          label: `Win rate, closed ${periodOf(outcomes.f).inline}`,
+                          value: winText(focusedWin),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            }
+            note={`Deals created ${periodOf(outcomes.f).inline}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()}, and where they ended up. Win rate is won ÷ closed for deals closed in the period. Click a card below to focus on it.`}
+            query={outcomes.query}
+            isEmpty={outcomes.query.data !== undefined && !outcomeGroups.length}
+            {...own("deal_outcomes", "source", "Source performance", outcomes)}
+            actions={
+              <GroupBy
+                name="Source performance"
+                value={outcomeBy}
+                onChange={(d) =>
+                  set({ outcome_by: d, outcome_focus: undefined })
+                }
+              />
+            }
+          >
+            <Sankey
+              key={`${outcomeBy}:${String(focused)}`}
+              nodes={flow.nodes}
+              links={flow.links}
+              ariaLabel="Deals by group and outcome: won, still open or lost"
+              onSelect={(name) =>
+                crossGroup(
+                  outcomeBy,
+                  outcomeGroups.find((r) => r.label === name)?.grp,
+                )
+              }
+              aspectRatio={outcomeGroups.length > 6 ? "16 / 10" : "16 / 6"}
+            />
+            <ul
+              className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+              aria-label="Focus on a group"
+            >
+              {outcomeCards.map((r) => {
+                const on = r.grp === focused;
+                const rate = winRate(r.grp);
+                return (
+                  <li key={String(r.grp)} className="flex">
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => set({ outcome_focus: String(r.grp) })}
+                      className={`w-full rounded-lg border px-3 py-2 text-left outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring ${
+                        on
+                          ? "border-brand-accent bg-foreground/10"
+                          : "hover:bg-foreground/5"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{
+                            background:
+                              on && r.color === "var(--chart-neutral-bar)"
+                                ? "var(--chart-1)"
+                                : String(r.color),
+                          }}
+                        />
+                        {String(r.label)}
+                      </span>
+                      <span className="mt-1 block text-sm">
+                        <span className="font-medium">{count(r.won)}</span>
+                        <span className="text-muted-foreground">
+                          {" "}
+                          won of {count(r.deals)} created
+                        </span>
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {currency(r.open_usd)} still open
+                      </span>
+                      <span
+                        className={`block text-xs ${num(rate?.closed_deals) < MIN_SAMPLE ? "text-muted-foreground" : "text-ink-secondary"}`}
+                      >
+                        Win rate {winText(rate)} closed
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </ChartCard>
 
-      <section className="mt-4">
+          <ChartCard
+            name="Pipeline created by month"
+            insight={
+              <Figures items={byMonthFigures(monthRows, SOURCES).figures} />
+            }
+            note={`Pipeline created per month, by lead source, ${periodOf(byMonth.f).inline}`}
+            query={byMonth.query}
+            {...own(
+              "pipeline_by_month",
+              "created",
+              "Pipeline created by month",
+              byMonth,
+            )}
+          >
+            <BarBreakdown
+              rows={monthRows}
+              category="month"
+              categoryLabel={(v) => month(v)}
+              series={SOURCES.map((s) => ({
+                key: s,
+                label: cap(s),
+                color: SOURCE_COLOR[s],
+              }))}
+              format={(v) => currency(v)}
+              ariaLabel="Pipeline created by month and lead source"
+              aspectRatio="16 / 5"
+              details={(r) =>
+                [...SOURCES]
+                  .reverse()
+                  .filter((s) => num(r[`${s}__n`]) > 0)
+                  .map((s) => ({
+                    color: SOURCE_COLOR[s],
+                    label: `${cap(s)} · ${count(r[`${s}__n`])}`,
+                    value: currency(r[s]),
+                  }))
+              }
+            />
+            <Legend
+              items={SOURCES.map((s) => ({
+                label: cap(s),
+                color: SOURCE_COLOR[s],
+              }))}
+            />
+          </ChartCard>
+
+          <ChartCard
+            name="Time in stage"
+            insight={<Figures items={stageI.figures} />}
+            note={`Median days in each stage, for stages entered ${periodOf(stageDays.f).inline}`}
+            query={stageDays.query}
+            {...own("days_in_stage", "stage_days", "Time in stage", stageDays)}
+          >
+            <BarBreakdown
+              rows={stageDays.query.data ?? []}
+              category="stage"
+              categoryLabel={cap}
+              value="median_days_in_stage"
+              format={(v) => days(Math.round(num(v) * 10) / 10)}
+              highlight={(r) => r.stage === stageI.highlight?.stage}
+              ariaLabel="Median days in stage"
+              aspectRatio="16 / 5"
+              details={(r) => [
+                {
+                  label: "Stage entries measured",
+                  value: count(r.stage_entries),
+                },
+              ]}
+            />
+          </ChartCard>
+        </div>
+      </Section>
+
+      <Section title="Deal list">
         <ChartCard
           name="Deals"
           insight={
-            (deals.data?.length ?? 0) >= 100
-              ? "The 100 largest deals in this view"
-              : `${count(deals.data?.length ?? 0)} deals in this view, largest first`
+            <Figures
+              items={[
+                (deals.query.data?.length ?? 0) >= 100
+                  ? { label: "Shown", value: "the 100 largest" }
+                  : {
+                      label: "Shown",
+                      value: count(deals.query.data?.length ?? 0),
+                    },
+              ]}
+            />
           }
-          note={`The deals behind the charts: created ${periodText}, matching your filters. Open an account for its full story.`}
-          query={deals}
+          note={`The deals behind the charts: created ${periodOf(deals.f).inline}, matching the filters, largest first. Open an account for its full story.`}
+          query={deals.query}
+          {...own("deals_list", "deals", "Deals", deals)}
         >
           <DataTable
-            rows={deals.data ?? []}
+            rows={deals.query.data ?? []}
             rowKey="opportunity_id"
             caption="Deals matching the filters"
             columns={[
@@ -552,7 +724,7 @@ export function PipelinePage() {
             ]}
           />
         </ChartCard>
-      </section>
+      </Section>
     </>
   );
 }

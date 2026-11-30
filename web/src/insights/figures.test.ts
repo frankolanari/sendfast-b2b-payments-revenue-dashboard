@@ -1,8 +1,18 @@
 /** Labelled figures in place of written findings (owner, 2026-11-30), with the fairness rules. */
 import { describe, expect, it } from "vitest";
 import {
+  ageingFigures,
+  biggestLeak,
+  byMonthFigures,
+  closeMonthFigures,
+  funnelFigures,
+  movementFigures,
+  outcomeFigures,
   repPipelineFigures,
   repsBelowFigures,
+  slippageFigures,
+  stageDaysFigures,
+  topPerformer,
   velocityFigures,
 } from "./figures";
 
@@ -93,5 +103,251 @@ describe("sales velocity", () => {
     expect(text(velocityFigures({ closed_deals: 3 }, [], "segment"))).toBe(
       "Too few closed deals to measure: under 10",
     );
+  });
+});
+
+const step = (
+  stage_rank: number,
+  reached: number,
+  open_here = 0,
+  lost_here = 0,
+  lost_here_usd = 0,
+) => ({
+  stage_rank,
+  reached,
+  open_here,
+  lost_here,
+  lost_here_usd,
+  stage: ["lead", "discovery", "qualified", "proposal", "negotiation", "won"][
+    stage_rank
+  ],
+});
+
+describe("lead funnel", () => {
+  const rows = [
+    step(0, 1529),
+    step(1, 438, 41, 52, 3_660_600),
+    step(2, 345, 30, 59, 5_475_500),
+    step(3, 256, 33, 33, 1_716_400),
+    step(4, 190, 37, 57, 5_741_800),
+    step(5, 96),
+  ];
+
+  it("gives leads, wins and where the most value was lost", () => {
+    const got = funnelFigures(rows);
+    expect(text(got)).toBe(
+      "Leads: 1,529 | Won: 96 | Most value lost at: Negotiation $5.7M",
+    );
+    expect(got.highlight?.stage).toBe("negotiation");
+  });
+
+  it("reports a young cohort as still open and flags no leak", () => {
+    const young = [step(0, 100), step(1, 20, 18, 2, 100), step(5, 0)];
+    const got = funnelFigures(young);
+    expect(text(got)).toBe("Leads: 100 | Won: 0 | Deals still open: 18 of 20");
+    expect(got.highlight).toBeUndefined();
+  });
+
+  it("does not rank tiny losses, and has nothing without leads", () => {
+    expect(biggestLeak([step(1, 20, 0, 2, 100)])).toBeUndefined();
+    expect(funnelFigures([step(0, 0)]).figures).toEqual([]);
+  });
+});
+
+describe("pipeline ageing", () => {
+  const young = {
+    age_bucket: "0-30 days",
+    open_usd: 9_000_000,
+    past_due_usd: 0,
+  };
+
+  it("gives the old value and how much of it is past due", () => {
+    const old = {
+      age_bucket: "Over 90 days",
+      open_usd: 5_250_000,
+      past_due_usd: 727_900,
+    };
+    expect(text(ageingFigures([young, old]))).toBe(
+      "Open over 90 days: $5.3M | Of that, past close date: $727.9K",
+    );
+  });
+
+  it("says none when nothing is old", () => {
+    expect(text(ageingFigures([young]))).toBe("Open over 90 days: none");
+    expect(ageingFigures([]).figures).toEqual([]);
+  });
+});
+
+describe("source performance", () => {
+  const g = (
+    grp: string,
+    deals: number,
+    won: number,
+    won_usd = won * 1000,
+    still_open = 0,
+  ) => ({
+    grp,
+    label: grp,
+    deals,
+    won,
+    won_usd,
+    still_open,
+    open_usd: still_open * 1000,
+    lost: deals - won - still_open,
+    lost_stage_rank: 4,
+  });
+  const rows = [
+    g("Ada", 48, 20),
+    g("Kemi", 73, 25, 2_000_000),
+    g("James", 34, 2, 400_000, 20),
+    g("unknown", 90, 60),
+  ];
+  const stages = ["Discovery", "Qualified", "Proposal", "Negotiation"];
+
+  it("focuses the most deals won, never a missing CRM value", () => {
+    expect(topPerformer(rows)?.grp).toBe("Kemi");
+    expect(text(outcomeFigures(rows, undefined, stages))).toBe(
+      "Most wins: Kemi 25 of 73 deals | Lost deals most often stopped at: Negotiation",
+    );
+  });
+
+  it("describes the group the reader picked, and falls back when it isn't in view", () => {
+    expect(text(outcomeFigures(rows, "James", stages))).toBe(
+      "James: 2 of 34 deals won | Still open: $20K | Lost deals most often stopped at: Negotiation",
+    );
+    expect(outcomeFigures(rows, "Nobody", stages).highlight?.grp).toBe("Kemi");
+  });
+
+  it("describes one group alone without calling it the most", () => {
+    const got = outcomeFigures([g("Partner", 5, 1, 10, 4)], undefined, stages);
+    expect(text(got)).toBe("Partner: 1 of 5 deals won | Still open: $4K");
+  });
+
+  it("breaks ties on value and says it is a tie", () => {
+    const got = outcomeFigures(
+      [g("A", 20, 5, 10), g("B", 20, 5, 20)],
+      undefined,
+      stages,
+    );
+    expect(got.highlight?.grp).toBe("B");
+    expect(got.figures[0].label).toBe("Tied for most wins");
+  });
+
+  it("says when nothing is won yet, and has nothing without deals", () => {
+    const none = [g("A", 20, 0, 0, 20), g("B", 20, 0, 0, 20)];
+    expect(text(outcomeFigures(none, undefined, stages))).toBe(
+      "Deals won: none yet",
+    );
+    expect(outcomeFigures([], undefined, stages).figures).toEqual([]);
+  });
+});
+
+describe("pipeline created by month", () => {
+  const sources = ["inbound", "partner", "unknown"];
+
+  it("names the largest known source", () => {
+    const rows = [{ inbound: 100, partner: 900, unknown: 5000 }];
+    expect(text(byMonthFigures(rows, sources))).toBe(
+      "Largest source: Partner $900",
+    );
+  });
+
+  it("gives one source its own figure, and nothing for no pipeline", () => {
+    expect(text(byMonthFigures([{ partner: 12_617_700 }], sources))).toBe(
+      "Partner: $12.6M",
+    );
+    expect(byMonthFigures([], sources).figures).toEqual([]);
+  });
+});
+
+describe("time in stage", () => {
+  const s = (stage: string, entries: number, d: number) => ({
+    stage,
+    stage_entries: entries,
+    median_days_in_stage: d,
+  });
+
+  it("names the longest wait among stages with enough entries", () => {
+    const got = stageDaysFigures([
+      s("discovery", 50, 12),
+      s("proposal", 40, 30),
+      s("negotiation", 3, 90),
+    ]);
+    expect(text(got)).toBe("Longest median wait: Proposal 30 days");
+    expect(got.highlight?.stage).toBe("proposal");
+  });
+
+  it("says when there are too few to compare", () => {
+    expect(text(stageDaysFigures([s("discovery", 4, 12)]))).toBe(
+      "Too few stage entries to compare: under 10",
+    );
+  });
+});
+
+describe("pipeline movement", () => {
+  const m = (category: string, amount_usd: number) => ({
+    category,
+    amount_usd,
+  });
+
+  it("gives the start, the end and what was won", () => {
+    expect(
+      text(
+        movementFigures([m("start", 5000), m("won", -2000), m("end", 4000)]),
+      ),
+    ).toBe("At quarter start: $5K | Now or at quarter end: $4K | Won: $2K");
+  });
+
+  it("has nothing for an empty quarter", () => {
+    expect(movementFigures([m("start", 0), m("end", 0)]).figures).toEqual([]);
+  });
+});
+
+describe("slippage", () => {
+  const q = (
+    quarter_start: string,
+    due: number,
+    slipped: number,
+    is_complete = true,
+  ) => ({
+    quarter_start,
+    due_deals: due,
+    slipped_deals: slipped,
+    slippage_rate: slipped / due,
+    is_complete,
+  });
+
+  it("gives the last complete quarter", () => {
+    const got = slippageFigures([
+      q("2026-04-01", 20, 5),
+      q("2026-07-01", 40, 10),
+      q("2026-10-01", 30, 1, false),
+    ]);
+    expect(text(got)).toBe("Q3 2026 slipped: 25% of 40 deals");
+  });
+
+  it("shows counts, not a rate, for a small quarter", () => {
+    expect(text(slippageFigures([q("2026-07-01", 4, 2)]))).toBe(
+      "Q3 2026 slipped: 2 of 4 deals",
+    );
+  });
+
+  it("marks a quarter still running", () => {
+    expect(text(slippageFigures([q("2026-10-01", 30, 3, false)]))).toBe(
+      "Q4 2026 slipped so far: 10% of 30 deals",
+    );
+  });
+});
+
+describe("open pipeline by close month", () => {
+  it("names the largest month from the query's month total", () => {
+    const rows = [
+      { month: "2026-11-01", month_open_usd: 500 },
+      { month: "2026-12-01", month_open_usd: 9000 },
+    ];
+    expect(text(closeMonthFigures(rows))).toBe(
+      "Largest close month: Dec 2026 $9K",
+    );
+    expect(closeMonthFigures([]).figures).toEqual([]);
   });
 });

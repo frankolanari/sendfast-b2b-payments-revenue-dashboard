@@ -8,7 +8,7 @@ select
     bool_and(is_complete) as is_complete,
     count(*) as due_deals,
     count(*) filter (where is_slipped) as slipped_deals,
-    avg(case when is_slipped then 1.0 else 0.0 end) as slippage_rate,
+    avg(slip_value) as slippage_rate,
     coalesce(sum(amount_at_start_usd) filter (where is_slipped), 0) as slipped_usd
 from analytics.fct_deal_quarters
 where 1 = 1

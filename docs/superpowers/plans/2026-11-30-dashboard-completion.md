@@ -43,3 +43,5 @@ Out of scope: deployment, PGlite target editing in the static demo, `gate-7b` ta
   by the owner). Ruling: dbt has no sales velocity metric: it mixes today's open count with
   period-bounded drivers, which one MetricFlow query can't express; its win rate and cycle are
   compared instead. Audit: accuracy, web, e2e, Lighthouse (6 pages), query time.
+- Task 2 done. Ruling: Source performance keeps all group-by choices (opens on lead source) and takes
+  its win rate from the velocity query, so it follows the dictionary (closed in the period).

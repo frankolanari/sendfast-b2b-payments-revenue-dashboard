@@ -16,7 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCES = [*ROOT.glob("queries/cards/*.sql"), *ROOT.glob("dbt/models/marts/*.sql")]
 
 # Where a row-level rule is defined, so its pattern is allowed there.
-HOME = {"win rate scoring": "dbt/models/marts/fct_opportunities.sql"}
+HOME = {
+    "win rate scoring": "dbt/models/marts/fct_opportunities.sql",
+    "slippage scoring": "dbt/models/marts/fct_deal_quarters.sql",
+}
 
 # rule -> (a pattern that rewrites it by hand, where it lives instead)
 RULES = {
@@ -31,6 +34,7 @@ RULES = {
     ),
     "open pipeline due": (r"amount_usd\)\s*filter \(where [^)]*is_due", "column due_usd"),
     "lead conversion scoring": (r"is_converted then 1\.0", "column converted_value"),
+    "slippage scoring": (r"is_slipped then 1\.0", "column slip_value"),
     "left to win": (
         r"greatest\((\w+\.)?(seeded_)?target_usd - ",
         "analytics.left_to_win / analytics.coverage",

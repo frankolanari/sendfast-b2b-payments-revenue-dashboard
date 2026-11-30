@@ -33,6 +33,9 @@ METRICS: dict[str, tuple[float, bool]] = {
     "open_pipeline_usd": (CENT, True),
     "forecast_usd": (CENT, True),
     "pipeline_created_usd": (CENT, True),
+    "lead_to_opp_conversion": (RATIO, False),
+    "slippage_rate": (RATIO, False),
+    "pipeline_movement_usd": (CENT, True),
     "target_usd": (CENT, False),
     "seeded_target_usd": (CENT, False),
     "target_attainment": (RATIO, False),
@@ -103,14 +106,18 @@ class Layer:
         self._asked: dict[tuple, list[dict[str, Any]]] = {}
 
     def rows(
-        self, metrics: list[str], f: dict[str, str], group: str | None = None
+        self,
+        metrics: list[str],
+        f: dict[str, str],
+        group: str | None = None,
+        model: str = "deal",
     ) -> list[dict[str, Any]]:
         from metricflow.engine.metricflow_engine import MetricFlowQueryRequest
 
         where = []
-        for key, dimension in (("segment", "deal__segment"), ("lead_source", "deal__lead_source")):
+        for key in ("segment", "lead_source"):
             if key in f:
-                where.append(f"{{{{ Dimension('{dimension}') }}}} = '{f[key]}'")
+                where.append(f"{{{{ Dimension('{model}__{key}') }}}} = '{f[key]}'")
         if "owner_id" in f:
             where.append(f"{{{{ Entity('rep') }}}} = '{f['owner_id']}'")
         start, end = (
@@ -131,12 +138,14 @@ class Layer:
             self._asked[key] = [dict(zip(table.column_names, r, strict=True)) for r in table.rows]
         return self._asked[key]
 
-    def one(self, metrics: list[str], f: dict[str, str]) -> dict[str, Any]:
-        found = self.rows(metrics, f)
+    def one(self, metrics: list[str], f: dict[str, str], model: str = "deal") -> dict[str, Any]:
+        found = self.rows(metrics, f, model=model)
         return found[0] if found else dict.fromkeys(metrics)
 
-    def by(self, metrics: list[str], f: dict[str, str], group: str) -> dict[Any, dict[str, Any]]:
-        return {r[group]: r for r in self.rows(metrics, f, group)}
+    def by(
+        self, metrics: list[str], f: dict[str, str], group: str, model: str = "deal"
+    ) -> dict[Any, dict[str, Any]]:
+        return {r[group]: r for r in self.rows(metrics, f, group, model)}
 
 
 # ── One comparison per card ──────────────────────────────────────────────
@@ -308,6 +317,84 @@ def velocity(card, layer: Layer, c: Checks, f: dict) -> None:
             c.eq(name, "cycle_days", "sales_cycle_days", who, row["cycle_days"], cycle)
 
 
+def pipeline(card, layer: Layer, c: Checks, f: dict) -> None:
+    metric = "pipeline_created_usd"
+    shown = card("pipeline_created", f)[0][metric]
+    c.eq("pipeline_created", metric, metric, f, shown, layer.one([metric], f)[metric])
+    # Month by month and source by source (each month over the days the period covers).
+    for row in card("pipeline_by_month", f):
+        month = str(row["month"])[:10]
+        window = {**month_window(f, month), "lead_source": row["lead_source"]}
+        at = {**f, "month": month, "lead_source": row["lead_source"]}
+        theirs = layer.one([metric], window)[metric]
+        c.eq("pipeline_by_month", metric, metric, at, row[metric], theirs)
+    metric = "lead_to_opp_conversion"
+    shown = card("lead_conversion", f)[0]["conversion_rate"]
+    theirs = layer.one([metric], f, "lead")[metric]
+    c.eq("lead_conversion", "conversion_rate", metric, f, shown, theirs)
+    by_lead = {k: v for k, v in f.items() if k.startswith("date_") or k == "lead_source"}
+    found = layer.by([metric], by_lead, "lead__lead_source", "lead")
+    for row in card("lead_conversion_by_source", by_lead):
+        theirs = found.get(row["lead_source"], {}).get(metric)
+        at = {**by_lead, "lead_source": row["lead_source"]}
+        shown = row["conversion_rate"]
+        c.eq("lead_conversion_by_source", "conversion_rate", metric, at, shown, theirs)
+
+
+def quarter_window(f: dict[str, str], quarter: str) -> dict[str, str]:
+    """The filters over one whole quarter (quarterly figures are dated by its first day)."""
+    first = date.fromisoformat(quarter)
+    following = (first + timedelta(days=95)).replace(day=1)
+    who = {k: v for k, v in f.items() if not k.startswith("date_")}
+    return {**who, "date_from": quarter, "date_to": str(following - timedelta(days=1))}
+
+
+def quarterly(card, layer: Layer, c: Checks, f: dict) -> None:
+    metric = "slippage_rate"
+    for row in card("slippage_by_quarter", f):
+        quarter = str(row["quarter_start"])[:10]
+        theirs = layer.one([metric], quarter_window(f, quarter), "deal_quarter")[metric]
+        at = {**f, "quarter": quarter}
+        c.eq("slippage_by_quarter", metric, metric, at, row[metric], theirs)
+    metric = "pipeline_movement_usd"
+    if "date_from" not in f:
+        return
+    start = date.fromisoformat(f["date_from"])
+    quarter = str(date(start.year, (start.month - 1) // 3 * 3 + 1, 1))
+    window = quarter_window(f, quarter)
+    params = {k: v for k, v in f.items() if not k.startswith("date_")}
+    params["quarter_start"] = quarter
+    found = layer.by([metric], window, "movement__category", "movement")
+    for row in card("pipeline_movement", params):
+        theirs = found.get(row["category"], {}).get(metric) or 0
+        # The card shows moves out of the quarter as negative amounts.
+        shown = None if row["amount_usd"] is None else abs(row["amount_usd"])
+        at = {**params, "category": row["category"]}
+        c.eq("pipeline_movement", "amount_usd", metric, at, shown, abs(theirs))
+
+
+def stages(card, layer: Layer, c: Checks, f: dict) -> None:
+    metrics = ["open_pipeline_usd", "weighted_pipeline_usd"]
+    columns = list(zip(("open_usd", "weighted_usd"), metrics, strict=True))
+    found = layer.by(metrics, f, "deal__stage")
+    for row in card("pipeline_by_stage", f):
+        theirs = found.get(row["stage"], {})
+        at = {**f, "stage": row["stage"]}
+        for column, metric in columns:
+            c.eq("pipeline_by_stage", column, metric, at, row[column], theirs.get(metric))
+    # By close month: the card takes no period.
+    who = {k: v for k, v in f.items() if not k.startswith("date_")}
+    months: dict[str, dict] = {}
+    for row in card("stage_by_close_month", who):
+        month = str(row["month"])[:10]
+        if month not in months:
+            months[month] = layer.by(metrics, month_window(who, month), "deal__stage")
+        theirs = months[month].get(row["stage"], {})
+        at = {**who, "month": month, "stage": row["stage"]}
+        for column, metric in columns:
+            c.eq("stage_by_close_month", column, metric, at, row[column], theirs.get(metric))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scale", type=float, default=1.0, help="the scale of the loaded data")
@@ -341,6 +428,8 @@ def main(argv: list[str] | None = None) -> int:
         for who in whos:
             f = {**period, **who}
             for check in (headline, ratios, by_source, by_month, composition, velocity):
+                check(card, layer, c, f)
+            for check in (pipeline, quarterly, stages):
                 check(card, layer, c, f)
             reps(card, layer, c, f, names)
 
