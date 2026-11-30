@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import UTC, date
 from typing import Any
 
@@ -328,6 +328,7 @@ class Leads:
             )
             self.rows.append(
                 {
+                    "account": str(x.account_id),
                     "segment": info.at[x.account_id, "segment"],
                     "lead_source": opt(x.observed_source) or "unknown",
                     "account_owner": t.owner_id[int(info.at[x.account_id, "owner_rep"])],
@@ -339,6 +340,10 @@ class Leads:
             )
         self.stays: list[tuple[str, date, float, dict]] = []
         history = w.stage_history.sort_values(["opp_id", "entered_at"])
+        # (deal, stage) -> the UTC day it last entered that stage.
+        self.entered = {
+            (e.opp_id, e.stage): e.entered_at.astimezone(UTC).date() for e in history.itertuples()
+        }
         previous = None
         for e in history.itertuples():
             if previous is not None and previous.opp_id == e.opp_id and e.opp_id in by_id:
@@ -399,6 +404,47 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
         a.eq(c, "open_here_usd", at, sum(d["usd"] for d in open_), r.get("open_here_usd"), MONEY)
         value = sum(x["deal"]["usd"] for x in reached if x["deal"])
         a.eq(c, "value_usd", at, value, r.get("value_usd"), MONEY)
+
+    # The drill-down behind the funnel: every lead, how far it got and when it entered each stage.
+    c = "funnel_deals"
+    steps = (*STAGES, "won")
+
+    def shape(owner, account, created, rank, amount, entered) -> tuple:
+        money = None if amount is None else round(float(amount), 2)
+        return (str(account), str(created), int(rank), owner, money, *entered)
+
+    expected = []
+    for x in journeys:
+        deal = x["deal"]
+        days = tuple(
+            str(leads.entered[(deal["id"], s)]) if deal and (deal["id"], s) in leads.entered
+            else "None"
+            for s in steps
+        )  # fmt: skip
+        expected.append(
+            shape(
+                t.reps[x["owner_id"]]["name"],
+                x["account"],
+                x["created"],
+                deal["furthest"] if deal else 0,
+                deal["amount"] if deal else None,
+                days,
+            )
+        )
+    got_list = [
+        shape(
+            r["rep_name"],
+            r["account_id"],
+            str(r["created_date"])[:10],
+            r["stage_reached"],
+            r["amount_usd"],
+            tuple(str(r[f"{s}_date"])[:10] for s in steps),
+        )
+        for r in rows(c, f)
+    ]
+    a.eq(c, "leads", f, len(expected), len(got_list))
+    differing = Counter(expected) - Counter(got_list)
+    a.eq(c, "rows that differ", f, 0, sum(differing.values()))
 
     c = "days_in_stage"
     keys = [k for k in ("segment", "lead_source", "owner_id") if k in f]

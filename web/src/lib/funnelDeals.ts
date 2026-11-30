@@ -1,0 +1,115 @@
+/**
+ * The records behind one funnel step (owner, 2026-11-30): who dropped off there, who is still
+ * sitting there, or everyone who reached it. It only picks, searches and orders the rows of the
+ * funnel_deals query; no figure is worked out here.
+ */
+import type { Row } from "@/api/useCard";
+import { toNumber } from "./format";
+
+export type StageView = "dropped" | "open" | "reached";
+export type SortKey = "company" | "owner" | "amount" | "entered" | "status";
+
+export interface StageRow {
+  id: string;
+  accountId: string;
+  company: string;
+  owner: string;
+  amount: number | null;
+  /** The day it entered the stage; for a lead, the day it was created. */
+  entered: string | null;
+  status: string;
+}
+
+/** Funnel ranks: 0 is a lead, 5 is won; the four between are the open stages. */
+export const LEADS = 0;
+export const WON = 5;
+const ENTERED = [
+  "created_date",
+  "discovery_date",
+  "qualified_date",
+  "proposal_date",
+  "negotiation_date",
+  "won_date",
+];
+
+/** The lists a step offers, in the order shown; the first is who dropped off. */
+export function viewsFor(rank: number): { key: StageView; label: string }[] {
+  if (rank === LEADS)
+    return [
+      { key: "dropped", label: "No deal" },
+      { key: "reached", label: "All leads" },
+    ];
+  if (rank === WON) return [{ key: "reached", label: "Won" }];
+  return [
+    { key: "dropped", label: "Dropped off" },
+    { key: "open", label: "Still open" },
+    { key: "reached", label: "All that reached" },
+  ];
+}
+
+const text = (v: unknown) =>
+  v === null || v === undefined ? "" : String(v).slice(0, 200);
+
+function statusAt(r: Row, rank: number): string {
+  const reached = Number(r.stage_reached);
+  if (rank === LEADS) return reached === LEADS ? "No deal" : "Became a deal";
+  if (reached > rank) return "Moved on";
+  if (rank === WON) return "Won";
+  return r.outcome === "lost" ? "Lost" : "Open";
+}
+
+export function stageRows(
+  rows: Row[],
+  rank: number,
+  view: StageView,
+): StageRow[] {
+  return rows
+    .filter((r) => {
+      const reached = Number(r.stage_reached);
+      if (view === "reached") return reached >= rank;
+      if (rank === LEADS) return reached === LEADS;
+      return (
+        reached === rank && r.outcome === (view === "dropped" ? "lost" : "open")
+      );
+    })
+    .map((r) => {
+      const date = r[ENTERED[rank]!];
+      return {
+        id: String(r.lead_id),
+        accountId: text(r.account_id),
+        company: text(r.account_name) || "Unknown company",
+        owner: text(r.rep_name) || "No owner",
+        amount: toNumber(r.amount_usd),
+        entered: date ? String(date).slice(0, 10) : null,
+        status: statusAt(r, rank),
+      };
+    });
+}
+
+export function search(rows: StageRow[], query: string): StageRow[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return rows;
+  return rows.filter(
+    (r) =>
+      r.company.toLowerCase().includes(q) || r.owner.toLowerCase().includes(q),
+  );
+}
+
+/** Blanks always last, whichever way the column is sorted. */
+export function sortRows(
+  rows: StageRow[],
+  key: SortKey,
+  direction: "asc" | "desc",
+): StageRow[] {
+  const way = direction === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = a[key];
+    const y = b[key];
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    const order =
+      typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y));
+    return order * way || a.company.localeCompare(b.company);
+  });
+}

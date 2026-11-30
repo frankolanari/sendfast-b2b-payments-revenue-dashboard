@@ -10,7 +10,12 @@ import { CardError, createCardApp } from "./app";
 import { cardSql } from "./sql.generated";
 import { addTargetRoutes, type TargetStore } from "./targets";
 
-const ROW_LIMIT = 2000; // no card needs more; protects the browser
+const ROW_LIMIT = 2000; // no summary card needs more; protects the browser
+/**
+ * Cards that list records one by one. Past its limit such a list is refused, never cut short: a
+ * list that silently stops early reads as complete.
+ */
+const LIST_LIMITS: Record<string, number> = { funnel_deals: 20_000 };
 
 /** Card SQL -> SQL with bound parameters. Values are never pasted into the text. */
 export function renderQuery(
@@ -89,13 +94,18 @@ export function createApp({ query, targets }: AppConfig) {
       console.error(`card ${slug}:`, (err as Error).message);
       throw new CardError("the query failed");
     }
+    const listLimit = LIST_LIMITS[slug];
+    if (listLimit && out.rows.length > listLimit)
+      throw new CardError(
+        "too many rows to show: narrow the period or filters",
+      );
     return {
       card: slug,
       columns: out.fields.map((f) => ({
         name: f.name,
         type: BASE_TYPES[f.dataTypeID] ?? "type/*",
       })),
-      rows: out.rows.slice(0, ROW_LIMIT),
+      rows: out.rows.slice(0, listLimit ?? ROW_LIMIT),
     };
   });
   addTargetRoutes(app, query, targets);

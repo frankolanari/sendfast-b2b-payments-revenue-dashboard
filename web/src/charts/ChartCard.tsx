@@ -22,7 +22,7 @@ export function Figures({ items }: { items: Figure[] }) {
   );
 }
 
-function downloadCsv(name: string, rows: Record<string, unknown>[]) {
+export function downloadCsv(name: string, rows: Record<string, unknown>[]) {
   const url = URL.createObjectURL(
     new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }),
   );

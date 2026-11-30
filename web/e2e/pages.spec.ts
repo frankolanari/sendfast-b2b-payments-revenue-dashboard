@@ -371,3 +371,87 @@ test("the funnel's cards are titled as drop-off", async ({ page }) => {
     funnel.getByRole("list", { name: "Drop-off by stage" }),
   ).toBeVisible();
 });
+
+test("a drop-off card lists who dropped off, with search, sorting and download", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.goto("/pipeline");
+  await settled(page);
+  const card = page.getByRole("button", {
+    name: "Negotiation: who dropped off",
+  });
+  const lost = Number(
+    (await card.innerText())
+      .match(/lost · ([\d,]+) deals/)![1]!
+      .replace(/,/g, ""),
+  );
+  await card.click();
+  const list = page.getByRole("dialog", { name: "Negotiation" });
+  await expect(
+    list.getByRole("button", { name: "Dropped off" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const body = list.getByRole("table").locator("tbody tr");
+  await expect(body).toHaveCount(lost);
+  // Newest entry first, and any column can be sorted.
+  await expect(
+    list.getByRole("columnheader", { name: /Entered stage/ }),
+  ).toHaveAttribute("aria-sort", "descending");
+  await list.getByRole("button", { name: "Company" }).click();
+  await expect(
+    list.getByRole("columnheader", { name: /Company/ }),
+  ).toHaveAttribute("aria-sort", "ascending");
+  const first = await body.first().locator("th").innerText();
+  await list
+    .getByRole("searchbox", { name: "Search company or owner" })
+    .fill(first);
+  await expect(body.first().locator("th")).toHaveText(first);
+  expect(await body.count()).toBeLessThan(lost);
+  const download = page.waitForEvent("download");
+  await list.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toBe(
+    "negotiation-dropped-off.csv",
+  );
+  await list.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a funnel stage lists everyone who reached it", async ({ page }) => {
+  await page.goto("/pipeline");
+  await settled(page);
+  const segment = page.getByRole("button", {
+    name: /^Proposal: [\d,]+ leads$/,
+  });
+  const reached = Number(
+    (await segment.getAttribute("aria-label"))!
+      .match(/([\d,]+) leads/)![1]!
+      .replace(/,/g, ""),
+  );
+  await segment.click();
+  const list = page.getByRole("dialog", { name: "Proposal" });
+  await expect(
+    list.getByRole("button", { name: "All that reached" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(list.getByRole("table").locator("tbody tr")).toHaveCount(
+    reached,
+  );
+  // The list opens on its own: no focus window behind it.
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("the stage list also opens from inside the funnel's window", async ({
+  page,
+}) => {
+  await page.goto("/pipeline");
+  await settled(page);
+  await page.getByRole("button", { name: "Expand Sales funnel" }).click();
+  const funnel = page.getByRole("dialog", { name: "Sales funnel" });
+  await funnel.getByRole("button", { name: "Leads: who dropped off" }).click();
+  const list = page.getByRole("dialog", { name: "Leads" });
+  await expect(list.getByRole("table")).toBeVisible();
+  await list.getByRole("button", { name: "Close" }).click();
+  await expect(funnel).toBeVisible();
+});

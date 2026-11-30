@@ -7,6 +7,7 @@ import { buildOutcomeFlow, GATES } from "@/charts/flows";
 import { Funnel } from "@/charts/Funnel";
 import { KpiTile } from "@/charts/KpiTile";
 import { Sankey } from "@/charts/Sankey";
+import { StageDeals } from "@/charts/StageDeals";
 import { Waterfall } from "@/charts/Waterfall";
 import { AccountLink } from "@/components/AccountLink";
 import { CardFilter } from "@/components/ChartFilter";
@@ -25,7 +26,9 @@ import {
   stageDaysFigures,
 } from "@/insights/figures";
 import { count, currency, days, month, percent } from "@/lib/format";
+import { type StageView } from "@/lib/funnelDeals";
 import { DIMENSIONS, groupRows } from "@/lib/groups";
+import { useState } from "react";
 import {
   cardParams,
   ignoredFilters,
@@ -92,6 +95,10 @@ function Legend({
 export function PipelinePage() {
   const [f, set] = useFilters();
   const cross = useCrossFilter();
+  /** The funnel step whose records are listed, and the list it opens on. */
+  const [drill, setDrill] = useState<{ rank: number; view: StageView } | null>(
+    null,
+  );
   const p = (slug: CardSlug) => cardParams(slug, f);
   const skip = (...slugs: CardSlug[]) => ignoredFilters(slugs, f);
   const periodLabel = periodOf(f).label;
@@ -302,6 +309,7 @@ export function PipelinePage() {
             stageLabel={(v) => (v === "lead" ? "Leads" : cap(v))}
             ariaLabel="Leads followed to won: count reaching each step"
             details={funnelDetails}
+            onSelect={(rank) => setDrill({ rank, view: "reached" })}
           />
           {/* The cards under the funnel are losses; only the last one, under Won, is not. */}
           <div className="mt-5 grid grid-cols-6 items-end gap-px">
@@ -309,7 +317,7 @@ export function PipelinePage() {
               <h3 className="font-display text-base">Drop-off by stage</h3>
               <p className="text-xs text-muted-foreground">
                 Leads with no deal, then deals lost at each stage. Still open is
-                not lost.
+                not lost. Click a card to see who.
               </p>
             </div>
             <div className="mx-1 border-b-2 border-border pb-1.5 text-center font-display text-base">
@@ -323,52 +331,78 @@ export function PipelinePage() {
             {(funnel.query.data ?? []).map((r, i) => {
               const leak = r.stage === funnelI.highlight?.stage;
               return (
-                <li
-                  key={String(r.stage)}
-                  className={`mx-1 rounded-lg border px-2 py-2 text-center ${leak ? "border-brand-accent bg-foreground/5" : ""}`}
-                >
-                  {i === 0 ? (
-                    <>
-                      <div className="font-display text-lg">
-                        {count(noDeal)}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        no deal
-                      </div>
-                    </>
-                  ) : i <= GATES.length ? (
-                    <>
-                      <div
-                        className={`font-display text-lg ${leak ? "text-brand-accent" : ""}`}
-                      >
-                        {currency(r.lost_here_usd)}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        lost · {count(r.lost_here)} deals
-                      </div>
-                      <div className="mt-1 text-xs text-ink-secondary">
-                        {currency(r.open_here_usd)} still open
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="font-display text-lg">
-                        {currency(r.value_usd)}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        won · {count(r.reached)} deals
-                      </div>
-                      <div className="mt-1 text-xs text-ink-secondary">
-                        {leads ? percent(num(r.reached) / leads) : "–"} of leads
-                      </div>
-                    </>
-                  )}
+                <li key={String(r.stage)} className="mx-1 flex">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDrill({
+                        rank: i,
+                        view: i > GATES.length ? "reached" : "dropped",
+                      })
+                    }
+                    aria-label={`${i === 0 ? "Leads" : cap(r.stage)}: ${i > GATES.length ? "see the deals" : "who dropped off"}`}
+                    className={`w-full rounded-lg border px-2 py-2 text-center outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring ${leak ? "border-brand-accent bg-foreground/5" : ""}`}
+                  >
+                    {i === 0 ? (
+                      <>
+                        <span className="block font-display text-lg">
+                          {count(noDeal)}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          no deal
+                        </span>
+                      </>
+                    ) : i <= GATES.length ? (
+                      <>
+                        <span
+                          className={`block font-display text-lg ${leak ? "text-brand-accent" : ""}`}
+                        >
+                          {currency(r.lost_here_usd)}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          lost · {count(r.lost_here)} deals
+                        </span>
+                        <span className="mt-1 block text-xs text-ink-secondary">
+                          {currency(r.open_here_usd)} still open
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="block font-display text-lg">
+                          {currency(r.value_usd)}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          won · {count(r.reached)} deals
+                        </span>
+                        <span className="mt-1 block text-xs text-ink-secondary">
+                          {leads ? percent(num(r.reached) / leads) : "–"} of
+                          leads
+                        </span>
+                      </>
+                    )}
+                  </button>
                 </li>
               );
             })}
           </ul>
         </ChartCard>
       </Section>
+
+      {drill && (
+        <StageDeals
+          key={`${drill.rank}:${drill.view}`}
+          rank={drill.rank}
+          stage={
+            drill.rank === 0
+              ? "Leads"
+              : cap(funnel.query.data?.[drill.rank]?.stage)
+          }
+          start={drill.view}
+          params={cardParams("funnel_deals", funnel.f)}
+          periodText={periodOf(funnel.f).inline}
+          onClose={() => setDrill(null)}
+        />
+      )}
 
       <Section title="How the pipeline moved">
         <div className="grid gap-4 [&>*]:min-w-0">

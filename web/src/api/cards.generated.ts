@@ -372,6 +372,19 @@ export const cards = {
     ],
     "required": []
   },
+  "funnel_deals": {
+    "name": "Funnel deals",
+    "collection": "Pipeline",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "grr": {
     "name": "Gross revenue retention (GRR)",
     "collection": "Revenue",

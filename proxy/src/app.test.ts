@@ -151,3 +151,23 @@ describe("POST /api/cards/:slug", () => {
     log.mockRestore();
   });
 });
+
+describe("the funnel's deal list", () => {
+  const many = (n: number) => Array.from({ length: n }, () => [1]);
+
+  it("carries every lead of a long period", async () => {
+    const { app } = fakeDatabase(false, many(5000));
+    const res = await post(app, "funnel_deals", { parameters: {} });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { rows: unknown[] }).rows).toHaveLength(5000);
+  });
+
+  it("is refused past its limit, never cut short", async () => {
+    const { app } = fakeDatabase(false, many(20_001));
+    const res = await post(app, "funnel_deals", { parameters: {} });
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toMatch(
+      /too many rows/i,
+    );
+  });
+});

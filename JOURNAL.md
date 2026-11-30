@@ -746,6 +746,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: title any row of derived cards, and separate the one that measures something else. Specific: funnel.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: see who is behind each funnel step
+**Type:** milestone
+**What happened:** The owner asked to click a funnel stage or a drop-off card and see the records: company, owner, deal size and the date it entered the stage, newest first, searchable, sortable and downloadable. A card opens on who dropped off; a funnel stage on everyone who reached it. New query `funnel_deals`, recalculated from the generator's data (107,317 figures agree). The recalculation caught that the server returns at most 2,000 rows and silently drops the rest: "All time" listed 2,000 of 3,912 leads. This list now carries up to 20,000 and is refused beyond that. Other queries still cut at 2,000 as before; their existing test expects it. There is no deal name in the data, so search covers company and owner.
+**Why it matters:** A list that stops early without saying so reads as complete.
+**Generic vs specific (#skill):** generic: when a summary query becomes a record list, check the row cap and recalculate the longest period. Specific: 2,000-row server limit.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
