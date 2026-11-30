@@ -356,3 +356,18 @@ test("an old Overview link leads to Forecast and keeps its filters", async ({
   await expect(page).toHaveURL(/\/forecast\?period=q%3A2026-3$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Forecast");
 });
+
+test("the funnel's cards are titled as drop-off", async ({ page }) => {
+  await page.goto("/pipeline");
+  await settled(page);
+  const funnel = page.locator("section", {
+    has: page.getByRole("heading", { name: "Sales funnel", exact: true }),
+  });
+  await expect(
+    funnel.getByRole("heading", { level: 3, name: "Drop-off by stage" }),
+  ).toBeVisible();
+  await expect(funnel.getByText(/still open is not lost/i)).toBeVisible();
+  await expect(
+    funnel.getByRole("list", { name: "Drop-off by stage" }),
+  ).toBeVisible();
+});

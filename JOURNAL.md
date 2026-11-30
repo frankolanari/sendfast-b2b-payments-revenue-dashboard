@@ -739,6 +739,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: read a spoken list back before acting on it. Specific: page names.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Owner: the funnel's loss cards need a title
+**Type:** pushback
+**What happened:** First of the page-by-page improvements. The owner could not tell that the small cards under the sales funnel show leakage. They now sit under a title, "Drop-off by stage", saying that they are leads with no deal and deals lost at each stage, and that still-open value is not lost; the sixth card, which is not a loss, is headed "Won" apart from them.
+**Why it matters:** Figures that need their meaning guessed are not read.
+**Generic vs specific (#skill):** generic: title any row of derived cards, and separate the one that measures something else. Specific: funnel.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

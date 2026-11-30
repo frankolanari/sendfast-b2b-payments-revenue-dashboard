@@ -289,7 +289,7 @@ export function PipelinePage() {
         <ChartCard
           name="Sales funnel"
           insight={<Figures items={funnelI.figures} />}
-          note={`Leads created, ${periodOf(funnel.f).inline}, followed to their deals. Under each step: what leaked there. Hover a step for more.`}
+          note={`Leads created, ${periodOf(funnel.f).inline}, followed to their deals. Hover a step for more.`}
           query={funnel.query}
           isEmpty={!leads}
           {...own("lead_funnel", "funnel", "Sales funnel", funnel)}
@@ -303,9 +303,22 @@ export function PipelinePage() {
             ariaLabel="Leads followed to won: count reaching each step"
             details={funnelDetails}
           />
+          {/* The cards under the funnel are losses; only the last one, under Won, is not. */}
+          <div className="mt-5 grid grid-cols-6 items-end gap-px">
+            <div className="col-span-5 mx-1 border-b-2 border-brand-accent pb-1.5">
+              <h3 className="font-display text-base">Drop-off by stage</h3>
+              <p className="text-xs text-muted-foreground">
+                Leads with no deal, then deals lost at each stage. Still open is
+                not lost.
+              </p>
+            </div>
+            <div className="mx-1 border-b-2 border-border pb-1.5 text-center font-display text-base">
+              Won
+            </div>
+          </div>
           <ul
-            className="mt-3 grid grid-cols-6 gap-px"
-            aria-label="Leakage at each step"
+            className="mt-2 grid grid-cols-6 gap-px"
+            aria-label="Drop-off by stage"
           >
             {(funnel.query.data ?? []).map((r, i) => {
               const leak = r.stage === funnelI.highlight?.stage;
