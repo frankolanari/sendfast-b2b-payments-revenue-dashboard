@@ -4,6 +4,7 @@ import { SNAPSHOT } from "@/api/client";
 import type { Row } from "@/api/useCard";
 import { NotchedBar } from "@/charts/NotchedBar";
 import { TargetColumns } from "@/charts/TargetColumns";
+import { FocusCard } from "@/components/FocusCard";
 import { currency } from "@/lib/format";
 
 export interface Goal {
@@ -54,70 +55,83 @@ export function GoalCard({
 }) {
   const shown = query.data ? goal(query.data[0] ?? {}) : null;
   return (
-    <section className="shadow-card flex flex-col overflow-hidden rounded-xl border bg-card">
-      <header className="flex items-start justify-between gap-2 p-5 pb-0">
-        <div>
-          <h2 className="font-display text-lg tracking-tight">{name}</h2>
-          <p className="text-sm text-muted-foreground">{measures}</p>
-        </div>
-        {filter}
-      </header>
-      <div className="flex flex-1 flex-col px-5 py-5">
-        {query.isPending ? (
-          <div
-            className="h-20 animate-pulse rounded-lg bg-muted/60"
-            aria-busy="true"
-            aria-label="Loading"
-          />
-        ) : !shown ? (
-          <p className="text-sm text-destructive">
-            {SNAPSHOT && query.error instanceof Error
-              ? query.error.message
-              : "This figure couldn't load. Try again later."}
-          </p>
-        ) : (
-          <>
-            <p
-              className={
-                shown.kind === "figure"
-                  ? "font-display text-5xl tracking-tight"
-                  : "text-2xl font-semibold"
-              }
-            >
-              {shown.headline}
-            </p>
-            <p className="mb-2 text-sm text-muted-foreground">{shown.label}</p>
-            {shown.kind === "bar" && (
-              <NotchedBar
-                value={shown.value}
-                target={shown.target}
-                targetLabel={`${shown.targetName} ${currency(shown.target)}`}
-                endLabel={shown.endLabel}
-                ariaLabel={`${name}: ${shown.label} ${shown.headline}. ${shown.endLabel ? `${shown.endLabel} of target. ` : ""}${shown.summary}`}
+    <FocusCard
+      name={name}
+      narrow
+      className="shadow-card flex flex-col overflow-hidden rounded-xl border bg-card"
+    >
+      {({ open, control }) => (
+        <>
+          <header className="flex items-start justify-between gap-2 p-5 pb-0">
+            <div>
+              <h2 className="font-display text-lg tracking-tight">{name}</h2>
+              <p className="text-sm text-muted-foreground">{measures}</p>
+            </div>
+            <div className="flex shrink-0 gap-1">
+              {open && filter}
+              {control}
+            </div>
+          </header>
+          <div className="flex flex-1 flex-col px-5 py-5">
+            {query.isPending ? (
+              <div
+                className="h-20 animate-pulse rounded-lg bg-muted/60"
+                aria-busy="true"
+                aria-label="Loading"
               />
+            ) : !shown ? (
+              <p className="text-sm text-destructive">
+                {SNAPSHOT && query.error instanceof Error
+                  ? query.error.message
+                  : "This figure couldn't load. Try again later."}
+              </p>
+            ) : (
+              <>
+                <p
+                  className={
+                    shown.kind === "figure"
+                      ? "font-display text-5xl tracking-tight"
+                      : "text-2xl font-semibold"
+                  }
+                >
+                  {shown.headline}
+                </p>
+                <p className="mb-2 text-sm text-muted-foreground">
+                  {shown.label}
+                </p>
+                {shown.kind === "bar" && (
+                  <NotchedBar
+                    value={shown.value}
+                    target={shown.target}
+                    targetLabel={`${shown.targetName} ${currency(shown.target)}`}
+                    endLabel={shown.endLabel}
+                    ariaLabel={`${name}: ${shown.label} ${shown.headline}. ${shown.endLabel ? `${shown.endLabel} of target. ` : ""}${shown.summary}`}
+                  />
+                )}
+                {shown.kind === "columns" && (
+                  <TargetColumns
+                    name={name}
+                    target={shown.target}
+                    targetName={shown.targetName}
+                    parts={shown.parts ?? []}
+                  />
+                )}
+              </>
             )}
-            {shown.kind === "columns" && (
-              <TargetColumns
-                name={name}
-                target={shown.target}
-                targetName={shown.targetName}
-                parts={shown.parts ?? []}
-              />
-            )}
-          </>
-        )}
-      </div>
-      {/* One footer height for all, so the bars line up across a row. */}
-      {shown && (
-        <footer className="min-h-20 border-t bg-foreground/5 px-5 py-3">
-          <p className="text-sm font-medium">{shown.summary}</p>
-          {shown.details.map((line) => (
-            <p key={line} className="text-xs text-muted-foreground">
-              {line}
-            </p>
-          ))}
-        </footer>
+          </div>
+          {/* One footer height for all, so the bars line up across a row. */}
+          {shown && (
+            <footer className="min-h-20 border-t bg-foreground/5 px-5 py-3">
+              <p className="text-sm font-medium">{shown.summary}</p>
+              {shown.details.map((line) => (
+                <p key={line} className="text-xs text-muted-foreground">
+                  {line}
+                </p>
+              ))}
+            </footer>
+          )}
+        </>
       )}
-    </section>
+    </FocusCard>
   );
 }

@@ -223,7 +223,7 @@ export function TargetSettings({
   const all = rows as unknown as TargetRow[];
   const teams = [...new Set(all.map((r) => r.team))];
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid cursor-auto gap-4 xl:grid-cols-2" data-keep-click>
       {teams.map((team) => {
         const own = all.filter((r) => r.team === team);
         const id = `${quarter}:${team}`;

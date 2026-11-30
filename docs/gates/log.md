@@ -145,3 +145,13 @@ fairness cases are re-written against the figures in `figures.test.ts`. Browser 
 2026-11-27 layout approval (Pipeline and Team chart lists; the group-by test now names Source
 performance). Added: Team, target and phone-width browser checks, and more accuracy and semantic
 comparisons. No tolerance or golden value changed. Stage 7B is not tagged: design sign-off is open.
+
+## 2026-11-30 · Owner decision: simple filter bar and a focus window (rule 1a)
+
+The owner asked for simpler filters and for each card's filter and data to appear only in a window
+opened from the card, with nothing chosen there kept on closing, and approved option A ("go"). This
+replaces the 2026-11-27 rule that a chart keeps its own filter on the page.
+
+Test changes that follow: the per-chart URL tests in `web/src/state/charts.test.ts` are replaced by
+tests of the window's temporary filter; two browser tests now open the card or the Filters popover
+before the same checks. Four browser checks were added. No data check changed.

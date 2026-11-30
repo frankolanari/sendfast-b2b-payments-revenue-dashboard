@@ -78,7 +78,7 @@ export function TeamPage() {
 
   return (
     <>
-      <FilterBar show={WHO} basis />
+      <FilterBar show={WHO} />
 
       <Section title="Reps">
         <ChartCard

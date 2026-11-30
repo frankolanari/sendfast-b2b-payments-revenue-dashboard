@@ -724,6 +724,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: add a viewport check before review. Specific: the Sankey on phones.
 **Tags:** #skill
 
+## 2026-11-30 · Stage 7B · Owner: filters felt overwhelming; cards open into a focus window
+**Type:** pushback
+**What happened:** The owner asked for simpler filters and no filter buttons on the cards: clicking a card enlarges it, filtering and data live there, and closing puts everything back. Chosen: one period list in the page bar, the other choices behind "Filters". Cards open on a click that has no other job, so account links, target inputs and bar clicks keep working; a bar clicked inside the window filters that card only. The focus filter is held in memory instead of the URL, which removed the per-chart URL code.
+**Options considered / pushback:** Period only on the page; or one extra dimension per page. A click anywhere on a chart, bars included, was rejected: it would have taken away filtering the page by clicking.
+**Why it matters:** Controls that appear when a reader asks for them keep a demo readable. This reverses the 2026-11-27 per-chart filter design.
+**Generic vs specific (#skill):** generic: put exploration controls in a focused view, and make its state disposable. Specific: none.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

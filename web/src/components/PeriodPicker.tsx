@@ -204,3 +204,38 @@ export function PeriodPicker({
     </div>
   );
 }
+
+/** The names a demo reader looks for, beside the dates they stand for. */
+const NAMES: Record<string, string> = {
+  "q:2026-4": "This quarter",
+  "q:2026-3": "Last quarter",
+  "m:2026-10": "This month",
+  sep2026: "Last month",
+};
+
+/** The page's period as one list; other dates, weeks and years sit under "Filters". */
+export function QuickPeriod({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const keys = SNAPSHOT_PERIODS.includes(value)
+    ? SNAPSHOT_PERIODS
+    : [value, ...SNAPSHOT_PERIODS];
+  return (
+    <SelectBox
+      label="Period"
+      name="quick_period"
+      value={value}
+      options={keys.map((k) => ({
+        value: k,
+        label: NAMES[k]
+          ? `${NAMES[k]} · ${resolvePeriod(k)!.label}`
+          : resolvePeriod(k)!.label,
+      }))}
+      onChange={onChange}
+    />
+  );
+}

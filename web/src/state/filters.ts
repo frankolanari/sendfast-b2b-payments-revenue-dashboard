@@ -1,7 +1,8 @@
 /**
- * Filter state lives in the URL (shareable links, PLAN.md Stage 7). A page filter drives every
- * card; a chart can take its own filter and then ignores the page's until that is cleared
- * (owner, 2026-11-27). Each card receives only the parameters it accepts (the registry).
+ * The page filter lives in the URL (shareable links, PLAN.md Stage 7) and drives every card. A
+ * card opened in the focus window can take its own filter to explore with; that filter is held in
+ * memory and ends when the window closes (owner, 2026-11-30). Each card receives only the
+ * parameters it accepts (the registry).
  * Periods resolve to dates over the fixed as-of date (D11): lib/period.ts.
  */
 import { useSyncExternalStore } from "react";
@@ -39,7 +40,7 @@ export interface Filters extends Selection {
   outcome_focus?: string;
   /** The account shown on Account 360. */
   account?: string;
-  /** Charts that have their own filter, by chart id. */
+  /** The focused card's own filter, by chart id. Never in the URL. */
   charts?: Record<string, Selection>;
 }
 const VIEW_KEYS = ["velocity_by", "outcome_by"] as const;
@@ -50,7 +51,6 @@ export const FILTER_KEYS: FilterKey[] = [
   "owner_id",
   "corridor",
 ];
-const CHART_PREFIX = "at.";
 
 /** The period a selection names (parsing guarantees it names one). */
 export const periodOf = (f: Selection): Period =>
@@ -90,11 +90,6 @@ export function parseFilters(
   if (focus) f.outcome_focus = focus;
   const account = q.get("account");
   if (account) f.account = account;
-  for (const [key, value] of q) {
-    if (!key.startsWith(CHART_PREFIX)) continue;
-    const own = parseSelection(new URLSearchParams(value), fallback);
-    f.charts = { ...f.charts, [key.slice(CHART_PREFIX.length)]: own };
-  }
   return f;
 }
 
@@ -108,12 +103,6 @@ export function serializeFilters(
   for (const k of VIEW_KEYS) if (f[k]) q.set(k, f[k]!);
   if (f.outcome_focus) q.set("outcome_focus", f.outcome_focus);
   if (f.account) q.set("account", f.account);
-  for (const [id, own] of Object.entries(f.charts ?? {})) {
-    // A chart's own filter is always written in full: it must not move with the page.
-    const inner = new URLSearchParams({ period: own.period });
-    writeSelection(inner, own);
-    q.set(CHART_PREFIX + id, inner.toString());
-  }
   const s = q.toString();
   return s ? `?${s}` : "";
 }
@@ -127,6 +116,75 @@ export function chartFilters(f: Filters, chart: string): Filters {
   delete view.basis;
   return { ...view, ...own };
 }
+
+// ── The focus window: one card opened to explore (nothing here outlives it) ──
+let focus: { open: boolean; chart?: string; own?: Selection } = { open: false };
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+
+export function openFocus(chart?: string) {
+  focus = { open: true, chart };
+  notify();
+}
+
+export function closeFocus() {
+  if (!focus.open) return;
+  focus = { open: false };
+  notify();
+}
+
+/** The open card names itself when its filter appears, so bar clicks know which card they mean. */
+export function focusOn(chart: string) {
+  if (!focus.open || focus.chart === chart) return;
+  focus = { ...focus, chart };
+  notify();
+}
+
+/** The focused card's filter; null hands it back to the page filter. */
+export function setFocusFilter(own: Selection | null) {
+  focus = { ...focus, own: own ?? undefined };
+  notify();
+}
+
+const withState = (page: Filters, state: typeof focus): Filters =>
+  state.chart && state.own
+    ? { ...page, charts: { [state.chart]: state.own } }
+    : page;
+
+/** The page's filters plus the focused card's own, if it has one. */
+export const withFocus = (page: Filters): Filters => withState(page, focus);
+
+/** What a card shows now, changed: its own filter, complete in itself. */
+function changed(base: Filters, next: Partial<Selection>): Selection {
+  const start: Selection = { period: base.period };
+  if (base.basis) start.basis = base.basis;
+  for (const k of FILTER_KEYS) if (base[k]) start[k] = base[k];
+  const merged: Selection = { ...start, ...next };
+  for (const k of FILTER_KEYS) if (!merged[k]) delete merged[k];
+  return merged;
+}
+
+/**
+ * A click on a bar inside the focus window filters that card only. False when no window is open,
+ * so the click belongs to the page.
+ */
+export function focusCross(
+  page: Filters,
+  key: FilterKey,
+  value: unknown,
+): boolean {
+  if (!focus.open) return false;
+  if (focus.chart) {
+    const base = chartFilters(withFocus(page), focus.chart);
+    const v = String(value);
+    setFocusFilter(changed(base, { [key]: base[key] === v ? undefined : v }));
+  }
+  return true;
+}
+
+// A click that filtered something must not also open the card it was in.
+let justFiltered = false;
+export const clickFiltered = () => justFiltered;
 
 /** The first day of the quarter a period ends in, never past the data. */
 function quarterStart(p: Period): string {
@@ -160,8 +218,6 @@ export function cardParams(
 }
 
 // ── URL store (no router library: history API + useSyncExternalStore) ──
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
 if (typeof window !== "undefined") window.addEventListener("popstate", notify);
 
 function subscribe(l: () => void) {
@@ -169,12 +225,14 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 const getSearch = () => window.location.search;
+const getFocus = () => focus;
 const getPath = () => window.location.pathname;
 
 export function useFilters(): [Filters, (next: Partial<Filters>) => void] {
   const search = useSyncExternalStore(subscribe, getSearch);
   const fallback = defaultPeriod(useSyncExternalStore(subscribe, getPath));
-  const filters = parseFilters(search, fallback);
+  const open = useSyncExternalStore(subscribe, getFocus, getFocus);
+  const filters = withState(parseFilters(search, fallback), open);
   const set = (next: Partial<Filters>) => {
     const merged = { ...filters, ...next };
     // The static demo holds one filter at a time: the newest choice replaces the others.
@@ -203,35 +261,22 @@ export function navigate(
   path: string,
   search: string = window.location.search,
 ) {
+  closeFocus();
   window.history.pushState(null, "", path + search);
   window.scrollTo({ top: 0 });
   notify();
 }
 
-/** One chart's filter: what applies to it, and how to give it its own or hand it back. */
+/** One card's filter inside the focus window: what applies, and how to change or reset it. */
 export function useChartFilter(chart: string) {
-  const [page, set] = useFilters();
-  const own = page.charts?.[chart];
-  const write = (next: Selection | null) => {
-    const charts = { ...page.charts };
-    if (next) charts[chart] = next;
-    else delete charts[chart];
-    set({ charts });
-  };
+  const [page] = useFilters();
   return {
     f: chartFilters(page, chart),
-    isOwn: own !== undefined,
-    /** Change this chart only; it starts from what it shows now. */
-    change: (next: Partial<Selection>) => {
-      const base = chartFilters(page, chart);
-      const start: Selection = { period: base.period };
-      if (base.basis) start.basis = base.basis;
-      for (const k of FILTER_KEYS) if (base[k]) start[k] = base[k];
-      const merged: Selection = { ...start, ...next };
-      for (const k of FILTER_KEYS) if (!merged[k]) delete merged[k];
-      write(merged);
-    },
-    clear: () => write(null),
+    isOwn: page.charts?.[chart] !== undefined,
+    /** Change this card only; it starts from what it shows now. */
+    change: (next: Partial<Selection>) =>
+      setFocusFilter(changed(chartFilters(page, chart), next)),
+    clear: () => setFocusFilter(null),
   };
 }
 
@@ -275,6 +320,9 @@ export function ignoredFilters(
 export function useCrossFilter(): (key: FilterKey, value: unknown) => void {
   const [f, set] = useFilters();
   return (key, value) => {
+    justFiltered = true;
+    setTimeout(() => (justFiltered = false), 0);
+    if (focusCross(f, key, value)) return;
     const v = String(value);
     set({ [key]: f[key] === v ? undefined : v });
   };

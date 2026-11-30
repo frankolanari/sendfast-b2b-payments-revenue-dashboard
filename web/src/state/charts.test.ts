@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   cardParams,
   chartFilters,
+  closeFocus,
   defaultPeriod,
+  focusCross,
+  openFocus,
   parseFilters,
   serializeFilters,
+  setFocusFilter,
+  withFocus,
 } from "./filters";
 
 const Q4 = "q:2026-4";
@@ -23,36 +28,47 @@ describe("page defaults", () => {
   });
 });
 
-describe("a chart's own filter", () => {
-  const search = "?segment=smb&at.won=period%3Dm%253A2026-09%26owner_id%3D7";
+describe("filters inside a focused card", () => {
+  const page = { period: "t12", segment: "smb" };
 
-  it("round-trips through the URL", () => {
-    const f = parseFilters(
-      serializeFilters(
-        {
-          period: "t12",
-          segment: "smb",
-          charts: { won: { period: "m:2026-09", owner_id: "7" } },
-        },
-        "t12",
-      ),
-    );
-    expect(f.charts).toEqual({
-      won: { period: "m:2026-09", owner_id: "7" },
-    });
-    expect(parseFilters(search).charts?.won?.owner_id).toBe("7");
-  });
-  it("detaches the chart: the page filter no longer applies to it", () => {
-    const f = parseFilters(search);
-    const own = chartFilters(f, "won");
-    expect(own.period).toBe("m:2026-09");
-    expect(own.owner_id).toBe("7");
+  it("apply to that card alone while its window is open", () => {
+    openFocus("won");
+    setFocusFilter({ period: "m:2026-09", owner_id: "7" });
+    const own = chartFilters(withFocus(page), "won");
+    expect(own).toMatchObject({ period: "m:2026-09", owner_id: "7" });
     expect(own.segment).toBeUndefined();
-    expect(chartFilters(f, "other")).toBe(f);
+    expect(chartFilters(withFocus(page), "other")).toMatchObject(page);
+    closeFocus();
   });
-  it("ignores junk", () => {
-    const f = parseFilters("?at.won=period%3Dforever%26junk%3D1", Q4);
-    expect(f.charts?.won).toEqual({ period: Q4 });
+
+  it("are gone when the window closes", () => {
+    openFocus("won");
+    setFocusFilter({ period: "m:2026-09" });
+    closeFocus();
+    expect(chartFilters(withFocus(page), "won")).toMatchObject(page);
+    openFocus("won");
+    expect(chartFilters(withFocus(page), "won")).toMatchObject(page);
+    closeFocus();
+  });
+
+  it("never reach the URL, and old links that carry them are ignored", () => {
+    openFocus("won");
+    setFocusFilter({ period: "m:2026-09" });
+    expect(serializeFilters(withFocus(page), "t12")).toBe("?segment=smb");
+    closeFocus();
+    const old = parseFilters("?at.won=period%3Dm%253A2026-09", Q4);
+    expect(old.charts).toBeUndefined();
+  });
+
+  it("take a click on a bar for the focused card, not the page", () => {
+    openFocus("won");
+    expect(focusCross(page, "lead_source", "partner")).toBe(true);
+    expect(chartFilters(withFocus(page), "won").lead_source).toBe("partner");
+    // Clicking the same thing again clears it.
+    focusCross(page, "lead_source", "partner");
+    expect(chartFilters(withFocus(page), "won").lead_source).toBeUndefined();
+    closeFocus();
+    expect(focusCross(page, "lead_source", "partner")).toBe(false);
   });
 });
 

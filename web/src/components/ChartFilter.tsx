@@ -1,18 +1,20 @@
-import { SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { Popover } from "radix-ui";
+import { useEffect } from "react";
 import { BasisSwitch, DimensionSelects } from "@/components/FilterFields";
 import { PeriodPicker } from "@/components/PeriodPicker";
 import { cards, type CardSlug } from "@/api/cards.generated";
 import {
   FILTER_KEYS,
+  focusOn,
   periodOf,
   useChartFilter,
   type FilterKey,
 } from "@/state/filters";
 
 /**
- * One chart's own filter (owner, 2026-11-27). Setting anything here detaches the chart from the
- * page filter; "Use page filter" hands it back at once (its results are still cached).
+ * A card's filter, inside its focus window. What is set here applies to that card while the
+ * window is open; "Reset" goes back to the page filter (owner, 2026-11-30).
  */
 export function ChartFilter({
   chart,
@@ -30,6 +32,7 @@ export function ChartFilter({
   basis?: boolean;
 }) {
   const { f, isOwn, change, clear } = useChartFilter(chart);
+  useEffect(() => focusOn(chart), [chart]);
   return (
     <div className="flex items-center gap-1">
       <Popover.Root>
@@ -50,12 +53,10 @@ export function ChartFilter({
             sideOffset={6}
             collisionPadding={12}
             aria-label={`${name}: its own filter`}
-            className="shadow-card z-30 flex max-w-[min(36rem,calc(100vw-1.5rem))] flex-col items-start gap-3 rounded-xl border bg-card p-4"
+            className="shadow-card z-50 flex max-w-[min(36rem,calc(100vw-1.5rem))] flex-col items-start gap-3 rounded-xl border bg-card p-4"
           >
             <p className="text-xs text-muted-foreground">
-              {isOwn
-                ? "This chart ignores the page filter."
-                : "Change anything here to filter this chart on its own."}
+              These filters end when you close this window.
             </p>
             {period && (
               <PeriodPicker
@@ -79,23 +80,12 @@ export function ChartFilter({
                 onClick={clear}
                 className="rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground"
               >
-                Use page filter
+                Reset
               </Popover.Close>
             )}
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      {isOwn && (
-        <button
-          type="button"
-          onClick={clear}
-          aria-label={`Use page filter for ${name}`}
-          title="Use page filter"
-          className="grid size-7 place-items-center rounded-lg text-ink-secondary hover:bg-foreground/10 hover:text-foreground"
-        >
-          <X className="size-3.5" aria-hidden />
-        </button>
-      )}
     </div>
   );
 }

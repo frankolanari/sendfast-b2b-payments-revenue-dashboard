@@ -217,7 +217,7 @@ export function OverviewPage() {
 
   return (
     <>
-      <FilterBar show={WHO} basis />
+      <FilterBar show={WHO} />
 
       <Section title="Executive overview">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">

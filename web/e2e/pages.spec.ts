@@ -145,9 +145,11 @@ test("filters: one at a time in the static demo, kept in the URL, removable", as
   const errors = watchConsole(page);
   await page.goto("/pipeline");
   await settled(page);
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.locator('select[name="segment"]').selectOption("smb");
   await expect(page).toHaveURL(/segment=smb/);
   await expect(page.locator('select[name="lead_source"]')).toBeDisabled();
+  await page.keyboard.press("Escape");
   await settled(page);
   await expect(
     page.getByText(/couldn.t load|isn.t in the static demo/i),
@@ -203,6 +205,7 @@ test("drill-through: an account name opens Account 360", async ({ page }) => {
 test("every chart offers its data and a CSV", async ({ page }) => {
   await page.goto("/revenue");
   await settled(page);
+  await page.getByRole("button", { name: "Expand Revenue bridge" }).click();
   await page.getByRole("button", { name: "Show data: Revenue bridge" }).click();
   await expect(
     page.getByRole("region", { name: "Revenue bridge: data" }),
@@ -260,4 +263,67 @@ test("no page scrolls sideways on a phone", async ({ page }) => {
       )
       .toBe(0);
   }
+});
+
+test("cards carry no filter or data buttons until opened", async ({ page }) => {
+  for (const p of PAGES) {
+    await page.goto(p.path);
+    await settled(page);
+    await expect(
+      page.getByRole("button", { name: /^(Filter |Show data|Download )/ }),
+      p.path,
+    ).toHaveCount(0);
+  }
+});
+
+test("a card opens in a focus window; its filters end when it closes", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.goto("/pipeline");
+  await settled(page);
+  const url = page.url();
+  const note = /Pipeline created per month, by lead source, /;
+  // A click on the card itself opens it.
+  await page.getByText(note).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Pipeline created by month",
+  });
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Filter Pipeline created by month" })
+    .click();
+  await page
+    .getByRole("dialog", { name: /its own filter/ })
+    .getByRole("combobox")
+    .first()
+    .selectOption("y2025");
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByText(note)).toContainText("2025");
+  expect(page.url()).toBe(url);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(note)).toContainText("last 12 months");
+  expect(errors).toEqual([]);
+});
+
+test("a number card opens too, and Escape closes it", async ({ page }) => {
+  await page.goto("/overview");
+  await settled(page);
+  await page.getByRole("button", { name: "Expand Win rate" }).click();
+  const dialog = page.getByRole("dialog", { name: "Win rate" });
+  await expect(
+    dialog.getByRole("button", { name: "Filter Win rate" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("the page filter bar shows one period control", async ({ page }) => {
+  await page.goto("/overview");
+  await settled(page);
+  const bar = page.getByRole("search", { name: "Filters" });
+  await expect(bar.getByRole("combobox")).toHaveCount(1);
+  await bar.getByRole("combobox").selectOption("q:2026-3");
+  await expect(page).toHaveURL(/period=q%3A2026-3/);
 });
