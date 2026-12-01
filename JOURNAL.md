@@ -768,6 +768,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: before merging similar-looking blocks, count what they share. Specific: deals and accounts at risk.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: see the accounts behind each health status
+**Type:** milestone
+**What happened:** On the risk page, a part of the health bar or its Healthy, Watch or At risk card now opens the accounts in that status: company, owner, segment, health score, failure rate, volume against its three-month average and the month's revenue, with search, sorting and download, switching between statuses. A small share keeps a minimum width so it can be clicked. New query recalculated from the generator's data (119,937 figures agree).
+**Why it matters:** A status count is only useful if it leads to the names to call.
+**Generic vs specific (#skill):** generic: every status count should open its records, in the same list as elsewhere. Specific: account health.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

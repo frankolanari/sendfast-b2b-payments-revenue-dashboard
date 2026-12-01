@@ -117,3 +117,8 @@ export function FocusCard({
     </>
   );
 }
+
+/** Marks content as being in a window, so it may offer what cards don't (such as download). */
+export function InWindow({ children }: { children: ReactNode }) {
+  return <Focused.Provider value={true}>{children}</Focused.Provider>;
+}

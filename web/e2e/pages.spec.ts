@@ -584,3 +584,32 @@ test("the risk page lists customers and deals to act on", async ({ page }) => {
   ).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("account health opens the accounts in a status, from the card or the bar", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.goto("/risk");
+  await settled(page);
+  const tile = page.getByRole("button", { name: "Watch: see accounts" });
+  const n = Number((await tile.innerText()).match(/Watch\s+([\d,]+)/)![1]);
+  await tile.click();
+  const list = page.getByRole("dialog", { name: "Account health" });
+  await expect(
+    list.getByRole("button", { name: `Watch · ${n}` }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const body = list.getByRole("table").locator("tbody tr");
+  await expect(body).toHaveCount(n);
+  await expect(
+    list.getByRole("button", { name: "Download CSV" }),
+  ).toBeVisible();
+  await list.getByRole("button", { name: /^At risk · / }).click();
+  expect(await body.count()).toBeLessThan(n);
+  await list.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The coloured bar does the same.
+  await page.getByRole("button", { name: /^Watch share of the bar/ }).click();
+  await expect(list.getByRole("table").locator("tbody tr")).toHaveCount(n);
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

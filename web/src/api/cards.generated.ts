@@ -398,6 +398,19 @@ export const cards = {
       "date_to"
     ]
   },
+  "health_accounts": {
+    "name": "Accounts by health",
+    "collection": "Risk",
+    "display": "table",
+    "params": [
+      "date_to",
+      "segment",
+      "owner_id"
+    ],
+    "required": [
+      "date_to"
+    ]
+  },
   "health_mix": {
     "name": "Accounts by health status",
     "collection": "Risk",

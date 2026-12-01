@@ -121,6 +121,7 @@ class Lives:
                     "risk_reason": reason,
                     "health_score": max(0, score),
                     "health_status": status,
+                    "net_revenue_usd": net,
                     "life": v,
                 }
                 history.append((volume, net))
@@ -142,6 +143,21 @@ def risk_cards(lv: Lives, a: Audit, f: dict) -> None:
     mix = Counter(h["health_status"] for h in here.values())
     got = {r["health_status"]: r["accounts"] for r in rows(c, f)}
     a.eq(c, "statuses", f, dict(mix), got)
+    # The drill-down behind the health bar: every live account with its status.
+    c = "health_accounts"
+    got = {str(r["account_id"]): r for r in rows(c, f)}
+    a.eq(c, "accounts", f, sorted(map(str, here)), sorted(got))
+    for key, h in here.items():
+        r = got.get(str(key))
+        if r is None:
+            continue
+        at = {**f, "account": key}
+        a.eq(c, "health_status", at, h["health_status"], r["health_status"])
+        a.eq(c, "health_score", at, h["health_score"], r["health_score"])
+        for name in ("volume_usd", "net_revenue_usd"):
+            a.eq(c, name, at, h[name], r[name], MONEY)
+        for name in ("volume_trend", "failure_rate"):
+            a.eq(c, name, at, h[name], r[name], RATIO)
     c = "accounts_at_risk"
     got = {str(r["account_id"]): r for r in rows(c, f)}
     a.eq(c, "accounts", f, sorted(risky), sorted(got))

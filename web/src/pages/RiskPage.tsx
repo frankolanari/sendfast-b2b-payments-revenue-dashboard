@@ -358,7 +358,11 @@ export function RiskPage() {
             query={health.query}
             {...own("health_mix", "health", "Account health", health)}
           >
-            <StatusBar rows={health.query.data ?? []} />
+            <StatusBar
+              rows={health.query.data ?? []}
+              params={cardParams("health_accounts", health.f)}
+              note={snapshot(health)}
+            />
           </ChartCard>
           <ChartCard
             name="Revenue at risk by rep"

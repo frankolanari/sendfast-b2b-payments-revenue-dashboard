@@ -136,7 +136,7 @@ export function DataTable({
               {cols.map((c) => (
                 <td
                   key={c.key}
-                  className={`px-3 py-2 ${numeric(c.key) ? "text-right tabular-nums" : ""}`}
+                  className={`px-3 py-2 ${explore ? "whitespace-nowrap" : ""} ${numeric(c.key) ? "text-right tabular-nums" : ""}`}
                 >
                   {c.render ? c.render(r) : formatCell(c.key, r[c.key])}
                 </td>
