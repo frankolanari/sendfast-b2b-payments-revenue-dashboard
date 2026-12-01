@@ -49,6 +49,7 @@ export function ChartCard({
   ignores,
   actions,
   filter,
+  ownDownload = false,
   children,
 }: {
   /** What the chart is, in a few words: "Sales funnel". */
@@ -69,6 +70,8 @@ export function ChartCard({
   actions?: ReactNode;
   /** The chart's own filter (components/ChartFilter). */
   filter?: ReactNode;
+  /** The content downloads its own list as shown, so the card offers no second download. */
+  ownDownload?: boolean;
   children: ReactNode;
 }) {
   const [showData, setShowData] = useState(false);
@@ -100,15 +103,17 @@ export function ChartCard({
                       <Table2 className="size-3.5" aria-hidden />
                       {showData ? "Chart" : "Data"}
                     </button>
-                    <button
-                      type="button"
-                      aria-label={`Download ${name} as CSV`}
-                      title="Download CSV"
-                      onClick={() => downloadCsv(name, rows)}
-                      className="grid size-7 place-items-center rounded-lg text-ink-secondary hover:bg-foreground/10 hover:text-foreground"
-                    >
-                      <Download className="size-3.5" aria-hidden />
-                    </button>
+                    {!ownDownload && (
+                      <button
+                        type="button"
+                        aria-label={`Download ${name} as CSV`}
+                        title="Download CSV"
+                        onClick={() => downloadCsv(name, rows)}
+                        className="grid size-7 place-items-center rounded-lg text-ink-secondary hover:bg-foreground/10 hover:text-foreground"
+                      >
+                        <Download className="size-3.5" aria-hidden />
+                      </button>
+                    )}
                   </>
                 )}
                 {control}

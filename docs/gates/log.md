@@ -170,3 +170,10 @@ Owner: cards zoom only from the expand button; clicks inside a chart explore tha
 click filters the page ("I agree"). One browser test now opens a card with the button and checks
 that clicking the card opens nothing. Added browser checks for the section order, Source
 performance and the no-page-filter rule. No data check changed.
+
+## 2026-12-01 · Owner decision: deal warnings move to the risk page (rule 1a)
+
+Approved with "go": past-due and moved-date deals move from Forecast to a "Who to act on" list on
+the risk page, renamed Account & deal risk; Top deals closing and reps below target leave the
+screens. Browser checks follow: the two pages' card lists, the menu name, and one new check. The
+queries `top_deals` and `reps_below_target` stay and are still checked.

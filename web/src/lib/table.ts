@@ -64,3 +64,44 @@ export function toCsv(rows: Record<string, unknown>[]): string {
     ...rows.map((r) => cols.map((c) => cell(r[c])).join(",")),
   ].join("\n");
 }
+
+type Cells = Record<string, unknown>;
+
+/** Rows whose text in any of these columns contains what was typed. */
+export function searchRows<T extends Cells>(
+  rows: T[],
+  query: string,
+  keys: string[],
+): T[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return rows;
+  return rows.filter((r) =>
+    keys.some((k) =>
+      String(r[k] ?? "")
+        .toLowerCase()
+        .includes(q),
+    ),
+  );
+}
+
+/** Sorted by one column, numbers as numbers; blanks last either way. */
+export function sortRowsBy<T extends Cells>(
+  rows: T[],
+  key: string | undefined,
+  direction: "asc" | "desc",
+): T[] {
+  if (!key) return rows;
+  const way = direction === "asc" ? 1 : -1;
+  const blank = (v: unknown) => v === null || v === undefined || v === "";
+  return [...rows].sort((a, b) => {
+    const x = a[key];
+    const y = b[key];
+    if (blank(x) || blank(y))
+      return blank(x) === blank(y) ? 0 : blank(x) ? 1 : -1;
+    const order =
+      typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y));
+    return order * way;
+  });
+}

@@ -48,6 +48,14 @@ ACCOUNT_SOURCES = (
 DEFAULT_ACCOUNT = "10000006"
 
 
+def quarter_of(date_to: str | None) -> tuple[str, str]:
+    """The quarter a period ends in, never past the data (web/src/state/filters.ts)."""
+    end = min(date_to or AS_OF, AS_OF)
+    year, month = int(end[:4]), (int(end[5:7]) - 1) // 3 * 3 + 1
+    last = {1: "03-31", 4: "06-30", 7: "09-30", 10: "12-31"}[month]
+    return f"{year}-{month:02d}-01", f"{year}-{last}"
+
+
 def key(params: dict[str, str]) -> str:
     """The lookup key the front end builds: parameters sorted by name."""
     return json.dumps(dict(sorted(params.items())), separators=(",", ":"))
@@ -114,11 +122,18 @@ def main(argv: list[str] | None = None) -> int:
             slug = next(s for s, c in cards.items() if c.name == spec["card"])
             values[name] = [str(r[0]) for r in run((slug, {}))[2]["rows"]]
 
+    def offered(slug: str) -> dict[str, tuple[str | None, str | None]]:
+        every = PERIODS | EXTRA_PERIODS
+        if slug != "attention_deals":
+            return every
+        # The risk page asks for deals over the whole quarter its period ends in.
+        return every | {f"{k}:quarter": quarter_of(to) for k, (_, to) in every.items()}
+
     jobs = [
         (slug, p)
         for slug, c in cards.items()
         if "account_id" not in c.params
-        for p in presets(c.params, values, PERIODS | EXTRA_PERIODS)
+        for p in presets(c.params, values, offered(slug))
     ]
     results = run_all(jobs)
 

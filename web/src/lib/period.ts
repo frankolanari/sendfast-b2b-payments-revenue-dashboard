@@ -160,3 +160,9 @@ export function resolvePeriod(key: string): Period | null {
   }
   return null;
 }
+
+/** The whole quarter that starts on this day. */
+export function quarterWindow(start: string): { from: string; to: string } {
+  const [year, mon] = [Number(start.slice(0, 4)), Number(start.slice(5, 7))];
+  return { from: start, to: monthEnd(year, mon + 2) };
+}

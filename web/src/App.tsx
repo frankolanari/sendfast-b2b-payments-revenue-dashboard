@@ -27,8 +27,8 @@ const PAGES = [
   { path: "/team", label: "Team", title: "Team" },
   {
     path: "/risk",
-    label: "Account health & risk",
-    title: "Account health & risk",
+    label: "Account & deal risk",
+    title: "Account & deal risk",
   },
   { path: "/accounts", label: "Account 360", title: "Account 360" },
 ] as const;

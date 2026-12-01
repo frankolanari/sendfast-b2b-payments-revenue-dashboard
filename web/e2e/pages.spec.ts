@@ -30,8 +30,6 @@ const PAGES = [
       "What makes up the forecast",
       "Coverage of what is left",
       "Pipeline by sales stage",
-      "Top deals closing",
-      "Needs attention",
     ],
   },
   {
@@ -59,7 +57,7 @@ const PAGES = [
     path: "/risk",
     name: "risk",
     charts: [
-      "At-risk accounts",
+      "Accounts and deals at risk",
       "Account health",
       "Revenue at risk by rep",
       "Failure rate by corridor",
@@ -344,7 +342,7 @@ test("pages come in the owner's order and the dashboard opens on Pipeline", asyn
     "Forecast",
     "Revenue & retention",
     "Team",
-    "Account health & risk",
+    "Account & deal risk",
     "Account 360",
   ]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -533,4 +531,56 @@ test("pipeline reads funnel, then sources, then movement", async ({ page }) => {
     "How the pipeline moved",
     "Deal list",
   ]);
+});
+
+test("the risk page lists customers and deals to act on", async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto("/risk");
+  await settled(page);
+  const card = page
+    .locator("section", {
+      has: page.getByRole("heading", {
+        name: "Accounts and deals at risk",
+        exact: true,
+      }),
+    })
+    .last();
+  const tabs = card.getByRole("group", { name: "Show" });
+  await expect(
+    tabs.getByRole("button", { name: /^Customers at risk · \d+$/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const deals = tabs.getByRole("button", { name: /^Deals at risk · \d+$/ });
+  const n = Number((await deals.innerText()).match(/· (\d+)/)![1]);
+  await deals.click();
+  const body = card.getByRole("table").locator("tbody tr");
+  await expect(body).toHaveCount(n);
+  await expect(card.getByRole("table")).toContainText("Past close date");
+  await expect(card.getByRole("table")).toContainText(/Date moved \d+ times/);
+  const search = card.getByRole("searchbox", {
+    name: "Search company or owner",
+  });
+  await search.fill("Efe Adeyemi");
+  expect(await body.count()).toBeLessThan(n);
+  await expect(body.first()).toContainText("Efe Adeyemi");
+  await card.getByRole("button", { name: "Deal size" }).click();
+  await expect(
+    card.getByRole("columnheader", { name: /Deal size/ }),
+  ).toHaveAttribute("aria-sort", "descending");
+  // Downloading is in the expanded view, and takes the list as shown.
+  await page
+    .getByRole("button", { name: "Expand Accounts and deals at risk" })
+    .click();
+  const open = page.getByRole("dialog", { name: "Accounts and deals at risk" });
+  const download = page.waitForEvent("download");
+  await open.getByRole("button", { name: "Download CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("deals-at-risk.csv");
+  await open.getByRole("button", { name: "Close", exact: true }).click();
+  await page.goto("/forecast");
+  await settled(page);
+  await expect(
+    page.getByRole("heading", {
+      name: /Needs attention|Top deals closing|Deals to act on/,
+    }),
+  ).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

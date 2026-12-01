@@ -1,5 +1,6 @@
+import { useState } from "react";
 import type { CardSlug } from "@/api/cards.generated";
-import type { Row } from "@/api/useCard";
+import { useCard, type Row } from "@/api/useCard";
 import { BarBreakdown } from "@/charts/BarBreakdown";
 import { ChartCard, Figures } from "@/charts/ChartCard";
 import { DataTable } from "@/charts/DataTable";
@@ -21,7 +22,8 @@ import {
   railFigures,
   riskByRepFigures,
 } from "@/insights/figures";
-import { count, currency, month, percent } from "@/lib/format";
+import { count, currency, day, month, percent, toNumber } from "@/lib/format";
+import { quarterWindow } from "@/lib/period";
 import {
   cardParams,
   ignoredFilters,
@@ -45,6 +47,26 @@ export function RiskPage() {
     `Status in ${monthOf(card)} (the period's last month)`;
 
   const atRisk = useChartCard("accounts_at_risk", "at_risk");
+  const [tab, setTab] = useState<"customers" | "deals">("customers");
+  // Deals are watched for the quarter the card's period ends in; past-due ones whatever it is.
+  const quarterStart = cardParams("pipeline_movement", atRisk.f).quarter_start!;
+  const quarter = quarterWindow(quarterStart);
+  const quarterName = `Q${Math.floor((Number(quarterStart.slice(5, 7)) - 1) / 3) + 1} ${quarterStart.slice(0, 4)}`;
+  const flagged = useCard("attention_deals", {
+    ...cardParams("attention_deals", atRisk.f),
+    date_from: quarter.from,
+    date_to: quarter.to,
+  });
+  const flaggedRows: Row[] = (flagged.data ?? []).map((r) => ({
+    ...r,
+    amount_usd: toNumber(r.amount_usd),
+    why:
+      r.reason === "past_due"
+        ? "Past close date"
+        : `Date moved ${count(r.close_date_moves)} times`,
+  }));
+  const dealCount = (reason: string) =>
+    count(flaggedRows.find((r) => r.reason === reason)?.reason_deals ?? 0);
   const top = useChartCard("top_accounts", "concentration");
   const concentration = useChartCard("top10_concentration", "concentration");
   const health = useChartCard("health_mix", "health");
@@ -150,32 +172,133 @@ export function RiskPage() {
       <Section title="Who to act on">
         <div className="grid gap-4 [&>*]:min-w-0">
           <ChartCard
-            name="At-risk accounts"
-            insight={<Figures items={atRiskI.figures} />}
-            note={`${snapshot(atRisk)}: payment volume under half its 3-month average, or failures above 10%. Open an account to see its story.`}
-            query={atRisk.query}
-            {...own("accounts_at_risk", "at_risk", "At-risk accounts", atRisk)}
+            name="Accounts and deals at risk"
+            insight={
+              <Figures
+                items={
+                  tab === "customers"
+                    ? atRiskI.figures
+                    : [
+                        {
+                          label: "Past close date",
+                          value: dealCount("past_due"),
+                        },
+                        {
+                          label: "Date moved twice or more",
+                          value: dealCount("moved"),
+                        },
+                      ]
+                }
+              />
+            }
+            note={
+              tab === "customers"
+                ? `Customers whose money is at risk. ${snapshot(atRisk)}: payment volume under half its 3-month average, or failures above 10%. Open an account to see its story.`
+                : `Open deals at risk. Past close date: all, as of Oct 31, 2026. Close date moved twice or more: due in ${quarterName}.`
+            }
+            query={tab === "customers" ? atRisk.query : flagged}
+            isEmpty={false}
+            ownDownload
+            ignores={ignoredFilters(
+              [tab === "customers" ? "accounts_at_risk" : "attention_deals"],
+              atRisk.f,
+            )}
+            filter={
+              <CardFilter
+                slugs={["accounts_at_risk", "attention_deals"]}
+                chart="at_risk"
+                name="Accounts and deals at risk"
+              />
+            }
+            actions={
+              <div
+                role="group"
+                aria-label="Show"
+                className="inline-flex flex-wrap rounded-lg bg-foreground/5 p-0.5 text-sm"
+              >
+                {(
+                  [
+                    ["customers", "Customers at risk", atRisk.query.data],
+                    ["deals", "Deals at risk", flagged.data],
+                  ] as const
+                ).map(([key, label, list]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={tab === key}
+                    onClick={() => setTab(key)}
+                    className={`rounded-md px-3 py-1 ${tab === key ? "bg-card font-medium shadow-sm" : "text-ink-secondary hover:text-foreground"}`}
+                  >
+                    {label}
+                    {list ? ` · ${count(list.length)}` : ""}
+                  </button>
+                ))}
+              </div>
+            }
           >
-            <DataTable
-              rows={atRisk.query.data ?? []}
-              rowKey="account_id"
-              caption="Accounts at risk"
-              columns={[
-                {
-                  key: "account_name",
-                  label: "Account",
-                  render: (r) => (
-                    <AccountLink id={r.account_id} name={r.account_name} />
-                  ),
-                },
-                { key: "segment" },
-                { key: "rep_name", label: "Rep" },
-                { key: "risk_reason", label: "Why" },
-                { key: "volume_trend", label: "Volume vs 3-month avg" },
-                { key: "failure_rate" },
-                { key: "revenue_at_risk_usd" },
-              ]}
-            />
+            {tab === "customers" ? (
+              <DataTable
+                key="customers"
+                rows={atRisk.query.data ?? []}
+                rowKey="account_id"
+                caption="Customers at risk"
+                explore={{
+                  search: ["account_name", "rep_name"],
+                  searchLabel: "Search company or owner",
+                  file: "customers-at-risk",
+                }}
+                columns={[
+                  {
+                    key: "account_name",
+                    label: "Account",
+                    render: (r) => (
+                      <AccountLink id={r.account_id} name={r.account_name} />
+                    ),
+                  },
+                  { key: "segment" },
+                  { key: "rep_name", label: "Rep" },
+                  { key: "risk_reason", label: "Why" },
+                  { key: "volume_trend", label: "Volume vs 3-month avg" },
+                  { key: "failure_rate" },
+                  { key: "revenue_at_risk_usd" },
+                ]}
+              />
+            ) : (
+              <DataTable
+                key="deals"
+                rows={flaggedRows}
+                caption="Deals at risk"
+                explore={{
+                  search: ["account_name", "rep_name"],
+                  searchLabel: "Search company or owner",
+                  file: "deals-at-risk",
+                }}
+                columns={[
+                  {
+                    key: "account_name",
+                    label: "Company",
+                    render: (r) => (
+                      <AccountLink id={r.account_id} name={r.account_name} />
+                    ),
+                  },
+                  { key: "rep_name", label: "Owner" },
+                  { key: "why", label: "Why" },
+                  {
+                    key: "amount_usd",
+                    label: "Deal size",
+                    render: (r) =>
+                      r.amount_usd === null
+                        ? "–"
+                        : currency(r.amount_usd, { compact: false }),
+                  },
+                  {
+                    key: "close_date",
+                    label: "Close date",
+                    render: (r) => day(r.close_date),
+                  },
+                ]}
+              />
+            )}
           </ChartCard>
           <ChartCard
             name="Revenue concentration"

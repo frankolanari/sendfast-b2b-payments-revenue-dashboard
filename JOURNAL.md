@@ -761,6 +761,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: give each click one meaning; make zoom and page filtering explicit controls. Specific: the source flow.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: the deals to act on belong with the risks
+**Type:** decision
+**What happened:** The owner saw "Deals to act on" at the foot of Forecast, thought it belonged on the risk page, and noticed something similar there. Measured before proposing: the 13 past-due deals, the 21 with a close date moved twice or more and the 8 at-risk customers share nothing, so nothing was a duplicate; they differ as money hoped for and money already earned. The risk page, now "Account & deal risk", opens with one list switching between customers and deals, the deals carrying their reason. Dropped from the screens: top deals closing and reps forecast below target (Team shows it). Moved-date deals are those due in the quarter the period ends in. An existing browser check stopped a download button from appearing on the closed card.
+**Why it matters:** Two lists that look alike were two subjects; counting the overlap settled it.
+**Generic vs specific (#skill):** generic: before merging similar-looking blocks, count what they share. Specific: deals and accounts at risk.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
