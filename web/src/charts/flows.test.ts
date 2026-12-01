@@ -83,3 +83,63 @@ describe("isolating part of the flow", () => {
     expect(faded(got)).toEqual(["Inbound", "Won", "Still open"]);
   });
 });
+
+describe("won, then transacting or not yet (owner, 2026-12-01)", () => {
+  const paid = (label: string, won: number, paying: number) => ({
+    ...group(label, won, 1, 1),
+    paying,
+    not_paying: won - paying,
+    paying_usd: paying * 10,
+    not_paying_usd: (won - paying) * 10,
+  });
+  const f = buildOutcomeFlow([paid("Partner", 5, 4), paid("Inbound", 3, 3)]);
+  const at = (n: string) => f.nodes.findIndex((x) => x.name === n);
+  const into = (n: string) =>
+    f.links.filter((l) => l.target === at(n)).reduce((a, l) => a + l.value, 0);
+  const lit = (g: typeof f) =>
+    g.links
+      .filter((l) => l.color !== FADED)
+      .map(
+        (l) =>
+          `${l.group ?? g.nodes[l.source]!.name}:${g.nodes[l.source]!.name}>${g.nodes[l.target]!.name}`,
+      );
+
+  it("won flows on into transacting and not yet transacting, adding up to won", () => {
+    expect(f.nodes.map((n) => n.name)).toEqual([
+      "Partner",
+      "Inbound",
+      "Won",
+      "Still open",
+      "Lost",
+      "Transacting",
+      "Not yet transacting",
+    ]);
+    expect(into("Transacting") + into("Not yet transacting")).toBe(into("Won"));
+    expect(into("Not yet transacting")).toBe(1);
+  });
+  it("each source keeps its own band after won, in its colour", () => {
+    const bands = f.links.filter((l) => l.source === at("Won"));
+    expect(bands.map((l) => [l.group, l.color, l.value])).toEqual([
+      ["Partner", "color-Partner", 4],
+      ["Partner", "color-Partner", 1],
+      ["Inbound", "color-Inbound", 3],
+    ]);
+  });
+  it("picking a source follows it past won", () => {
+    expect(lit(isolateFlow(f, { source: "Inbound" }))).toEqual([
+      "Inbound:Inbound>Won",
+      "Inbound:Inbound>Still open",
+      "Inbound:Inbound>Lost",
+      "Inbound:Won>Transacting",
+    ]);
+  });
+  it("picking transacting shows where it comes from, with won kept readable", () => {
+    const got = isolateFlow(f, { target: "Transacting" });
+    expect(lit(got)).toEqual([
+      "Partner:Won>Transacting",
+      "Inbound:Won>Transacting",
+    ]);
+    expect(got.nodes[at("Won")]!.color).not.toBe(FADED);
+    expect(got.nodes[at("Not yet transacting")]!.color).toBe(FADED);
+  });
+});

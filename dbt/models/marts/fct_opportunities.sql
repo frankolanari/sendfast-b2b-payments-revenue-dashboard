@@ -25,6 +25,17 @@ furthest as (
 
 ),
 
+payment_days as (
+
+    -- The days each CRM account made a succeeded payment (accounts the ledger can be tied to).
+    select distinct
+        crm_account_id as account_id,
+        txn_date
+    from {{ ref('int_transactions_enriched') }}
+    where status = 'succeeded' and crm_account_id is not null
+
+),
+
 reps as (
 
     select * from {{ ref('dim_reps') }}
@@ -61,13 +72,36 @@ dated as (
 
 ),
 
+first_payments as (
+
+    -- A won deal is activated once its account pays on or after the day it was won (owner,
+    -- 2026-12-01): the last step of the funnel.
+    select
+        dated.opportunity_id,
+        min(payment_days.txn_date) as first_payment_date
+    from dated
+    inner join payment_days
+        on
+            dated.account_id = payment_days.account_id
+            and dated.close_date <= payment_days.txn_date
+    where dated.is_won
+    group by dated.opportunity_id
+
+),
+
 flagged as (
 
     select
-        *,
-        case when is_closed and close_date >= created_date then close_date - created_date end as sales_cycle_days,
-        not is_closed and close_date < {{ as_of_date() }} as is_past_due
+        dated.*,
+        first_payments.first_payment_date,
+        case
+            when dated.is_closed and dated.close_date >= dated.created_date
+                then dated.close_date - dated.created_date
+        end as sales_cycle_days,
+        not dated.is_closed and dated.close_date < {{ as_of_date() }} as is_past_due
     from dated
+    left join first_payments
+        on dated.opportunity_id = first_payments.opportunity_id
 
 )
 
@@ -93,6 +127,9 @@ select
     sales_cycle_days,
     not is_closed as is_open,
     is_past_due,
+    first_payment_date,
+    first_payment_date is not null as is_activated,
+    first_payment_date - close_date as days_to_first_payment,
     -- Row-level rules, written once (D7). A win rate is the average of win_value (open deals are
     -- not counted); won_amount_usd and won_cycle_days are empty unless the deal was won.
     case when is_won then 1.0 when is_closed then 0.0 end as win_value,

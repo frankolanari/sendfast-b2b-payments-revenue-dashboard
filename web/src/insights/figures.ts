@@ -132,6 +132,9 @@ export function funnelFigures(rows: Row[]): Figured {
   const leads = at(0);
   if (!leads) return { figures: [] };
   const figures = [figure("Leads", count(leads)), figure("Won", count(at(5)))];
+  // The step after won (owner, 2026-12-01): accounts that have transacted since.
+  if (rows.some((r) => num(r.stage_rank) === 6))
+    figures.push(figure("Transacting", count(at(6))));
   const deals = at(1);
   const open = [1, 2, 3, 4].reduce((a, k) => a + at(k, "open_here"), 0);
   if (deals && open / deals > STILL_OPEN_SHARE) {

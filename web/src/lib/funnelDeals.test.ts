@@ -62,7 +62,7 @@ describe("who is listed for a stage", () => {
     expect(stageRows(rows, 2, "reached")[2].entered).toBe("2026-03-01");
     expect(stageRows(rows, 5, "reached")[0]).toMatchObject({
       entered: "2026-06-01",
-      status: "Won",
+      status: "Not yet transacting",
     });
   });
 
@@ -86,7 +86,28 @@ describe("who is listed for a stage", () => {
       "Still open",
       "All that reached",
     ]);
-    expect(viewsFor(5).map((v) => v.label)).toEqual(["Won"]);
+    expect(viewsFor(5).map((v) => v.label)).toEqual([
+      "Not yet transacting",
+      "All won",
+    ]);
+    expect(viewsFor(6).map((v) => v.label)).toEqual(["Transacting"]);
+  });
+
+  it("transacting: won deals whose account has paid since, dated by that payment", () => {
+    const paid = [
+      ...rows,
+      lead("paid", 5, "won", {
+        is_activated: true,
+        first_payment_date: "2026-06-20",
+      }),
+    ];
+    expect(ids(stageRows(paid, 6, "reached"))).toEqual(["paid"]);
+    expect(stageRows(paid, 6, "reached")[0]).toMatchObject({
+      entered: "2026-06-20",
+      status: "Transacting",
+    });
+    expect(ids(stageRows(paid, 5, "dropped"))).toEqual(["won"]);
+    expect(ids(stageRows(paid, 5, "reached"))).toEqual(["won", "paid"]);
   });
 });
 
@@ -191,6 +212,25 @@ describe("the deals behind part of the source chart", () => {
         entered: "2026-02-01",
         status: "Open",
       },
+    );
+  });
+  it("splits won by whether the account has transacted since", () => {
+    const paid = [
+      ...deals,
+      deal("e", "partner", "won", { is_activated: true }),
+    ];
+    expect(ids(sourceRows(paid, "lead_source", undefined, "paying"))).toEqual([
+      "e",
+    ]);
+    expect(
+      ids(sourceRows(paid, "lead_source", "partner", "not_paying")),
+    ).toEqual(["a"]);
+    expect(ids(sourceRows(paid, "lead_source", "partner", "won"))).toEqual([
+      "a",
+      "e",
+    ]);
+    expect(sourceRows(paid, "lead_source", "partner", "won")[1]!.status).toBe(
+      "Won · transacting",
     );
   });
 });

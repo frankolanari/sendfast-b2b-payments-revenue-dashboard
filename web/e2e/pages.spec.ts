@@ -772,3 +772,59 @@ test("the quarter-end forecast shows its formula, its rates and the deals behind
       .getByRole("columnheader", { name: "Quarter-end forecast" }),
   ).toBeVisible();
 });
+
+test("the funnel ends with transacting, and won deals not yet transacting are listed", async ({
+  page,
+}) => {
+  await page.goto("/pipeline?period=all");
+  await settled(page);
+  const funnel = page.locator("section", {
+    has: page.getByRole("heading", { name: "Sales funnel", exact: true }),
+  });
+  await expect(funnel.getByText(/Transacting \d/).first()).toBeVisible();
+  const cards = funnel.getByRole("list", { name: "Drop-off by stage" });
+  await expect(cards.getByRole("listitem")).toHaveCount(7);
+  await cards
+    .getByRole("button", { name: "Won: won, not yet transacting" })
+    .click();
+  const list = page.getByRole("dialog", { name: "Won" });
+  await expect(
+    list.getByRole("button", { name: "Not yet transacting" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    list.getByRole("table").locator("tbody tr").first(),
+  ).toContainText("Not yet transacting");
+  await list.getByRole("button", { name: "Close", exact: true }).click();
+  await cards
+    .getByRole("button", { name: "Transacting: see the deals" })
+    .click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Transacting" })
+      .getByRole("columnheader", {
+        name: /First payment/,
+      }),
+  ).toBeVisible();
+});
+
+test("source performance follows won deals on to transacting", async ({
+  page,
+}) => {
+  await page.goto("/pipeline?period=all");
+  await settled(page);
+  const card = page
+    .locator("section", {
+      has: page.getByRole("heading", {
+        name: "Source performance",
+        exact: true,
+      }),
+    })
+    .last();
+  const ends = card.getByRole("group", { name: "Follow an outcome" });
+  await ends.getByRole("button", { name: "Not yet transacting" }).click();
+  await card.getByRole("button", { name: "See deals" }).click();
+  const list = page.getByRole("dialog", { name: "Not yet transacting" });
+  await expect(
+    list.getByRole("table").locator("tbody tr").first(),
+  ).toContainText("Won · not yet transacting");
+});

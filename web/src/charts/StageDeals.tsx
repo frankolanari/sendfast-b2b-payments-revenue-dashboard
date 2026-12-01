@@ -14,6 +14,7 @@ import {
   sourceRows,
   stageRows,
   viewsFor,
+  TRANSACTING,
   WON,
   type OutcomeView,
   type SortKey,
@@ -282,7 +283,13 @@ export function StageDeals({
       start={start}
       rowsFor={(view) => stageRows(q.data ?? [], rank, view)}
       dateLabel={
-        rank === LEADS ? "Created" : rank === WON ? "Won on" : "Entered stage"
+        rank === LEADS
+          ? "Created"
+          : rank === WON
+            ? "Won on"
+            : rank === TRANSACTING
+              ? "First payment"
+              : "Entered stage"
       }
       query={q}
       onClose={onClose}

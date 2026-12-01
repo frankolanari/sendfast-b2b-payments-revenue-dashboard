@@ -810,6 +810,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: a forecast for a period must use a rate of closing within the period, measured at the same point in past periods, plus a term for what is not in the pipeline yet; choose by out-of-sample backtest. Specific: CRM stage history, quarters.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: the funnel ends when the customer transacts
+**Type:** decision
+**What happened:** The owner wanted the funnel to end where the business is actually using the product: after Won, the account transacting. A won deal now counts as transacting once its account makes a succeeded payment on or after the day it was won (the dashboard's existing activation idea, applied per deal so deals won from existing customers count too). The funnel gains a Transacting step and a "won, not yet transacting" drop-off card; every step's tooltip gives its median time (lead to deal, each completed stay in a stage, won to first payment), measured on the same leads the funnel follows. Source performance splits Won into Transacting and Not yet transacting, each source keeping its own band, with lists for both. All time: 373 leads won, 325 transacting (87%), median 27 days from win to first payment; 48 deals worth $4M won but not yet paying. On phones the seven-step funnel scrolls sideways rather than squeezing.
+**Checks:** the new figures are recalculated from the generator's own payments (billing that can't be tied to the CRM account left out, as the warehouse must): 152,797 figures agree.
+**Options considered / pushback:** A threshold (several payments, or a volume) instead of the first payment: not chosen, to match the existing activation metric; offered to the owner. Flagging the median days only from the existing "Median days in stage" chart: rejected, as that chart counts stage entries in the period, not the funnel's leads, so its figures would not match the funnel.
+**Generic vs specific (#skill):** generic: end a sales funnel at first value delivered, not at the signature, and give each step its time on the same cohort. Specific: CRM accounts tied to a payments ledger.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

@@ -196,3 +196,12 @@ the generator in plain Python (answer_key_sales.quarter_forecast); both answer k
 entry. The forecast accuracy browser check now expects two Accuracy columns (one per method)
 instead of one; this is stricter, not looser. No existing tolerance, expected value or test was
 removed or loosened.
+
+## 2026-12-01 · Owner decision: the funnel ends with transacting (rule 1a)
+
+Asked by the owner: activation (the account transacting after the win) as the funnel's last step,
+time in stage on the funnel's tooltip, and won deals followed on to transacting on Source
+performance. Two unit tests of the funnel lists change with the behaviour they describe: the Won
+list now opens on "Not yet transacting" with "All won" beside it (was one "Won" list), and a won
+lead's status reads "Transacting" or "Not yet transacting" (was "Won"). New checks are added for
+every new figure; no tolerance or expected value changed.

@@ -36,7 +36,30 @@ export const OUTCOMES = [
   },
 ] as const;
 
-export type NodeCategory = "source" | "landing" | "outcome";
+/**
+ * After won (owner, 2026-12-01): has the account transacted since? Won deals flow on into one of these,
+ * so the chart reads source → outcome → transacting.
+ */
+export const AFTER_WON = [
+  {
+    key: "paying",
+    label: "Transacting",
+    color: "var(--chart-positive)",
+    count: "paying",
+    amount: "paying_usd",
+  },
+  {
+    key: "not_paying",
+    label: "Not yet transacting",
+    color: "var(--chart-neutral-bar)",
+    count: "not_paying",
+    amount: "not_paying_usd",
+  },
+] as const;
+/** Every end a deal can be followed to. */
+export const ENDS = [...OUTCOMES, ...AFTER_WON];
+
+export type NodeCategory = "source" | "landing" | "outcome" | "after";
 export interface FlowNode {
   name: string;
   category: NodeCategory;
@@ -48,6 +71,8 @@ export interface FlowLink {
   value: number;
   color: string;
   amount: number;
+  /** For a band after won: the source group it carries. */
+  group?: string;
 }
 
 /** `rows` are one dimension's groups, each with `label` and `color` (lib/groups). */
@@ -84,6 +109,28 @@ export function buildOutcomeFlow(rows: Row[]): {
         });
     }),
   );
+  // Won flows on: one band per source into transacting and into not yet transacting.
+  const won = nodes.findIndex((x) => x.name === "Won");
+  const after = AFTER_WON.filter((o) => groups.some((r) => n(r[o.count]) > 0));
+  if (won >= 0)
+    after.forEach((o) => {
+      nodes.push({ name: o.label, category: "after", color: o.color });
+    });
+  if (won >= 0)
+    groups.forEach((r) =>
+      after.forEach((o) => {
+        const value = n(r[o.count]);
+        if (value > 0)
+          links.push({
+            source: won,
+            target: nodes.findIndex((x) => x.name === o.label),
+            value,
+            color: String(r.color),
+            amount: n(r[o.amount]),
+            group: String(r.label),
+          });
+      }),
+    );
   return { nodes, links };
 }
 
@@ -102,8 +149,9 @@ export function isolateFlow(
 ): { nodes: FlowNode[]; links: FlowLink[] } {
   if (!pick.source && !pick.target) return flow;
   const on = (l: FlowLink) =>
-    (!pick.source || flow.nodes[l.source]!.name === pick.source) &&
+    (!pick.source || (l.group ?? flow.nodes[l.source]!.name) === pick.source) &&
     (!pick.target || flow.nodes[l.target]!.name === pick.target);
+  const afterWon = AFTER_WON.some((o) => o.label === pick.target);
   const lit = new Set(
     flow.links.filter(on).flatMap((l) => [l.source, l.target]),
   );
@@ -112,7 +160,10 @@ export function isolateFlow(
       // The other end of the flow stays readable only if it is the picked one.
       const other =
         (pick.source && n.category === "source" && n.name !== pick.source) ||
-        (pick.target && n.category === "outcome" && n.name !== pick.target);
+        (pick.target &&
+          (n.category === "outcome" || n.category === "after") &&
+          n.name !== pick.target &&
+          !(afterWon && n.name === "Won"));
       return lit.has(i) && !other ? n : { ...n, color: FADED };
     }),
     links: flow.links.map((l) => (on(l) ? l : { ...l, color: FADED })),

@@ -2,7 +2,7 @@
 -- collection: Pipeline
 -- display: table
 -- params: [date_from, date_to, segment, lead_source, owner_id]
--- description: The leads behind the funnel, followed to their deals: company, owner, deal size, how far each got and the day it last entered each stage.
+-- description: The leads behind the funnel, followed to their deals: company, owner, deal size, how far each got, the day it last entered each stage, and the first payment after a win.
 with entries as (
     select
         opportunity_id,
@@ -37,7 +37,9 @@ select
     e.qualified_date,
     e.proposal_date,
     e.negotiation_date,
-    e.won_date
+    e.won_date,
+    j.is_activated,
+    j.first_payment_date
 from journeys as j
 left join analytics.dim_accounts as a on j.account_id = a.account_id
 left join analytics.dim_reps as r on j.owner_id = r.rep_id

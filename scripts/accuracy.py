@@ -16,6 +16,7 @@ visible and not assumed correct.
 from __future__ import annotations
 
 import argparse
+import bisect
 import os
 import statistics
 import sys
@@ -39,6 +40,12 @@ RATIO = 1e-6
 STAGES = ("discovery", "qualified", "proposal", "negotiation")
 RANK = {"discovery": 1, "qualified": 2, "proposal": 3, "negotiation": 4, "won": 5}
 AGES = ((30, "0-30 days"), (60, "31-60 days"), (90, "61-90 days"))
+
+
+def first_on_or_after(days: list[date], day: date) -> date | None:
+    """The first of the sorted days that is on or after `day`."""
+    i = bisect.bisect_left(days, day)
+    return days[i] if i < len(days) else None
 
 
 def share(part: float, whole: float | None) -> float | None:
@@ -68,6 +75,13 @@ class Truth:
         furthest: dict[int, int] = defaultdict(int)
         for e in w.stage_history.itertuples():
             furthest[e.opp_id] = max(furthest[e.opp_id], RANK.get(e.stage, 0))
+        # The days each account made a succeeded payment the warehouse can tie to it: billing
+        # that can't be matched to the CRM account is left out, as the warehouse must.
+        lost = set(w.customers.loc[w.customers["unmatchable"].astype(bool), "account_id"])
+        paid = w.transactions[
+            (w.transactions["status"] == "succeeded") & ~w.transactions["account_id"].isin(lost)
+        ]
+        pay_days = {a: sorted(set(days)) for a, days in paid.groupby("account_id")["txn_date"]}
         changes = w.deal_history[w.deal_history["field"] == "close_date"]
         moves = changes.groupby("opp_id").size() - 1
         ids = {int(r.rep_id): str(70_000_000 + int(r.rep_id)) for r in w.reps.itertuples()}
@@ -116,6 +130,10 @@ class Truth:
                     else None,
                     "moves": int(moves.get(o.opp_id, 0)),
                     "clean": amount is not None and source != "unknown" and not past,
+                    # Transacting (owner, 2026-12-01): the first payment on or after the win.
+                    "first_payment": first_on_or_after(pay_days.get(o.account_id, []), close)
+                    if o.is_won
+                    else None,
                 }
             )
         self.targets = self._targets(w, edits)
@@ -955,6 +973,12 @@ def pipeline_cards(t: Truth, a: Audit, f: dict) -> None:
         for figure, group in (("won_usd", wins), ("lost_usd", lost), ("open_usd", still)):
             a.eq(c, figure, at, total(group), r.get(figure), MONEY)
         a.eq(c, "won_share", at, len(wins) / len(deals), r.get("won_share"), RATIO)
+        paying = [d for d in wins if d["first_payment"]]
+        waiting = [d for d in wins if not d["first_payment"]]
+        a.eq(c, "paying", at, len(paying), r.get("paying"))
+        a.eq(c, "not_paying", at, len(waiting), r.get("not_paying"))
+        a.eq(c, "paying_usd", at, total(paying), r.get("paying_usd"), MONEY)
+        a.eq(c, "not_paying_usd", at, total(waiting), r.get("not_paying_usd"), MONEY)
         # The most common stage lost deals reached; the earliest when two tie.
         common = max(sorted(set(ranks)), key=ranks.count) if ranks else None
         a.eq(c, "lost_stage_rank", at, common, r.get("lost_stage_rank"))

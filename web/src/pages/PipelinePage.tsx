@@ -3,7 +3,7 @@ import { useCard, type Row } from "@/api/useCard";
 import { BarBreakdown } from "@/charts/BarBreakdown";
 import { ChartCard, Figures } from "@/charts/ChartCard";
 import { DataTable } from "@/charts/DataTable";
-import { buildOutcomeFlow, GATES, isolateFlow, OUTCOMES } from "@/charts/flows";
+import { buildOutcomeFlow, ENDS, GATES, isolateFlow } from "@/charts/flows";
 import { Funnel } from "@/charts/Funnel";
 import { KpiTile } from "@/charts/KpiTile";
 import { Sankey } from "@/charts/Sankey";
@@ -27,7 +27,7 @@ import {
   slippageFigures,
   stageDaysFigures,
 } from "@/insights/figures";
-import { count, currency, days, month, percent } from "@/lib/format";
+import { count, currency, days, month, percent, toNumber } from "@/lib/format";
 import { quarterName } from "@/lib/period";
 import { type StageView } from "@/lib/funnelDeals";
 import { DIMENSIONS, groupRows } from "@/lib/groups";
@@ -40,7 +40,7 @@ import {
   useFilters,
 } from "@/state/filters";
 
-type OutcomeKey = (typeof OUTCOMES)[number]["key"];
+type OutcomeKey = (typeof ENDS)[number]["key"];
 
 const SOURCES = ["inbound", "outbound", "paid", "partner", "unknown"] as const;
 const SOURCE_COLOR: Record<string, string> = {
@@ -174,7 +174,7 @@ export function PipelinePage() {
   const outcomeGroups = groupRows(outcomes.query.data ?? [], outcomeBy);
   // What is picked on the source chart: a group (kept in the URL), an outcome, or both.
   const picked = outcomeGroups.find((r) => r.grp === f.outcome_focus);
-  const end = OUTCOMES.find((o) => o.key === endKey);
+  const end = ENDS.find((o) => o.key === endKey);
   const sourceFigures = flowFigures(
     outcomeGroups,
     picked?.grp as string,
@@ -234,11 +234,36 @@ export function PipelinePage() {
             },
           ]
         : []),
+      ...(i === GATES.length + 1
+        ? [
+            {
+              label: "Not yet transacting",
+              value: `${count(row(i)?.unpaid_here)} · ${currency(row(i)?.unpaid_here_usd)}`,
+              color: "var(--chart-neutral-bar)",
+            },
+          ]
+        : []),
       ...(i > 0
         ? [
             {
               label: "Value of these deals",
               value: currency(row(i)?.value_usd),
+            },
+          ]
+        : []),
+      // Time spent in the step, for these leads (owner, 2026-12-01).
+      ...(toNumber(row(i)?.median_days) !== null
+        ? [
+            {
+              label:
+                i === 0
+                  ? "Median time to a deal"
+                  : i > GATES.length
+                    ? "Median time, won to first payment"
+                    : "Median time in stage",
+              value: `${days(row(i)?.median_days)} · ${count(row(i)?.timed)} ${
+                i === 0 ? "leads" : i > GATES.length ? "deals" : "stays"
+              }`,
             },
           ]
         : []),
@@ -281,95 +306,125 @@ export function PipelinePage() {
         <ChartCard
           name="Sales funnel"
           insight={<Figures items={funnelI.figures} />}
-          note={`Leads created, ${periodOf(funnel.f).inline}, followed to their deals. Hover a step for more.`}
+          note={`Leads created, ${periodOf(funnel.f).inline}, followed to their deals and, once won, to the account's first payment since (transacting). Hover a step for its time in stage and more.`}
           query={funnel.query}
           isEmpty={!leads}
           {...own("lead_funnel", "funnel", "Sales funnel", funnel)}
         >
-          <Funnel
-            rows={funnel.query.data ?? []}
-            stage="stage"
-            value="reached"
-            unit="leads"
-            stageLabel={(v) => (v === "lead" ? "Leads" : cap(v))}
-            ariaLabel="Leads followed to won: count reaching each step"
-            details={funnelDetails}
-            onSelect={(rank) => setDrill({ rank, view: "reached" })}
-          />
-          {/* The cards under the funnel are losses; only the last one, under Won, is not. */}
-          <div className="mt-5 grid grid-cols-6 items-end gap-px">
-            <div className="col-span-5 mx-1 border-b-2 border-brand-accent pb-1.5">
-              <h3 className="font-display text-base">Drop-off by stage</h3>
-              <p className="text-xs text-muted-foreground">
-                Leads with no deal, then deals lost at each stage. Still open is
-                not lost. Click a card to see who.
-              </p>
-            </div>
-            <div className="mx-1 border-b-2 border-border pb-1.5 text-center font-display text-base">
-              Won
+          {/* Seven steps need room: on a narrow screen the funnel scrolls sideways, cards under
+              their steps. */}
+          <div
+            className="overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Sales funnel and drop-off by stage"
+          >
+            <div className="min-w-2xl">
+              <Funnel
+                rows={funnel.query.data ?? []}
+                stage="stage"
+                value="reached"
+                unit="leads"
+                stageLabel={(v) =>
+                  v === "lead"
+                    ? "Leads"
+                    : v === "activated"
+                      ? "Transacting"
+                      : cap(v)
+                }
+                ariaLabel="Leads followed to won and on to their first payment: count reaching each step"
+                details={funnelDetails}
+                onSelect={(rank) => setDrill({ rank, view: "reached" })}
+              />
+              {/* The cards under the funnel are drop-offs; only the last one, under Transacting, is not. */}
+              <div className="mt-5 grid grid-cols-7 items-end gap-px">
+                <div className="col-span-6 mx-1 border-b-2 border-brand-accent pb-1.5">
+                  <h3 className="font-display text-base">Drop-off by stage</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Leads with no deal, deals lost at each stage, then won deals
+                    whose account hasn't transacted yet. Still open is not lost.
+                    Click a card to see who.
+                  </p>
+                </div>
+                <div className="mx-1 border-b-2 border-border pb-1.5 text-center font-display text-base">
+                  Transacting
+                </div>
+              </div>
+              <ul
+                className="mt-2 grid grid-cols-7 gap-px"
+                aria-label="Drop-off by stage"
+              >
+                {(funnel.query.data ?? []).map((r, i) => {
+                  const leak = r.stage === funnelI.highlight?.stage;
+                  return (
+                    <li key={String(r.stage)} className="mx-1 flex">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDrill({
+                            rank: i,
+                            view: i > GATES.length + 1 ? "reached" : "dropped",
+                          })
+                        }
+                        aria-label={`${i === 0 ? "Leads" : i > GATES.length + 1 ? "Transacting" : cap(r.stage)}: ${i > GATES.length + 1 ? "see the deals" : i === GATES.length + 1 ? "won, not yet transacting" : "who dropped off"}`}
+                        className={`w-full rounded-lg border px-2 py-2 text-center outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring ${leak ? "border-brand-accent bg-foreground/5" : ""}`}
+                      >
+                        {i === 0 ? (
+                          <>
+                            <span className="block font-display text-lg">
+                              {count(noDeal)}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              no deal
+                            </span>
+                          </>
+                        ) : i <= GATES.length ? (
+                          <>
+                            <span
+                              className={`block font-display text-lg ${leak ? "text-brand-accent" : ""}`}
+                            >
+                              {currency(r.lost_here_usd)}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              lost · {count(r.lost_here)} deals
+                            </span>
+                            <span className="mt-1 block text-xs text-ink-secondary">
+                              {currency(r.open_here_usd)} still open
+                            </span>
+                          </>
+                        ) : i === GATES.length + 1 ? (
+                          <>
+                            <span className="block font-display text-lg">
+                              {currency(r.unpaid_here_usd)}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              not yet transacting · {count(r.unpaid_here)} deals
+                            </span>
+                            <span className="mt-1 block text-xs text-ink-secondary">
+                              of {currency(r.value_usd)} won
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="block font-display text-lg">
+                              {currency(r.value_usd)}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              transacting · {count(r.reached)} deals
+                            </span>
+                            <span className="mt-1 block text-xs text-ink-secondary">
+                              {leads ? percent(num(r.reached) / leads) : "–"} of
+                              leads
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </div>
-          <ul
-            className="mt-2 grid grid-cols-6 gap-px"
-            aria-label="Drop-off by stage"
-          >
-            {(funnel.query.data ?? []).map((r, i) => {
-              const leak = r.stage === funnelI.highlight?.stage;
-              return (
-                <li key={String(r.stage)} className="mx-1 flex">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDrill({
-                        rank: i,
-                        view: i > GATES.length ? "reached" : "dropped",
-                      })
-                    }
-                    aria-label={`${i === 0 ? "Leads" : cap(r.stage)}: ${i > GATES.length ? "see the deals" : "who dropped off"}`}
-                    className={`w-full rounded-lg border px-2 py-2 text-center outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring ${leak ? "border-brand-accent bg-foreground/5" : ""}`}
-                  >
-                    {i === 0 ? (
-                      <>
-                        <span className="block font-display text-lg">
-                          {count(noDeal)}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          no deal
-                        </span>
-                      </>
-                    ) : i <= GATES.length ? (
-                      <>
-                        <span
-                          className={`block font-display text-lg ${leak ? "text-brand-accent" : ""}`}
-                        >
-                          {currency(r.lost_here_usd)}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          lost · {count(r.lost_here)} deals
-                        </span>
-                        <span className="mt-1 block text-xs text-ink-secondary">
-                          {currency(r.open_here_usd)} still open
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="block font-display text-lg">
-                          {currency(r.value_usd)}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          won · {count(r.reached)} deals
-                        </span>
-                        <span className="mt-1 block text-xs text-ink-secondary">
-                          {leads ? percent(num(r.reached) / leads) : "–"} of
-                          leads
-                        </span>
-                      </>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
         </ChartCard>
       </Section>
 
@@ -391,7 +446,9 @@ export function PipelinePage() {
           stage={
             drill.rank === 0
               ? "Leads"
-              : cap(funnel.query.data?.[drill.rank]?.stage)
+              : drill.rank === 6
+                ? "Transacting"
+                : cap(funnel.query.data?.[drill.rank]?.stage)
           }
           start={drill.view}
           params={cardParams("funnel_deals", funnel.f)}
@@ -419,7 +476,7 @@ export function PipelinePage() {
                 ]}
               />
             }
-            note={`Deals created ${periodOf(outcomes.f).inline}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()}, and where they ended up. Win rate is won ÷ closed for deals closed in the period. Pick a source, an outcome or a band to isolate it.`}
+            note={`Deals created ${periodOf(outcomes.f).inline}, by ${DIMENSIONS[outcomeBy].label.toLowerCase()}, and where they ended up; won deals then split by whether the account has transacted since. Win rate is won ÷ closed for deals closed in the period. Pick a source, an outcome or a band to isolate it.`}
             query={outcomes.query}
             isEmpty={outcomes.query.data !== undefined && !outcomeGroups.length}
             {...own("deal_outcomes", "source", "Source performance", outcomes)}
@@ -441,9 +498,9 @@ export function PipelinePage() {
               <div
                 role="group"
                 aria-label="Follow an outcome"
-                className="inline-flex rounded-lg bg-foreground/5 p-0.5"
+                className="inline-flex flex-wrap rounded-lg bg-foreground/5 p-0.5"
               >
-                {OUTCOMES.map((o) => (
+                {ENDS.map((o) => (
                   <button
                     key={o.key}
                     type="button"
@@ -489,11 +546,11 @@ export function PipelinePage() {
               key={`${outcomeBy}:${String(picked?.grp)}:${String(endKey)}`}
               nodes={flow.nodes}
               links={flow.links}
-              ariaLabel="Deals by group and outcome: won, still open or lost"
+              ariaLabel="Deals by group and outcome: won, still open or lost, then won deals by whether the account has transacted since"
               onSelect={(pick) => {
                 const grp = outcomeGroups.find((r) => r.label === pick.source)
                   ?.grp as string | undefined;
-                const key = OUTCOMES.find((o) => o.label === pick.target)?.key;
+                const key = ENDS.find((o) => o.label === pick.target)?.key;
                 // Picking the same thing again shows everything.
                 const same = grp === picked?.grp && key === endKey;
                 setEndKey(same ? undefined : key);
@@ -557,6 +614,7 @@ export function PipelinePage() {
                             </span>
                           </span>
                           <span className="block text-xs text-muted-foreground">
+                            {count(r.paying)} transacting since ·{" "}
                             {currency(r.open_usd)} still open
                           </span>
                           <span

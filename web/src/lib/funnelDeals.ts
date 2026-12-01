@@ -23,9 +23,13 @@ export interface StageRow {
   status: string;
 }
 
-/** Funnel ranks: 0 is a lead, 5 is won; the four between are the open stages. */
+/**
+ * Funnel ranks: 0 is a lead, 5 is won; the four between are the open stages. 6 is transacting
+ * (owner, 2026-12-01): won, and the account has paid since.
+ */
 export const LEADS = 0;
 export const WON = 5;
+export const TRANSACTING = 6;
 const ENTERED = [
   "created_date",
   "discovery_date",
@@ -33,6 +37,7 @@ const ENTERED = [
   "proposal_date",
   "negotiation_date",
   "won_date",
+  "first_payment_date",
 ];
 
 /** The lists a step offers, in the order shown; the first is who dropped off. */
@@ -42,7 +47,12 @@ export function viewsFor(rank: number): { key: StageView; label: string }[] {
       { key: "dropped", label: "No deal" },
       { key: "reached", label: "All leads" },
     ];
-  if (rank === WON) return [{ key: "reached", label: "Won" }];
+  if (rank === WON)
+    return [
+      { key: "dropped", label: "Not yet transacting" },
+      { key: "reached", label: "All won" },
+    ];
+  if (rank === TRANSACTING) return [{ key: "reached", label: "Transacting" }];
   return [
     { key: "dropped", label: "Dropped off" },
     { key: "open", label: "Still open" },
@@ -56,8 +66,9 @@ const text = (v: unknown) =>
 function statusAt(r: Row, rank: number): string {
   const reached = Number(r.stage_reached);
   if (rank === LEADS) return reached === LEADS ? "No deal" : "Became a deal";
+  if (rank >= WON)
+    return r.is_activated === true ? "Transacting" : "Not yet transacting";
   if (reached > rank) return "Moved on";
-  if (rank === WON) return "Won";
   return r.outcome === "lost" ? "Lost" : "Open";
 }
 
@@ -69,6 +80,9 @@ export function stageRows(
   return rows
     .filter((r) => {
       const reached = Number(r.stage_reached);
+      if (rank === TRANSACTING) return r.is_activated === true;
+      if (rank === WON && view === "dropped")
+        return reached === WON && r.is_activated !== true;
       if (view === "reached") return reached >= rank;
       if (rank === LEADS) return reached === LEADS;
       return (
@@ -117,9 +131,12 @@ export function sortRows(
   });
 }
 
-export type OutcomeView = "won" | "open" | "lost" | "all";
+export type OutcomeView =
+  "won" | "paying" | "not_paying" | "open" | "lost" | "all";
 export const OUTCOME_VIEWS: { key: OutcomeView; label: string }[] = [
   { key: "won", label: "Won" },
+  { key: "paying", label: "Transacting" },
+  { key: "not_paying", label: "Not yet transacting" },
   { key: "open", label: "Still open" },
   { key: "lost", label: "Lost" },
   { key: "all", label: "All" },
@@ -151,7 +168,11 @@ export function sourceRows(
     .filter(
       (r) =>
         (group === undefined || String(r[column] ?? "unknown") === group) &&
-        (view === "all" || r.outcome === view),
+        (view === "all" ||
+          r.outcome === view ||
+          (r.outcome === "won" &&
+            (view === "paying") === (r.is_activated === true) &&
+            (view === "paying" || view === "not_paying"))),
     )
     .map((r) => {
       const stage = text(r.stage);
@@ -163,7 +184,12 @@ export function sourceRows(
         amount: toNumber(r.amount_usd),
         stage: stage.charAt(0).toUpperCase() + stage.slice(1),
         entered: r.entered_date ? String(r.entered_date).slice(0, 10) : null,
-        status: OUTCOME_STATUS[String(r.outcome)] ?? "",
+        status:
+          r.outcome === "won"
+            ? r.is_activated === true
+              ? "Won · transacting"
+              : "Won · not yet transacting"
+            : (OUTCOME_STATUS[String(r.outcome)] ?? ""),
       };
     });
 }

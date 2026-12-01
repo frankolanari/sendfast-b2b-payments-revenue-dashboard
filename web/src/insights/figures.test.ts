@@ -166,6 +166,16 @@ describe("lead funnel", () => {
     expect(got.highlight).toBeUndefined();
   });
 
+  it("adds how many won deals are transacting, when that step is there", () => {
+    const got = funnelFigures([
+      ...rows,
+      { ...step(6, 82), stage: "activated" },
+    ]);
+    expect(text(got)).toBe(
+      "Leads: 1,529 | Won: 96 | Transacting: 82 | Most value lost at: Negotiation $5.7M",
+    );
+  });
+
   it("does not rank tiny losses, and has nothing without leads", () => {
     expect(biggestLeak([step(1, 20, 0, 2, 100)])).toBeUndefined();
     expect(funnelFigures([step(0, 0)]).figures).toEqual([]);

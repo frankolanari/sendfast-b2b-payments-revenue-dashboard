@@ -335,6 +335,10 @@ class Leads:
                     "owner_id": owner,
                     "created": x.created_at.date(),
                     "converted": converted,
+                    # Days from the lead to its deal: its time in the lead step.
+                    "lead_days": (x.converted_at.date() - x.created_at.date()).days
+                    if converted
+                    else None,
                     "deal": deal,
                 }
             )
@@ -404,6 +408,31 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
         a.eq(c, "open_here_usd", at, sum(d["usd"] for d in open_), r.get("open_here_usd"), MONEY)
         value = sum(x["deal"]["usd"] for x in reached if x["deal"])
         a.eq(c, "value_usd", at, value, r.get("value_usd"), MONEY)
+        unpaid = [x["deal"] for x in reached if stage == "won" and not x["deal"]["first_payment"]]
+        a.eq(c, "unpaid_here", at, len(unpaid), r.get("unpaid_here"))
+        unpaid_usd = sum(d["usd"] for d in unpaid)
+        a.eq(c, "unpaid_here_usd", at, unpaid_usd, r.get("unpaid_here_usd"), MONEY)
+    # The step after won: the account has paid since (owner, 2026-12-01).
+    paying = [x["deal"] for x in journeys if x["deal"] and x["deal"]["first_payment"]]
+    r = got_rows.get("activated", {})
+    at = {**f, "stage": "activated"}
+    a.eq(c, "reached", at, len(paying), r.get("reached"))
+    a.eq(c, "value_usd", at, sum(d["usd"] for d in paying), r.get("value_usd"), MONEY)
+    # Time in each step, for these leads: lead to deal, every completed stay, won to payment.
+    mine = {x["deal"]["id"] for x in journeys if x["deal"]}
+    times: dict[str, list[float]] = defaultdict(list)
+    times["lead"] = [x["lead_days"] for x in journeys if x["lead_days"] is not None]
+    for step, _, stayed, deal in leads.stays:
+        if step in STAGES and deal["id"] in mine:
+            times[step].append(stayed)
+    times["activated"] = [(d["first_payment"] - d["close"]).days for d in paying]
+    for step in ("lead", *STAGES, "won", "activated"):
+        r = got_rows.get(step, {})
+        at = {**f, "stage": step}
+        values = times.get(step, [])
+        a.eq(c, "timed", at, len(values), r.get("timed"))
+        mid = statistics.median(values) if values else None
+        a.eq(c, "median_days", at, mid, r.get("median_days"), 1e-5)
 
     # The drill-down behind the funnel: every lead, how far it got and when it entered each stage.
     c = "funnel_deals"
@@ -420,7 +449,7 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
             str(leads.entered[(deal["id"], s)]) if deal and (deal["id"], s) in leads.entered
             else "None"
             for s in steps
-        )  # fmt: skip
+        ) + (str(deal["first_payment"]) if deal else "None",)  # fmt: skip
         expected.append(
             shape(
                 t.reps[x["owner_id"]]["name"],
@@ -438,7 +467,7 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
             str(r["created_date"])[:10],
             r["stage_reached"],
             r["amount_usd"],
-            tuple(str(r[f"{s}_date"])[:10] for s in steps),
+            tuple(str(r[f"{s}_date"])[:10] for s in (*steps, "first_payment")),
         )
         for r in rows(c, f)
     ]
@@ -459,6 +488,7 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
                 str(d["id"]), t.reps[d["owner_id"]]["name"], d["account"], d["segment"],
                 d["lead_source"], d["team"], d["industry"], d["stage"], outcome,
                 None if d["amount"] is None else round(d["amount"], 2), str(entered),
+                str(d["first_payment"]),
             )
         )  # fmt: skip
     shown = [
@@ -468,6 +498,7 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
             r["stage"], r["outcome"],
             None if r["amount_usd"] is None else round(r["amount_usd"], 2),
             str(r["entered_date"])[:10],
+            str(r["first_payment_date"])[:10],
         )
         for r in rows(c, f)
     ]  # fmt: skip
