@@ -41,6 +41,8 @@ METRICS: dict[str, tuple[float, bool]] = {
     "forecast_accuracy": (RATIO, False),
     "total_open_pipeline_usd": (CENT, True),
     "forecast_usd": (CENT, True),
+    "quarter_end_forecast_usd": (CENT, True),
+    "quarter_end_forecast_at_start_usd": (CENT, True),
     "pipeline_created_usd": (CENT, True),
     "lead_to_opp_conversion": (RATIO, False),
     "slippage_rate": (RATIO, False),
@@ -415,6 +417,30 @@ def track_record(card, layer: Layer, c: Checks, f: dict) -> None:
             c.eq("forecast_track_record", column, metric, at, shown, theirs[metric])
 
 
+def quarter_end(card, layer: Layer, c: Checks, who: dict) -> None:
+    """The quarter-end forecast today, part by part, and as made at each past quarter's start."""
+    model = "quarter_forecast"
+    metric = "quarter_end_forecast_usd"
+    found = card("quarter_forecast", who)
+    window = quarter_window(who, str(found[0]["quarter_start"])[:10])
+    total = layer.one([metric], window, model)[metric]
+    c.eq("quarter_forecast", "forecast_usd", metric, who, found[0]["forecast_usd"], total)
+    parts = layer.by([metric], window, f"{model}__part", model)
+    for row in found:
+        at = {**who, "part": row["part"]}
+        theirs = parts.get(row["part"], {}).get(metric)
+        c.eq("quarter_forecast", "value_usd", metric, at, row["value_usd"], theirs)
+    metric = "quarter_end_forecast_at_start_usd"
+    for row in card("forecast_track_record", who):
+        quarter = str(row["quarter_start"])[:10]
+        if row["quarter_forecast_usd"] is None:
+            continue  # the first quarter has no earlier quarter to learn from
+        theirs = layer.one([metric], quarter_window(who, quarter), model)[metric]
+        at = {**who, "quarter": quarter}
+        shown = row["quarter_forecast_usd"]
+        c.eq("forecast_track_record", "quarter_forecast_usd", metric, at, shown, theirs)
+
+
 def pipeline(card, layer: Layer, c: Checks, f: dict) -> None:
     metric = "pipeline_created_usd"
     shown = card("pipeline_created", f)[0][metric]
@@ -735,6 +761,8 @@ def main(argv: list[str] | None = None) -> int:
                 check(card, layer, c, f)
             reps(card, layer, c, f, names)
 
+    for who in whos:
+        quarter_end(card, layer, c, who)
     accounts(card, layer, c, acc.PERIODS)
 
     total = sum(c.compared.values())

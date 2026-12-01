@@ -82,6 +82,90 @@ def _share(part: float, whole: float) -> float | None:
     return part / whole if whole else None
 
 
+# ── Quarter-end forecast (docs/proposals/2026-12-01-quarter-end-forecast.md) ──
+FIRST_QUARTER = date(2025, 1, 1)  # dbt var first_quarter_start
+QUARTER_FORECAST = (
+    "Current quarter, made as of the as-of date: won so far, plus each open opportunity due by the "
+    "quarter's end times its stage's rate of winning within the quarter, plus expected new "
+    "business. Rates and new business come from up to 4 earlier quarters, measured the same "
+    "number of days into each."
+)
+
+
+def quarter_point(first: date, days_in: int) -> date:
+    """The day a forecast is made: `days_in` days into the quarter, at most its last day + 1."""
+    return min(first + timedelta(days=days_in), add_months(first, 3))
+
+
+@dataclass(frozen=True)
+class QuarterParts:
+    won: tuple[int, ...]  # won already at the point, close date in the quarter
+    due: tuple[tuple[int, State], ...]  # open at the point and due by the quarter's end
+    outside: tuple[int, ...]  # won with a close date in the quarter, but neither of those
+
+
+def quarter_parts(
+    deals: Deals, wins: dict[int, date], first: date, days_in: int, ids
+) -> QuarterParts:
+    point = quarter_point(first, days_in)
+    last = add_months(first, 3) - timedelta(days=1)
+    earliest = max(first, point - timedelta(days=1))
+    won, due, outside = [], [], []
+    for i in sorted(ids):
+        s = deals.state(i, point)
+        in_quarter = i in wins and first <= wins[i] <= last
+        if s is not None and not s.closed and earliest <= s.close <= last:
+            due.append((i, s))
+        elif in_quarter and s is not None and s.stage == "won":
+            won.append(i)
+        elif in_quarter:
+            outside.append(i)
+    return QuarterParts(tuple(won), tuple(due), tuple(outside))
+
+
+def quarter_forecast(
+    deals: Deals,
+    wins: dict[int, date],
+    usd: dict[int, float],
+    first: date,
+    days_in: int,
+    ids,
+    memo: dict | None = None,
+) -> dict[str, Any] | None:
+    """The quarter-end forecast made `days_in` days into the quarter starting `first`, for the
+    deals `ids`. Rates use every deal; None when no earlier quarter exists."""
+    basis = [q for q in (add_months(first, -3 * j) for j in range(1, 5)) if q >= FIRST_QUARTER]
+    if not basis:
+        return None
+    memo = {} if memo is None else memo
+    counts = {s: [0, 0] for s in STAGES}
+    outside = 0.0
+    for q in basis:
+        key = (q, days_in)
+        if key not in memo:
+            memo[key] = quarter_parts(deals, wins, q, days_in, deals.rows)
+        last = add_months(q, 3) - timedelta(days=1)
+        for i, s in memo[key].due:
+            counts[s.stage][0] += 1
+            counts[s.stage][1] += i in wins and q <= wins[i] <= last
+        outside += sum(usd[i] for i in memo[key].outside if i in ids)
+    rates = {s: _share(won, n) or 0.0 for s, (n, won) in counts.items()}
+    now = quarter_parts(deals, wins, first, days_in, ids)
+    won = sum(usd[i] for i in now.won)
+    pipeline = sum(s.amount * rates[s.stage] for _, s in now.due)
+    new = outside / len(basis)
+    return {
+        "value": won + pipeline + new,
+        "won_usd": won,
+        "pipeline_usd": pipeline,
+        "new_business_usd": new,
+        "quarters": len(basis),
+        "rates": {s: tuple(c) for s, c in counts.items()},
+        "basis": basis,
+        "parts": now,
+    }
+
+
 def movement(deals: Deals, first: date, last: date, cutoff: date) -> dict[str, float]:
     totals: dict[str, float] = {}
 
@@ -215,6 +299,17 @@ def sales_metrics(w: World, opps: pd.DataFrame, metric) -> dict[str, Any]:
         "when nothing was won.",
         forecast_at_start_usd=forecast,
         won_usd=actual,
+    )
+    wins = {int(r.opp_id): r.observed_close_date for r in opps.itertuples() if r.is_won}
+    usd = {int(r.opp_id): float(r.usd) for r in opps.itertuples()}
+    fair = quarter_forecast(deals, wins, usd, now_first, (today - now_first).days, deals.rows)
+    assert fair is not None
+    m["quarter_end_forecast_usd"] = metric(
+        fair["value"],
+        QUARTER_FORECAST,
+        won_usd=fair["won_usd"],
+        pipeline_usd=fair["pipeline_usd"],
+        new_business_usd=fair["new_business_usd"],
     )
     moves = movement(deals, q_first, q_last, min(q_next, today))
     m["pipeline_movement_usd"] = {

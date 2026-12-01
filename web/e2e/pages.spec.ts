@@ -711,10 +711,64 @@ test("the forecast page shows coverage needed and past forecast accuracy", async
   await settled(page);
   await expect(page.getByText(/× needed \(1 ÷/)).toBeVisible();
   const accuracy = page.getByRole("table", { name: /Forecast accuracy/ });
+  // One accuracy per method: the weighted and the quarter-end forecast.
   await expect(
     accuracy.getByRole("columnheader", { name: "Accuracy" }),
-  ).toBeVisible();
+  ).toHaveCount(2);
   await expect(accuracy.getByRole("row", { name: /Q3 2026/ })).toContainText(
     "%",
   );
+});
+
+test("the quarter-end forecast shows its formula, its rates and the deals behind them", async ({
+  page,
+}) => {
+  await page.goto("/forecast");
+  await settled(page);
+  const formula = page.getByRole("group", {
+    name: "The formula, with today's figures",
+  });
+  for (const term of [
+    "Quarter-end forecast",
+    "Won so far",
+    "Expected new business",
+  ])
+    await expect(formula).toContainText(term);
+  const parts = page.getByRole("table", {
+    name: /How the quarter-end forecast adds up/,
+  });
+  await expect(
+    parts.getByRole("row", { name: /Expected new business/ }),
+  ).toContainText(/÷ \d quarters?/);
+  await expect(parts.getByRole("row", { name: /Negotiation/ })).toContainText(
+    /% \(\d+ of \d+\)/,
+  );
+
+  // A rate lists the deals it is measured on, with its sum written out.
+  await page
+    .getByRole("button", {
+      name: /Negotiation deals behind the chance by quarter end/,
+    })
+    .click();
+  const rate = page.getByRole("dialog");
+  await expect(rate).toContainText(
+    /\d+ won by quarter end ÷ \d+ open and due \d+ days into/,
+  );
+  await expect(rate.getByRole("row").nth(1)).toBeVisible();
+  await rate.getByRole("button", { name: "Close", exact: true }).click();
+
+  // New business lists the earlier quarters' wins it averages.
+  await parts.getByRole("button", { name: "Expected new business" }).click();
+  const fresh = page.getByRole("dialog");
+  await expect(fresh).toContainText(/won outside the forecast in Q\d \d{4}/);
+  await expect(
+    fresh.getByRole("columnheader", { name: /Won in/ }),
+  ).toBeVisible();
+  await fresh.getByRole("button", { name: "Close", exact: true }).click();
+
+  await expect(
+    page
+      .getByRole("table", { name: /Forecast accuracy/ })
+      .getByRole("columnheader", { name: "Quarter-end forecast" }),
+  ).toBeVisible();
 });

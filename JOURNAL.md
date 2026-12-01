@@ -800,6 +800,16 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: publish a forecast with its track record and the sample behind each rate. Specific: stage-weighted forecast.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: a forecast built for accuracy, with its formula shown
+**Type:** decision
+**What happened:** After reading a RevOps article on forecasting, the owner asked for a strategy focused on accuracy, then: "implement the fairer forecast", with the formula shown so anyone can see how each number is reached. The diagnosis: the weighted forecast's chance of winning is whether a deal is ever won, but it forecasts one quarter. Measured on deals open at a quarter's start, Discovery deals were won within the quarter 9% of the time against the 36% used. The new quarter-end forecast = won so far + each open deal due by quarter end times its stage's chance of winning by quarter end + expected new business (the average won, in the 4 quarters before, from deals not yet in the forecast at the same point). Rates are measured the same number of days into each earlier quarter as today is into this one (31). A new card shows the formula with today's figures, step 1 (each rate with its deals, and the ever-won rate beside it) and step 2 (each part, listable). The accuracy card shows both methods side by side, marked ran high or ran low. Q4 2026: $3.28M quarter-end against $3.99M weighted.
+**What it showed:** Backtested at each quarter's start, using only earlier quarters: average accuracy 68% against 22% over the 6 quarters with an earlier quarter to learn from, closer in 5 of 6. The weighted forecast ran high in all 7 quarters; the quarter-end forecast ran high in 5 of 6 and low in 1. It still misses badly in Q4 2025 (9%), when wins collapsed.
+**Checks:** a new dictionary metric with an answer key value from the generator (matches the marts to the cent), recalculation of every new figure and deal list (146,589 figures agree), and the semantic layer (two new metrics).
+**Options considered / pushback:** Replacing the weighted forecast outright: rejected for now, as a method should earn the headline by its track record, and the summary tile still shows the weighted forecast pending the owner's call. Flooring accuracy at 0% as the article does: rejected, as -90% says more than 0%. Scenarios and concentration (plan item 4) are not built yet.
+**Why it matters:** The track record question, asked last time, now has a measured answer and a better method beside the old one.
+**Generic vs specific (#skill):** generic: a forecast for a period must use a rate of closing within the period, measured at the same point in past periods, plus a term for what is not in the pipeline yet; choose by out-of-sample backtest. Specific: CRM stage history, quarters.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

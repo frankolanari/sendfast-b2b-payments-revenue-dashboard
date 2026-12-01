@@ -187,3 +187,12 @@ composition browser check, which now picks its row from the step 2 table because
 second table. The semantic layer gains sales velocity and forecast accuracy as defined in the
 dictionary; coverage needed (1 / win rate) is a supporting dbt metric, not in the dictionary,
 because a dictionary entry needs an answer key value. No tolerance or expected value changed.
+
+## 2026-12-01 · Owner decision: the quarter-end forecast (rule 1a)
+
+Approved with "implement the fairer forecast" (docs/proposals/2026-12-01-quarter-end-forecast.md).
+A new dictionary metric, quarter_end_forecast_usd, is added with its answer key value, computed by
+the generator in plain Python (answer_key_sales.quarter_forecast); both answer keys gain only this
+entry. The forecast accuracy browser check now expects two Accuracy columns (one per method)
+instead of one; this is stricter, not looser. No existing tolerance, expected value or test was
+removed or loosened.

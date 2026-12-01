@@ -150,6 +150,13 @@
       "definition": "Sum of platform-fee invoice lines whose period is the golden month.",
       "value": 465120.0
     },
+    "quarter_end_forecast_usd": {
+      "definition": "Current quarter, made as of the as-of date: won so far, plus each open opportunity due by the quarter's end times its stage's rate of winning within the quarter, plus expected new business. Rates and new business come from up to 4 earlier quarters, measured the same number of days into each.",
+      "new_business_usd": 124050.0,
+      "pipeline_usd": 2779837.500576,
+      "value": 3276487.500576,
+      "won_usd": 372600.0
+    },
     "revenue_at_risk_usd": {
       "accounts": 21,
       "definition": "Accounts live before 2026-06-01 and not contract-churned by the end of the golden month are at risk if golden-month volume < 0.5 x their average monthly volume over the previous 3 months, or golden-month failure rate > 0.1 on at least 20 transactions. Revenue at risk = their average monthly net revenue over those 3 months.",

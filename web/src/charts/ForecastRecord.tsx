@@ -1,19 +1,35 @@
 import type { Row } from "@/api/useCard";
+import { num } from "@/insights/common";
+import { ranText } from "@/insights/quarter";
 import { currency, percent, toNumber } from "@/lib/format";
 import { quarterName } from "@/lib/period";
 
-const signed = (v: unknown) => {
-  const n = toNumber(v);
-  if (n === null) return "–";
-  return `${n < 0 ? "−" : "+"}${percent(Math.abs(n), 0)}`;
-};
-const plain = (v: unknown) => percent(v, 0).replace("-", "−");
+const plain = (v: unknown) =>
+  toNumber(v) === null ? "–" : percent(v, 0).replace("-", "−");
 
-/** Each completed quarter: the weighted forecast made at its start, what was won, and how close. */
+/** An accuracy, with which way the forecast missed underneath. */
+function Accuracy({ value, ran }: { value: unknown; ran: unknown }) {
+  return (
+    <>
+      <span className="font-semibold">{plain(value)}</span>
+      {ranText(ran) && (
+        <span className="block text-xs font-normal text-muted-foreground">
+          {ranText(ran)}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * Each completed quarter: both forecasts as made on its first day, what was then won, and how
+ * close each came (owner, 2026-12-01: choose the method by its track record).
+ */
 export function ForecastRecord({ rows }: { rows: Row[] }) {
   const cell = "px-1 py-2 sm:px-3";
-  const number = `${cell} text-right tabular-nums`;
+  const number = `${cell} text-right tabular-nums align-top`;
   const head = `${cell} text-right align-bottom font-medium`;
+  const first = rows[0];
   return (
     <div
       className="overflow-x-auto"
@@ -22,8 +38,28 @@ export function ForecastRecord({ rows }: { rows: Row[] }) {
       aria-label="Past forecasts by quarter"
     >
       <table className="w-full text-xs sm:text-sm">
-        <caption className="sr-only">Forecast accuracy by quarter</caption>
+        <caption className="sr-only">
+          Forecast accuracy by quarter, for both forecasts
+        </caption>
         <thead>
+          <tr className="text-xs text-muted-foreground">
+            <td className={cell} />
+            <td className={cell} />
+            <th
+              scope="colgroup"
+              colSpan={2}
+              className={`${cell} border-b text-center font-medium`}
+            >
+              Weighted forecast
+            </th>
+            <th
+              scope="colgroup"
+              colSpan={2}
+              className={`${cell} border-b text-center font-medium`}
+            >
+              Quarter-end forecast
+            </th>
+          </tr>
           <tr className="border-b text-xs text-muted-foreground">
             <th
               scope="col"
@@ -32,13 +68,16 @@ export function ForecastRecord({ rows }: { rows: Row[] }) {
               Quarter
             </th>
             <th scope="col" className={head}>
-              Weighted forecast at start
-            </th>
-            <th scope="col" className={head}>
               Actual won
             </th>
             <th scope="col" className={head}>
-              Actual vs forecast
+              At start
+            </th>
+            <th scope="col" className={head}>
+              Accuracy
+            </th>
+            <th scope="col" className={head}>
+              At start
             </th>
             <th scope="col" className={head}>
               Accuracy
@@ -53,19 +92,41 @@ export function ForecastRecord({ rows }: { rows: Row[] }) {
             >
               <th
                 scope="row"
-                className={`${cell} whitespace-nowrap text-left font-medium`}
+                className={`${cell} whitespace-nowrap text-left align-top font-medium`}
               >
                 {quarterName(String(r.quarter_start))}
               </th>
-              <td className={number}>{currency(r.forecast_at_start_usd)}</td>
               <td className={number}>{currency(r.won_usd)}</td>
-              <td className={number}>{signed(r.miss_share)}</td>
-              <td className={`${number} font-semibold`}>
-                {toNumber(r.accuracy) === null ? "–" : plain(r.accuracy)}
+              <td className={number}>{currency(r.forecast_at_start_usd)}</td>
+              <td className={number}>
+                <Accuracy value={r.accuracy} ran={r.weighted_ran} />
+              </td>
+              <td className={number}>
+                {toNumber(r.quarter_forecast_usd) === null
+                  ? "–"
+                  : currency(r.quarter_forecast_usd)}
+              </td>
+              <td className={number}>
+                <Accuracy value={r.quarter_accuracy} ran={r.quarter_ran} />
               </td>
             </tr>
           ))}
         </tbody>
+        {first && num(first.compared_quarters) > 0 && (
+          <tfoot>
+            <tr className="font-semibold">
+              <th scope="row" colSpan={2} className={`${cell} text-left`}>
+                Average, {num(first.compared_quarters)} quarters with both
+              </th>
+              <td />
+              <td className={number}>{plain(first.average_accuracy)}</td>
+              <td />
+              <td className={number}>
+                {plain(first.average_quarter_accuracy)}
+              </td>
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

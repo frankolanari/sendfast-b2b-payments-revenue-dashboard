@@ -502,6 +502,89 @@ models:
         agg: average
         expr: slip_value
 
+  - name: fct_quarter_forecast_deals
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            {
+              combination_of_columns:
+                [quarter_start, forecast_point, opportunity_id],
+            }
+      - accepted_values:
+          arguments: { column_name: part, values: [won, due, outside] }
+
+  - name: fct_quarter_stage_rates
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            { combination_of_columns: [quarter_start, forecast_point, stage] }
+      - expression_is_true:
+          arguments:
+            {
+              expression: "(rate is null or rate between 0 and 1) and quarters_used between 1 and 4",
+            }
+
+  - name: fct_quarter_forecast
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            {
+              combination_of_columns:
+                [quarter_start, forecast_point, opportunity_id],
+            }
+      - expression_is_true:
+          arguments: { expression: "value_usd >= 0 and rate between 0 and 1" }
+    semantic_model:
+      enabled: true
+    primary_entity: quarter_forecast
+    agg_time_dimension: quarter_start
+    columns:
+      - name: quarter_start
+        granularity: quarter
+        dimension:
+          type: time
+      - name: forecast_point
+        dimension:
+          type: categorical
+      - name: part
+        dimension:
+          type: categorical
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: quarter_end_forecast_usd
+        label: Quarter-end forecast
+        description: >-
+          Current quarter, made as of the as-of date: won so far, plus each open
+          opportunity due by the quarter's end times its stage's rate of winning
+          within the quarter, plus expected new business. Rates and new business
+          come from up to 4 earlier quarters, measured the same number of days
+          into each.
+        type: simple
+        agg: sum
+        expr: forecast_today_usd
+      - name: quarter_end_forecast_at_start_usd
+        label: Quarter-end forecast at quarter start
+        description: >-
+          The quarter-end forecast as made on the quarter's first day: won so
+          far, plus open opportunities due in the quarter times their stage's
+          rate of winning within the quarter, plus expected new business, all
+          from up to 4 earlier quarters at their start.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: forecast_start_usd
+
   - name: fct_pipeline_movement
     data_tests:
       - unique_combination_of_columns:

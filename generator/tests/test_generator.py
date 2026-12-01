@@ -215,6 +215,7 @@ def test_answer_key_has_every_golden_metric(key):
         "stage_probability",
         "weighted_pipeline_usd",
         "forecast_usd",
+        "quarter_end_forecast_usd",
         "target_attainment",
         "pipeline_coverage",
         "slippage_rate",

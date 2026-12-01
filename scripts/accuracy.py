@@ -31,7 +31,7 @@ from golden_check import connect, dashboard_url, query_card
 sys.path.insert(0, str(mc.ROOT / "generator" / "src"))
 
 from sendfast_gen.__main__ import load_config  # noqa: E402
-from sendfast_gen.answer_key_sales import Deals, movement  # noqa: E402
+from sendfast_gen.answer_key_sales import Deals, movement, quarter_forecast  # noqa: E402
 from sendfast_gen.world import add_months, build_world, opt, round_target  # noqa: E402
 
 MONEY = 0.02  # a cent of rounding on either side
@@ -119,6 +119,10 @@ class Truth:
                 }
             )
         self.targets = self._targets(w, edits)
+        # Won deals: close date and won value (the quarter-end forecast's inputs).
+        self.wins = {d["id"]: d["close"] for d in self.deals if d["won"]}
+        self.won_value = {d["id"]: d["usd"] for d in self.deals}
+        self.memo: dict = {}  # each quarter's parts at a point, shared by every check
 
     def _targets(self, w, edits: list[tuple]) -> dict[tuple[str, date], tuple[float, Any]]:
         """(owner, quarter) -> (target in force, seeded target), dashboard edits applied."""
@@ -297,6 +301,118 @@ def stage_rate_deals(t: Truth, a: Audit) -> None:
         own = [v for (s, _), v in expected.items() if s == stage]
         a.eq(c, f"{stage}.closed", {}, closed, len(own))
         a.eq(c, f"{stage}.won", {}, wins, sum(v[0] == "won" for v in own))
+
+
+def quarter_end(t: Truth, a: Audit, who: dict, memo: dict) -> None:
+    """The quarter-end forecast card and the lists behind it, part by part and deal by deal."""
+    first = date(t.as_of.year, 3 * ((t.as_of.month - 1) // 3) + 1, 1)
+    days_in = (t.as_of + timedelta(days=1) - first).days
+    allowed = {d["id"] for d in t.select(who)}
+    fair = quarter_forecast(t.history, t.wins, t.won_value, first, days_in, allowed, memo)
+    assert fair is not None
+    n = fair["quarters"]
+    rates = {s: (share(won, due) or 0.0) for s, (due, won) in fair["rates"].items()}
+    # (part, deal) -> (amount, rate, basis quarter)
+    expected: dict[tuple[str, int], tuple[float, float, str | None]] = {}
+    for i in fair["parts"].won:
+        expected[("won", i)] = (t.won_value[i], 1.0, None)
+    for i, s in fair["parts"].due:
+        expected[(s.stage, i)] = (s.amount, rates[s.stage], None)
+    for q in fair["basis"]:
+        for i in memo[(q, days_in)].outside:
+            if i in allowed:
+                expected[("new_business", i)] = (t.won_value[i], 1 / n, str(q))
+    last = add_months(first, 3) - timedelta(days=1)
+    weighted = sum(
+        d["usd"] if d["won"] else d["weighted"]
+        for d in t.select(who)
+        if first <= d["close"] <= last and (d["won"] or d["due"])
+    )
+    c = "quarter_forecast"
+    got = {r["part"]: r for r in rows(c, who)}
+    parts = ["discovery", "negotiation", "new_business", "proposal", "qualified", "won"]
+    a.eq(c, "parts", who, parts, sorted(got))
+    for part, r in got.items():
+        at = {**who, "part": part}
+        mine = [v for (p, _), v in expected.items() if p == part]
+        a.eq(c, "deals", at, len(mine), r["deals"])
+        a.eq(c, "amount_usd", at, sum(v[0] for v in mine), r["amount_usd"], MONEY)
+        a.eq(c, "value_usd", at, sum(v[0] * v[1] for v in mine), r["value_usd"], MONEY)
+        rate = 1.0 if part == "won" else 1 / n if part == "new_business" else rates[part]
+        a.eq(c, "rate", at, rate, r["rate"], RATIO)
+        due, won = fair["rates"].get(part, (None, None))
+        a.eq(c, "rate_due_deals", at, due, r["rate_due_deals"])
+        a.eq(c, "rate_won_deals", at, won, r["rate_won_deals"])
+        a.eq(c, "forecast_usd", at, fair["value"], r["forecast_usd"], MONEY)
+        a.eq(c, "quarters_used", at, n, r["quarters_used"])
+        a.eq(c, "first_basis", at, str(min(fair["basis"])), day_iso(r["first_basis_quarter_start"]))
+        a.eq(c, "last_basis", at, str(max(fair["basis"])), day_iso(r["last_basis_quarter_start"]))
+        a.eq(c, "days_in", at, days_in, r["days_in"])
+        a.eq(c, "quarter_start", at, str(first), day_iso(r["quarter_start"]))
+        a.eq(c, "weighted_forecast_usd", at, weighted, r["weighted_forecast_usd"], MONEY)
+        pipeline = [v for (p, _), v in expected.items() if p in STAGES]
+        a.eq(c, "pipeline_deals", at, len(pipeline), r["pipeline_deals"])
+        amount = sum(v[0] for v in pipeline)
+        a.eq(c, "pipeline_amount_usd", at, amount, r["pipeline_amount_usd"], MONEY)
+        a.eq(c, "pipeline_value_usd", at, fair["pipeline_usd"], r["pipeline_value_usd"], MONEY)
+    c = "quarter_forecast_deals"
+    listed = {(r["part"], int(r["opportunity_id"])): r for r in rows(c, who)}
+    a.eq(c, "deals", who, sorted(expected), sorted(listed))
+    deals = {d["id"]: d for d in t.deals}
+    for key, (amount, rate, basis) in expected.items():
+        r = listed.get(key)
+        if r is None:
+            continue
+        at = {**who, "deal": key}
+        d = deals[key[1]]
+        a.eq(c, "amount_usd", at, amount, r["amount_usd"], MONEY)
+        a.eq(c, "rate", at, rate, r["rate"], RATIO)
+        a.eq(c, "value_usd", at, amount * rate, r["value_usd"], MONEY)
+        a.eq(c, "basis_quarter_start", at, basis, day_iso(r["basis_quarter_start"]))
+        a.eq(c, "account_id", at, d["account"], str(r["account_id"]))
+        a.eq(c, "owner_name", at, d["rep"], r["owner_name"])
+        a.eq(c, "close_date", at, str(d["close"]), day_iso(r["close_date"]))
+    if who:
+        return
+    # The deals behind each rate (every deal, so once), with what became of them.
+    c = "quarter_rate_deals"
+    want: dict[tuple[str, str, int], tuple[float, str]] = {}
+    for q in fair["basis"]:
+        end = add_months(q, 3) - timedelta(days=1)
+        for i, s in memo[(q, days_in)].due:
+            d = deals[i]
+            if i in t.wins and q <= t.wins[i] <= end:
+                outcome = "won_in_quarter"
+            elif d["won"]:
+                outcome = "won_later"
+            else:
+                outcome = "lost" if d["stage"] == "lost" else "open"
+            want[(s.stage, str(q), i)] = (s.amount, outcome)
+    got_rates = {
+        (r["stage"], day_iso(r["quarter_start"]), int(r["opportunity_id"])): r for r in rows(c, {})
+    }
+    a.eq(c, "deals", {}, sorted(want), sorted(got_rates))
+    for key, (amount, outcome) in want.items():
+        r = got_rates.get(key)
+        if r is None:
+            continue
+        a.eq(c, "amount_usd", {"deal": key}, amount, r["amount_usd"], MONEY)
+        a.eq(c, "outcome", {"deal": key}, outcome, r["outcome"])
+    for stage, (due, won) in fair["rates"].items():
+        mine = [v for k, v in want.items() if k[0] == stage]
+        a.eq(c, f"{stage}.due", {}, due, len(mine))
+        a.eq(c, f"{stage}.won", {}, won, sum(v[1] == "won_in_quarter" for v in mine))
+
+
+def ran(forecast: float | None, actual: float) -> str | None:
+    """Which way a forecast missed: 'high' above the actual, 'low' below, None if neither."""
+    if forecast is None or abs(forecast - actual) < MONEY:
+        return None
+    return "high" if forecast > actual else "low"
+
+
+def day_iso(v: Any) -> str | None:
+    return None if v is None else str(v)[:10]
 
 
 def headline(t: Truth, a: Audit, f: dict) -> None:
@@ -652,6 +768,7 @@ def quarters(t: Truth, a: Audit, who: dict) -> None:
     slipped = {day_of(r["quarter_start"]): r for r in rows("slippage_by_quarter", who)}
     history = t.history
     misses: list[float] = []
+    pairs: list[tuple[float, float]] = []  # (weighted, quarter-end) accuracy, same quarter
     for q in firsts:
         following = add_months(q, 3)
         last = following - timedelta(days=1)
@@ -684,6 +801,15 @@ def quarters(t: Truth, a: Audit, who: dict) -> None:
             a.eq(c, "accuracy", at, accuracy, got.get("accuracy"), RATIO)
             if miss is not None:
                 misses.append(miss)
+            fair = quarter_forecast(history, t.wins, t.won_value, q, 0, allowed, t.memo)
+            ours = None if fair is None else fair["value"]
+            a.eq(c, "quarter_forecast_usd", at, ours, got.get("quarter_forecast_usd"), MONEY)
+            ours_accuracy = None if ours is None or not won else 1 - abs(ours - won) / won
+            a.eq(c, "quarter_accuracy", at, ours_accuracy, got.get("quarter_accuracy"), RATIO)
+            a.eq(c, "weighted_ran", at, ran(forecast, won), got.get("weighted_ran"))
+            a.eq(c, "quarter_ran", at, ran(ours, won), got.get("quarter_ran"))
+            if accuracy is not None and ours_accuracy is not None:
+                pairs.append((accuracy, ours_accuracy))
         every = history.rows
         history.rows = {i: row for i, row in every.items() if i in allowed}
         moves = movement(history, q, last, min(following, t.as_of + timedelta(days=1)))
@@ -699,6 +825,14 @@ def quarters(t: Truth, a: Audit, who: dict) -> None:
         a.eq(c, "quarters", who, len(misses), first["quarters"])
         a.eq(c, "lowest_miss", who, min(misses), first["lowest_miss"], RATIO)
         a.eq(c, "highest_miss", who, max(misses), first["highest_miss"], RATIO)
+        a.eq(c, "compared_quarters", who, len(pairs), first["compared_quarters"])
+        if pairs:
+            weighted = statistics.fmean(w for w, _ in pairs)
+            ours = statistics.fmean(q for _, q in pairs)
+            closer = sum(q > w for w, q in pairs)
+            a.eq(c, "average_accuracy", who, weighted, first["average_accuracy"], RATIO)
+            a.eq(c, "average_quarter_accuracy", who, ours, first["average_quarter_accuracy"], RATIO)
+            a.eq(c, "quarter_closer", who, closer, first["quarter_closer"])
     cells: dict[tuple, float] = defaultdict(float)
     for d in selected:
         if d["due"]:
@@ -969,6 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
     stage_rate_deals(t, a)
     for who in whos:
         quarters(t, a, who)
+        quarter_end(t, a, who, t.memo)
     revenue_and_payments(t, a, periods)
     health_and_accounts(t, a)
 

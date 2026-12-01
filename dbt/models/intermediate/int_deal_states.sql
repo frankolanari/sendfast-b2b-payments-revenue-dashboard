@@ -1,5 +1,6 @@
--- Each deal as it stood before the start of each snapshot day: every quarter start, and the day
--- after the as-of date (today's state). Built from the CRM's change history.
+-- Each deal as it stood before the start of each snapshot day: every quarter start, the day
+-- after the as-of date (today's state), and each quarter's forecast points. Built from the CRM's
+-- change history.
 {{ config(materialized='table') }}
 
 with snapshots as (
@@ -7,6 +8,9 @@ with snapshots as (
     select quarter_start as snapshot_date from {{ ref('int_quarters') }}
     union
     select {{ as_of_date() }} + 1 as snapshot_date
+    union
+    -- The days quarter-end forecasts are made on.
+    select point_date as snapshot_date from {{ ref('int_quarter_points') }}
 
 ),
 

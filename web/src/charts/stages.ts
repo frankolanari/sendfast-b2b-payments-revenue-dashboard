@@ -12,4 +12,6 @@ export const STAGE_SERIES = [
 export const PART_COLOR: Record<string, string> = {
   won: "var(--chart-1)",
   ...Object.fromEntries(STAGE_SERIES.map((s) => [s.key, s.color])),
+  // Wins expected from deals not yet in the forecast (the quarter-end forecast only).
+  new_business: "var(--chart-6)",
 };

@@ -598,6 +598,35 @@ export const cards = {
       "date_to"
     ]
   },
+  "quarter_forecast": {
+    "name": "Quarter-end forecast",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "quarter_forecast_deals": {
+    "name": "Deals in the quarter-end forecast",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "quarter_rate_deals": {
+    "name": "Deals behind the chance of winning by quarter end",
+    "collection": "Overview",
+    "display": "table",
+    "params": [],
+    "required": []
+  },
   "rep_scorecard": {
     "name": "Rep scorecard",
     "collection": "Team",

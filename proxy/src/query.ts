@@ -20,6 +20,8 @@ const LIST_LIMITS: Record<string, number> = {
   source_deals: 20_000,
   composition_deals: 20_000,
   stage_rate_deals: 20_000,
+  quarter_forecast_deals: 20_000,
+  quarter_rate_deals: 20_000,
 };
 
 /** Card SQL -> SQL with bound parameters. Values are never pasted into the text. */

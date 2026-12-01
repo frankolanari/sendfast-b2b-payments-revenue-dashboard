@@ -752,6 +752,38 @@ metrics:
         from analytics.fct_rep_quarter
         where quarter_start = %(current_quarter_start)s
 
+  - name: quarter_end_forecast_usd
+    label: Quarter-end forecast
+    definition: >-
+      Current quarter, made as of the as-of date: won so far, plus each open opportunity due by the
+      quarter's end times its stage's rate of winning within the quarter, plus expected new
+      business. Rates and new business come from up to 4 earlier quarters, measured the same
+      number of days into each.
+    grain: quarter
+    unit: usd
+    mart: fct_quarter_forecast
+    column: forecast_today_usd
+    owner: Sales
+    edge_cases:
+      - Expected new business is the average won, in those quarters, from deals that were neither
+        won already nor open and due at the same point.
+      - Stage rates use every deal; filters narrow the deals counted, not the rates.
+    golden:
+      window: current_quarter
+      expected: from_answer_key
+      tolerance: 0.01
+      query: |
+        select
+            sum(forecast_today_usd) as value,
+            coalesce(sum(forecast_today_usd) filter (where part = 'won'), 0) as won_usd,
+            coalesce(sum(forecast_today_usd) filter (
+                where part not in ('won', 'new_business')
+            ), 0) as pipeline_usd,
+            coalesce(sum(forecast_today_usd) filter (where part = 'new_business'), 0)
+                as new_business_usd
+        from analytics.fct_quarter_forecast
+        where quarter_start = %(current_quarter_start)s and forecast_point = 'today'
+
   - name: target_attainment
     label: Target attainment
     definition: >-

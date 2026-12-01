@@ -8,6 +8,8 @@ import { CumulativeChart } from "@/charts/CumulativeChart";
 import { ForecastChart } from "@/charts/ForecastChart";
 import { ForecastDeals } from "@/charts/ForecastDeals";
 import { ForecastRecord } from "@/charts/ForecastRecord";
+import { QuarterForecast } from "@/charts/QuarterForecast";
+import { QuarterDeals, QuarterRateDeals } from "@/charts/QuarterLists";
 import { RateDeals } from "@/charts/RateDeals";
 import { StageChances } from "@/charts/StageChances";
 import { GoalCard } from "@/charts/GoalCard";
@@ -26,6 +28,7 @@ import {
   stageNote,
   trendHeadline,
 } from "@/insights/overview";
+import { methodFinding, quarterHeadline } from "@/insights/quarter";
 import { changeFinding, trackRecordFinding } from "@/insights/sales";
 import { count, currency, days, percent } from "@/lib/format";
 import { span } from "@/lib/period";
@@ -65,6 +68,12 @@ export function OverviewPage() {
   const gap = useChartCard("sales_headline", "coverage_detail");
   const accuracy = useChartCard("forecast_track_record", "accuracy");
   const stages = useChartCard("pipeline_by_stage", "stages");
+  const quarter = useChartCard("quarter_forecast", "quarter");
+  /** The quarter-end forecast's part, or stage rate, whose deals are listed. */
+  const [quarterPart, setQuarterPart] = useState<string | null>(null);
+  const [quarterRate, setQuarterRate] = useState<string | null>(null);
+  const quarterRow = (key: string | null) =>
+    quarter.query.data?.find((r) => r.part === key);
   const [view, setView] = useState<"cumulative" | "month">("cumulative");
   /** The part of the forecast whose deals are listed. */
   const [part, setPart] = useState<string | null>(null);
@@ -186,6 +195,37 @@ export function OverviewPage() {
         </div>
       </Section>
 
+      <Section title="Quarter-end forecast">
+        <ChartCard
+          name="Quarter-end forecast"
+          insight={quarterHeadline(quarter.query.data ?? [])}
+          note="What this quarter is expected to close by its last day, as of today. Unlike the weighted forecast, each open deal counts at its chance of winning within the quarter, and wins from deals not yet in the pipeline are expected. The period doesn't change this; the filters do."
+          query={quarter.query}
+          filter={filter("quarter", "Quarter-end forecast")}
+        >
+          <QuarterForecast
+            rows={quarter.query.data ?? []}
+            everRates={composition.query.data ?? []}
+            onRate={setQuarterRate}
+            onPart={setQuarterPart}
+          />
+        </ChartCard>
+      </Section>
+
+      {quarterRow(quarterPart) && (
+        <QuarterDeals
+          row={quarterRow(quarterPart)!}
+          params={cardParams("quarter_forecast_deals", quarter.f)}
+          onClose={() => setQuarterPart(null)}
+        />
+      )}
+      {quarterRow(quarterRate) && (
+        <QuarterRateDeals
+          row={quarterRow(quarterRate)!}
+          onClose={() => setQuarterRate(null)}
+        />
+      )}
+
       <Section title="Revenue performance over time">
         {view === "cumulative" ? (
           <ChartCard
@@ -237,8 +277,11 @@ export function OverviewPage() {
         </ChartCard>
         <ChartCard
           name="Forecast accuracy"
-          insight={trackRecordFinding(accuracy.query.data?.[0])}
-          note="Accuracy = (1 − |forecast − actual| ÷ actual) × 100. Below 0% means the forecast was more than double the actual. A quarter's forecast counts the deals open and due in it on its first day, at that day's chances of winning. Completed quarters only; the period doesn't change this."
+          insight={
+            methodFinding(accuracy.query.data?.[0]) ??
+            trackRecordFinding(accuracy.query.data?.[0])
+          }
+          note="Accuracy = (1 − |forecast − actual| ÷ actual) × 100. Below 0% means the forecast was more than double the actual. Both forecasts are as made on each quarter's first day, from what was known then: the quarter-end forecast learns only from the quarters before. The first quarter has none to learn from. Completed quarters only; the period doesn't change this."
           query={accuracy.query}
           filter={filter("accuracy", "Forecast accuracy")}
         >
