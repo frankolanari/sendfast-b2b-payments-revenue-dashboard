@@ -17,6 +17,7 @@ import { ChartCard, Figures } from "@/charts/ChartCard";
 import { DataTable } from "@/charts/DataTable";
 import { TrendLine } from "@/charts/TrendLine";
 import { CardFilter } from "@/components/ChartFilter";
+import { Select } from "@/components/Field";
 import { FilterBar } from "@/components/FilterBar";
 import { cap, num } from "@/insights/common";
 import {
@@ -127,11 +128,11 @@ export function AccountPage() {
         <label htmlFor="account-picker" className="text-muted-foreground">
           Account
         </label>
-        <select
+        <Select
           id="account-picker"
           value={id}
           onChange={(e) => set({ account: e.target.value })}
-          className="h-9 min-w-72 rounded-lg border border-input bg-card px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-9 min-w-72 bg-card dark:bg-card"
         >
           {!(accounts.data ?? []).some((r) => String(r.account_id) === id) && (
             <option value={id}>{String(a?.name ?? id)}</option>
@@ -141,7 +142,7 @@ export function AccountPage() {
               {String(r.account_name)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <section className="mt-4">

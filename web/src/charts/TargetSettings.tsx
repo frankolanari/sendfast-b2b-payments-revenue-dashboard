@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { putTarget } from "@/api/client";
 import type { Row } from "@/api/useCard";
-import { inputClass } from "@/components/Field";
+import { inputClass, Select } from "@/components/Field";
 import { cap } from "@/insights/common";
 import { currency, day, percent } from "@/lib/format";
 import {
@@ -84,9 +84,8 @@ function TeamTargets({
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
           <label className="flex items-center gap-2">
             <span className="text-muted-foreground">Set the baseline by</span>
-            <select
+            <Select
               aria-label={`${name}: set the baseline by`}
-              className={inputClass}
               value={draft.mode}
               onChange={(e) => {
                 const mode = e.target.value as Draft["mode"];
@@ -100,7 +99,7 @@ function TeamTargets({
             >
               <option value="growth">Growth on average won (%)</option>
               <option value="amount">Amount per rep (USD)</option>
-            </select>
+            </Select>
           </label>
           <input
             aria-label={`${name}: ${draft.mode === "growth" ? "growth in percent" : "baseline in US dollars"}`}
