@@ -101,7 +101,7 @@ export function coverageGoal(row: Row, narrowed: boolean): Goal {
   return {
     kind: "figure",
     headline: row.is_target_met ? "Met" : multiple(known ? times : null),
-    label: "Open pipeline ÷ left to win",
+    label: "On-time open pipeline ÷ left to win",
     value: num(row.open_usd),
     target: null,
     targetName: "Left to win",

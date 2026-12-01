@@ -16,7 +16,10 @@ import { coverageGoal, forecastGoal, wonGoal } from "@/insights/goals";
 import {
   compositionHeadline,
   coverageHeadline,
+  coverageNote,
+  stageBars,
   stageHeadline,
+  stageNote,
   trendHeadline,
 } from "@/insights/overview";
 import { changeFinding } from "@/insights/sales";
@@ -42,9 +45,6 @@ function basisNote(row: Row): string {
   );
   return `${days} · ${plural(num(row.closed_deals), "closed deal")}`;
 }
-
-const stageNote = (row: Row | undefined, when: string) =>
-  `Open deals due ${when}, by stage in order.${num(row?.past_due_deals) ? ` Not included: ${plural(num(row!.past_due_deals), "past-due deal")} worth ${currency(row!.past_due_usd)}.` : ""}`;
 
 export function OverviewPage() {
   const won = useChartCard("sales_headline", "won");
@@ -126,7 +126,7 @@ export function OverviewPage() {
           />
           <GoalCard
             name="Pipeline coverage"
-            measures="Open pipeline, not past due"
+            measures="On-time open pipeline"
             query={coverage.query}
             filter={filter("coverage", "Pipeline coverage")}
             goal={(r) => coverageGoal(r, narrowed(coverage.f))}
@@ -219,7 +219,7 @@ export function OverviewPage() {
           <ChartCard
             name="Coverage of what is left"
             insight={coverageHeadline(gap.query.data?.[0] ?? {})}
-            note={`Open deals due ${period(gap.f).inline} and not past due, against target less won`}
+            note={coverageNote(gap.query.data?.[0] ?? {}, period(gap.f).inline)}
             query={gap.query}
             filter={filter("coverage_detail", "Coverage of what is left")}
           >
@@ -228,30 +228,41 @@ export function OverviewPage() {
           <ChartCard
             name="Pipeline by sales stage"
             insight={stageHeadline(stages.query.data?.[0])}
-            note={stageNote(stages.query.data?.[0], period(stages.f).inline)}
+            note={stageNote(period(stages.f).inline)}
             query={stages.query}
             isEmpty={
               stages.query.data !== undefined &&
-              !num(stages.query.data[0]?.all_deals)
+              !num(stages.query.data[0]?.total_open_deals)
             }
             filter={filter("stages", "Pipeline by sales stage")}
           >
             <BarBreakdown
-              rows={stages.query.data ?? []}
+              rows={stageBars(stages.query.data ?? [])}
               category="stage"
-              categoryLabel={cap}
-              shortLabel={(v) => `${cap(v).slice(0, 4)}.`}
+              categoryLabel={(v) =>
+                v === "past_due" ? "Past close date" : cap(v)
+              }
+              shortLabel={(v) =>
+                v === "past_due" ? "Late" : `${cap(v).slice(0, 4)}.`
+              }
+              alert={(r) => r.stage === "past_due"}
               value="open_usd"
               highlight={() => true}
               // Green is open, projected money everywhere on this page; blue is money won.
               highlightColor="var(--status-good)"
               format={(v) => currency(v)}
-              ariaLabel="Open pipeline value by sales stage, in stage order"
+              ariaLabel="Open pipeline value by sales stage, in stage order, then past close date"
               aspectRatio="16 / 10"
               details={(r) => [
                 { label: "Open value", value: currency(r.open_usd) },
                 { label: "Deals", value: count(r.deals) },
-                { label: "Weighted value", value: currency(r.weighted_usd) },
+                {
+                  label: "Weighted value",
+                  value:
+                    r.stage === "past_due"
+                      ? "not forecast"
+                      : currency(r.weighted_usd),
+                },
               ]}
             />
           </ChartCard>

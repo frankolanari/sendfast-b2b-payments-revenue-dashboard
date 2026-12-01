@@ -613,3 +613,26 @@ test("account health opens the accounts in a status, from the card or the bar", 
   await expect(page.getByRole("dialog")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("open pipeline is the same figure on Pipeline and on Forecast at All time", async ({
+  page,
+}) => {
+  await page.goto("/pipeline");
+  await settled(page);
+  const tile = page.locator("div.rounded-xl", {
+    has: page.getByText("Open pipeline", { exact: true }),
+  });
+  await expect(tile).toContainText("of it past its close date");
+  const total = (await tile.innerText()).match(/\$[\d.]+[KMB]?/)![0];
+
+  await page.goto("/forecast?period=all");
+  await settled(page);
+  const stages = page.locator("section", {
+    has: page.getByRole("heading", {
+      name: "Pipeline by sales stage",
+      exact: true,
+    }),
+  });
+  await expect(stages.last()).toContainText(`${total} open = `);
+  await expect(stages.last()).toContainText("past close date");
+});

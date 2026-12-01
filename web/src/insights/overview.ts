@@ -35,6 +35,48 @@ export function coverageHeadline(row: Row): string {
   return `${multiple(row.coverage)} what is left to win`;
 }
 
+/*
+ * "Open pipeline" means every open deal on both pages (owner, 2026-12-01). Where only the deals
+ * still on time count (forecast, coverage), the words say so and the rest is named.
+ */
+
 export function stageHeadline(row: Row | undefined): string {
+  if (num(row?.past_due_deals))
+    return `${currency(row!.total_open_usd)} open = ${currency(row!.all_open_usd)} on time + ${currency(row!.past_due_usd)} past close date`;
   return `${currency(row?.all_open_usd ?? 0)} open across ${plural(num(row?.all_deals), "deal")}`;
+}
+
+/** The stage bars, then one for the open deals past their close date, if there are any. */
+export function stageBars(rows: Row[]): Row[] {
+  const first = rows[0];
+  if (!first || !num(first.past_due_deals)) return rows;
+  return [
+    ...rows,
+    {
+      stage: "past_due",
+      deals: first.past_due_deals,
+      open_usd: first.past_due_usd,
+      // The forecast counts nothing for a deal whose date has passed.
+      weighted_usd: 0,
+    },
+  ];
+}
+
+export const stageNote = (when: string) =>
+  `Open deals with a close date in the period (${when}): on time by stage, then those past their close date.`;
+
+export function coverageNote(row: Row, when: string): string {
+  const left = num(row.overdue_deals)
+    ? ` Not counted: ${currency(row.overdue_usd)} past its close date.`
+    : "";
+  return `On-time open pipeline (close date in ${when}) against target less won.${left}`;
+}
+
+export function openPipelineNote(row: Row): string {
+  const late = num(row.past_due_deals);
+  return `Every open deal as of Oct 31, 2026 · ${
+    late
+      ? `${currency(row.past_due_pipeline_usd)} of it past its close date (${plural(late, "deal")})`
+      : "none past its close date"
+  }`;
 }

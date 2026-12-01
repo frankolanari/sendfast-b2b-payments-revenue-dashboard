@@ -40,6 +40,7 @@ export function BarBreakdown({
   format,
   highlight,
   highlightColor = "var(--brand-accent)",
+  alert,
   horizontal = false,
   ariaLabel,
   aspectRatio,
@@ -57,6 +58,8 @@ export function BarBreakdown({
   highlight?: (row: Row) => boolean;
   /** The highlighted bar's colour, when it stands for something other than emphasis. */
   highlightColor?: string;
+  /** A bar in the warning colour, such as value past its close date (one-measure charts). */
+  alert?: (row: Row) => boolean;
   horizontal?: boolean;
   ariaLabel: string;
   aspectRatio?: string;
@@ -81,9 +84,11 @@ export function BarBreakdown({
     const out: Row = { ...r, __cat: name(r[category]) };
     if (!stacked && value) {
       const n = toNumber(r[value]) ?? 0;
-      const hl = highlight?.(r) ?? false;
-      out.__base = hl ? 0 : n;
+      const bad = alert?.(r) ?? false;
+      const hl = !bad && (highlight?.(r) ?? false);
+      out.__base = hl || bad ? 0 : n;
       out.__hl = hl ? n : 0;
+      out.__alert = bad ? n : 0;
     }
     return out;
   });
@@ -92,11 +97,16 @@ export function BarBreakdown({
     : [
         { key: "__base", label: "Value", color: "var(--chart-neutral-bar)" },
         { key: "__hl", label: "Highlighted", color: highlightColor },
+        ...(alert
+          ? [{ key: "__alert", label: "Alert", color: "var(--chart-negative)" }]
+          : []),
       ];
   const total = (p: Row) =>
     stacked
       ? bars.reduce((s, b) => s + (toNumber(p[b.key]) ?? 0), 0)
-      : (toNumber(p.__base) ?? 0) + (toNumber(p.__hl) ?? 0);
+      : (toNumber(p.__base) ?? 0) +
+        (toNumber(p.__hl) ?? 0) +
+        (toNumber(p.__alert) ?? 0);
 
   return (
     <div
@@ -127,7 +137,7 @@ export function BarBreakdown({
             label={b.label}
             fill={b.color}
             // Direct label on the highlighted bar only: selective, never a number on every bar.
-            showValue={!stacked && b.key === "__hl"}
+            showValue={!stacked && b.key !== "__base"}
             valueLabelFormatter={(v) => (v ? format(v) : "")}
           />
         ))}

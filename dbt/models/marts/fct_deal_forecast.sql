@@ -60,6 +60,9 @@ select
     deals.is_past_due,
     deals.is_due,
     deals.due_usd,
+    -- The rest of the open pipeline: its close date has passed. due_usd + past_due_usd is
+    -- everything open.
+    case when deals.is_past_due then coalesce(deals.amount_usd, 0) else 0 end as past_due_usd,
     deals.win_value,
     deals.won_amount_usd,
     deals.won_cycle_days,

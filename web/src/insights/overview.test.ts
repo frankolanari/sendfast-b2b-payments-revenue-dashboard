@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   compositionHeadline,
   coverageHeadline,
+  coverageNote,
+  openPipelineNote,
+  stageBars,
   stageHeadline,
+  stageNote,
   trendHeadline,
 } from "./overview";
 
@@ -42,6 +46,63 @@ describe("fixed-form headlines", () => {
     expect(coverageHeadline({ remaining_usd: null })).toBe("No target");
     expect(stageHeadline({ all_open_usd: 6757900, all_deals: 76 })).toBe(
       "$6.8M open across 76 deals",
+    );
+  });
+});
+
+describe("open pipeline reads the same on both pages", () => {
+  const stage = {
+    stage: "discovery",
+    deals: 128,
+    open_usd: 13352200,
+    all_deals: 128,
+    all_open_usd: 13352200,
+    past_due_deals: 13,
+    past_due_usd: 902700,
+    total_open_deals: 141,
+    total_open_usd: 14254900,
+  };
+  const none = { ...stage, past_due_deals: 0, past_due_usd: 0 };
+  it("gives the total and both of its parts", () => {
+    expect(stageHeadline(stage)).toBe(
+      "$14.3M open = $13.4M on time + $902.7K past close date",
+    );
+  });
+  it("draws the past-close-date part as its own bar, after the stages", () => {
+    expect(stageBars([stage]).map((r) => [r.stage, r.open_usd])).toEqual([
+      ["discovery", 13352200],
+      ["past_due", 902700],
+    ]);
+    expect(stageBars([stage])[1]).toMatchObject({
+      deals: 13,
+      weighted_usd: 0,
+    });
+    expect(stageBars([none])).toHaveLength(1);
+    expect(stageBars([])).toEqual([]);
+  });
+  it("says what the chart counts", () => {
+    expect(stageNote("all time")).toBe(
+      "Open deals with a close date in the period (all time): on time by stage, then those past their close date.",
+    );
+  });
+  it("states the past-close-date part under the Pipeline figure", () => {
+    expect(
+      openPipelineNote({ past_due_deals: 13, past_due_pipeline_usd: 902700 }),
+    ).toBe(
+      "Every open deal as of Oct 31, 2026 · $902.7K of it past its close date (13 deals)",
+    );
+    expect(
+      openPipelineNote({ past_due_deals: 0, past_due_pipeline_usd: 0 }),
+    ).toBe("Every open deal as of Oct 31, 2026 · none past its close date");
+  });
+  it("says what coverage leaves out", () => {
+    expect(
+      coverageNote({ overdue_deals: 13, overdue_usd: 902700 }, "all time"),
+    ).toBe(
+      "On-time open pipeline (close date in all time) against target less won. Not counted: $902.7K past its close date.",
+    );
+    expect(coverageNote({ overdue_deals: 0 }, "Q4 2026")).toBe(
+      "On-time open pipeline (close date in Q4 2026) against target less won.",
     );
   });
 });

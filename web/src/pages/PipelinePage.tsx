@@ -15,6 +15,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { GroupBy } from "@/components/GroupBy";
 import { Section } from "@/components/Section";
 import { cap, MIN_SAMPLE, num } from "@/insights/common";
+import { openPipelineNote } from "@/insights/overview";
 import {
   ageingFigures,
   byMonthFigures,
@@ -272,7 +273,7 @@ export function PipelinePage() {
           label="Open pipeline"
           column="open_pipeline_usd"
           format={(v) => currency(v)}
-          note="As of Oct 31, 2026"
+          note={openPipelineNote}
           ignores={skip("open_pipeline")}
         />
         <KpiTile
@@ -727,7 +728,7 @@ export function PipelinePage() {
                   items={closeMonthFigures(closing.query.data ?? []).figures}
                 />
               }
-              note="Open deals not past due, as of Oct 31, 2026, by the month they are due and their stage"
+              note="On-time open pipeline as of Oct 31, 2026, by the month it is due and its stage. Deals past their close date are in Pipeline ageing."
               query={closing.query}
               {...own(
                 "stage_by_close_month",

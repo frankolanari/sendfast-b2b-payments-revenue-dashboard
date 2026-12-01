@@ -31,6 +31,8 @@ METRICS: dict[str, tuple[float, bool]] = {
     "won_usd": (CENT, True),
     "weighted_pipeline_usd": (CENT, True),
     "open_pipeline_usd": (CENT, True),
+    "past_due_pipeline_usd": (CENT, True),
+    "total_open_pipeline_usd": (CENT, True),
     "forecast_usd": (CENT, True),
     "pipeline_created_usd": (CENT, True),
     "lead_to_opp_conversion": (RATIO, False),
@@ -391,6 +393,22 @@ def quarterly(card, layer: Layer, c: Checks, f: dict) -> None:
         c.eq("pipeline_movement", "amount_usd", metric, at, shown, abs(theirs))
 
 
+def open_totals(card, layer: Layer, c: Checks, f: dict) -> None:
+    """The open total and its past-close-date part, on both pages that show them."""
+    metrics = ["total_open_pipeline_usd", "past_due_pipeline_usd"]
+    theirs = layer.one(metrics, f)
+    first = card("pipeline_by_stage", f)[0]
+    for column, metric in zip(("total_open_usd", "past_due_usd"), metrics, strict=True):
+        c.eq("pipeline_by_stage", column, metric, f, first.get(column), theirs[metric])
+    # The Pipeline page's tile takes no period: everything open today.
+    who = {k: v for k, v in f.items() if not k.startswith("date_")}
+    theirs = layer.one(metrics, who)
+    got = card("open_pipeline", who)[0]
+    columns = ("open_pipeline_usd", "past_due_pipeline_usd")
+    for column, metric in zip(columns, metrics, strict=True):
+        c.eq("open_pipeline", column, metric, who, got.get(column), theirs[metric])
+
+
 def stages(card, layer: Layer, c: Checks, f: dict) -> None:
     metrics = ["open_pipeline_usd", "weighted_pipeline_usd"]
     columns = list(zip(("open_usd", "weighted_usd"), metrics, strict=True))
@@ -633,7 +651,7 @@ def main(argv: list[str] | None = None) -> int:
             f = {**period, **who}
             for check in (headline, ratios, by_source, by_month, composition, velocity):
                 check(card, layer, c, f)
-            for check in (pipeline, quarterly, stages, payments, at_risk, revenue):
+            for check in (pipeline, quarterly, stages, open_totals, payments, at_risk, revenue):
                 check(card, layer, c, f)
             reps(card, layer, c, f, names)
 

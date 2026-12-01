@@ -2,7 +2,7 @@
 -- collection: Overview
 -- display: bar
 -- params: [date_from, date_to, segment, lead_source, owner_id]
--- description: Open deals due in the period and not past due, by sales stage in order. Past-due open deals are counted apart.
+-- description: Open deals with a close date in the period: those on time by sales stage in order, those past their close date apart, and the total of both.
 with deals as (
     select *
     from analytics.fct_deal_forecast
@@ -29,7 +29,9 @@ select
     sum(count(d.opportunity_id)) over () as all_deals,
     sum(coalesce(sum(d.amount_usd), 0)) over () as all_open_usd,
     p.past_due_deals,
-    p.past_due_usd
+    p.past_due_usd,
+    sum(count(d.opportunity_id)) over () + p.past_due_deals as total_open_deals,
+    sum(coalesce(sum(d.amount_usd), 0)) over () + p.past_due_usd as total_open_usd
 from analytics.dim_stages as s
 left join deals as d on s.stage = d.stage and d.is_due
 cross join past as p

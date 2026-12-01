@@ -614,7 +614,7 @@ models:
         agg: sum
         expr: weighted_usd
       - name: open_pipeline_usd
-        label: Open pipeline
+        label: On-time open pipeline
         description: >-
           Amount of open opportunities that are not past due, by close date.
         config:
@@ -623,6 +623,28 @@ models:
         type: simple
         agg: sum
         expr: due_usd
+      - name: past_due_pipeline_usd
+        label: Past close date pipeline
+        description: >-
+          Amount of open opportunities whose close date has passed, by close date.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: past_due_usd
+      - name: total_open_pipeline_usd
+        label: Open pipeline
+        description: >-
+          Amount of all open opportunities, on time and past close date, by close date.
+        config:
+          meta:
+            supporting: true
+        type: derived
+        expr: coalesce(open_pipeline_usd, 0) + coalesce(past_due_pipeline_usd, 0)
+        input_metrics:
+          - name: open_pipeline_usd
+          - name: past_due_pipeline_usd
       - name: win_rate
         label: Win rate
         description: >-

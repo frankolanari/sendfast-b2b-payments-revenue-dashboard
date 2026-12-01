@@ -4,7 +4,7 @@ import { num } from "@/insights/common";
 import { multiple } from "@/insights/goals";
 
 /**
- * Open pipeline against what is left to win, on one bar: the part needed to reach the target,
+ * On-time open pipeline against what is left to win, on one bar: the part needed to reach the target,
  * then what is beyond it. Short of it, the missing part is outlined.
  */
 export function CoverageBar({ row }: { row: Row }) {
@@ -19,7 +19,7 @@ export function CoverageBar({ row }: { row: Row }) {
       ? [
           {
             key: "open",
-            label: "Open pipeline",
+            label: "On-time open pipeline",
             value: open,
             style: "bg-(--status-good)",
           },
@@ -47,7 +47,7 @@ export function CoverageBar({ row }: { row: Row }) {
   // Nothing to draw for an empty part.
   const parts = all.filter((p) => p.value > 0);
   const figures: [string, string][] = [
-    ["Open pipeline", currency(open)],
+    ["On-time open pipeline", currency(open)],
     ["Left to win", left === null ? "–" : currency(left)],
     ["Coverage", met ? "Met" : multiple(row.coverage)],
   ];
@@ -64,7 +64,7 @@ export function CoverageBar({ row }: { row: Row }) {
       <div
         className="mt-6 flex h-10 gap-0.5"
         role="img"
-        aria-label={`${parts.map((p) => `${p.label} ${currency(p.value)}`).join(", ") || "No open pipeline"}`}
+        aria-label={`${parts.map((p) => `${p.label} ${currency(p.value)}`).join(", ") || "No on-time open pipeline"}`}
       >
         {parts.length ? (
           parts.map((p) => (

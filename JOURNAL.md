@@ -775,6 +775,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: every status count should open its records, in the same list as elsewhere. Specific: account health.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: two figures called "open pipeline" must agree
+**Type:** decision
+**What happened:** At All time the owner saw $14,254,900 of open pipeline (141 deals) on Pipeline & funnel and $13,352,200 (128 deals) on Forecast. Both sums were right: Forecast left out 13 deals worth $902,700 whose close date had passed, and said so only in small print. Owner: there needs to be homogeneity. Rule now: "open pipeline" is every open deal on both pages. Forecast shows the total as on time plus past close date, with the late part as its own red bar; the Pipeline figure states how much of it is late. Forecast and coverage still count on-time deals only, as defined, and now say "on-time open pipeline". In the semantic layer the old open_pipeline_usd is relabelled "On-time open pipeline" and two metrics are added (past close date, and the total); both pages are compared with them and recalculated from the generator's data, and a browser check fails if the two pages differ at All time. For a shorter period they can differ, because Forecast counts deals with a close date in the period.
+**Options considered / pushback:** Counting late deals everywhere, coverage included: advised against, as coverage would rise on deals that had already missed their date and the metric definition would change.
+**Why it matters:** One name for two sums reads as an error, however right each is. The audit compared each page with its own definition and could not see that the two shared a label.
+**Generic vs specific (#skill):** generic: reconcile figures that share a name across pages, not only each figure with its source. Specific: past-due pipeline.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

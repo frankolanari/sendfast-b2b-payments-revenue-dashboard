@@ -371,6 +371,11 @@ def by_stage(t: Truth, a: Audit, f: dict) -> None:
     a.eq(c, "all_open_usd", f, sum(d["usd"] for d in due), first["all_open_usd"], MONEY)
     a.eq(c, "past_due_deals", f, len(past), first["past_due_deals"])
     a.eq(c, "past_due_usd", f, sum(d["usd"] for d in past), first["past_due_usd"], MONEY)
+    # The headline total: every open deal due in the period, on time or past its close date.
+    every = due + past
+    a.eq(c, "total_open_deals", f, len(every), first.get("total_open_deals"))
+    total = sum(d["usd"] for d in every)
+    a.eq(c, "total_open_usd", f, total, first.get("total_open_usd"), MONEY)
 
 
 def trend(t: Truth, a: Audit, f: dict) -> None:
@@ -635,6 +640,11 @@ def pipeline_cards(t: Truth, a: Audit, f: dict) -> None:
 
     a.eq("open_pipeline", "open_pipeline_usd", f, total(open_deals),
          rows("open_pipeline", f)[0]["open_pipeline_usd"], MONEY)  # fmt: skip
+    past = [d for d in open_deals if d["past"]]
+    got = rows("open_pipeline", f)[0]
+    a.eq("open_pipeline", "past_due_deals", f, len(past), got.get("past_due_deals"))
+    a.eq("open_pipeline", "past_due_pipeline_usd", f, total(past),
+         got.get("past_due_pipeline_usd"), MONEY)  # fmt: skip
     a.eq("pipeline_created", "pipeline_created_usd", f, total(created),
          rows("pipeline_created", f)[0]["pipeline_created_usd"], MONEY)  # fmt: skip
     a.eq("win_rate", "win_rate", f, share(len(won), len(closed)),

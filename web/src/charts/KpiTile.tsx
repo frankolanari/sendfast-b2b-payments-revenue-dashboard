@@ -18,12 +18,15 @@ export function KpiTile({
   label: string;
   column: string;
   format: (v: unknown) => string;
-  note?: string;
+  /** What the figure covers; a function when it says something from the card's own row. */
+  note?: string | ((row: Record<string, unknown>) => string);
   ignores?: string[];
   /** Choose the value from the card's rows (default: the first row's column). */
   pick?: (rows: Record<string, unknown>[]) => unknown;
 }) {
   const q = useCard(slug, params);
+  const text =
+    typeof note === "function" ? q.data && note(q.data[0] ?? {}) : note;
   return (
     <div className="shadow-card rounded-xl border bg-card p-5">
       <div className="text-sm text-muted-foreground">{label}</div>
@@ -40,7 +43,7 @@ export function KpiTile({
           format(pick ? pick(q.data) : q.data[0]?.[column])
         )}
       </div>
-      {note && <div className="mt-1 text-xs text-muted-foreground">{note}</div>}
+      {text && <div className="mt-1 text-xs text-muted-foreground">{text}</div>}
       {ignores && ignores.length > 0 && (
         <div className="mt-1 text-xs text-brand-accent">
           Not affected by {ignores.join(", ")}
