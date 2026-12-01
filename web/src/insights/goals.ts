@@ -2,7 +2,7 @@
 import type { Goal } from "@/charts/GoalCard";
 import type { Row } from "@/api/useCard";
 import { currency, percent, toNumber } from "@/lib/format";
-import { num, plural } from "./common";
+import { judged, MIN_SAMPLE, num, plural } from "./common";
 
 const noTarget = (narrowed: boolean) =>
   narrowed ? "No target by segment or lead source" : "No target";
@@ -61,7 +61,7 @@ export function forecastGoal(
     kind: "columns",
     headline: currency(row.forecast_usd),
     value: num(row.forecast_usd),
-    label: "Forecast",
+    label: "Weighted forecast",
     parts: [
       { label: "Won", value: num(row.won_usd) },
       { label: "Weighted pipeline", value: num(row.weighted_usd) },
@@ -88,6 +88,16 @@ export const multiple = (v: unknown) => {
   return n === null ? "–" : `${n.toFixed(1)}×`;
 };
 
+/** The multiple needed at the recent win rate, to judge the ratio against. */
+function neededText(row: Row): string[] {
+  if (toNumber(row.coverage_needed) === null) return [];
+  return [
+    judged(row)
+      ? `${multiple(row.coverage_needed)} needed (1 ÷ ${percent(row.win_rate_12m)} win rate, last 12 months)`
+      : `Needed: too few closed deals to say (under ${MIN_SAMPLE})`,
+  ];
+}
+
 /** Coverage is a ratio: the figure alone. Its bar is in the pipeline health section. */
 export function coverageGoal(row: Row, narrowed: boolean): Goal {
   const open = `${currency(row.open_usd)} open`;
@@ -106,6 +116,6 @@ export function coverageGoal(row: Row, narrowed: boolean): Goal {
     target: null,
     targetName: "Left to win",
     summary,
-    details: row.is_target_met || !known ? [open] : [],
+    details: row.is_target_met || !known ? [open] : neededText(row),
   };
 }

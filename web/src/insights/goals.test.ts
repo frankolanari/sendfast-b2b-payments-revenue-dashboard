@@ -107,3 +107,24 @@ describe("pipeline coverage", () => {
     });
   });
 });
+
+describe("coverage needed", () => {
+  const row = {
+    coverage: 2.867,
+    open_usd: 6757900,
+    remaining_usd: 2357400,
+    coverage_needed: 3.021,
+    win_rate_12m: 0.331,
+    closed_12m: 426,
+  };
+  it("is the first detail under the ratio", () => {
+    expect(coverageGoal(row, false).details[0]).toBe(
+      "3.0× needed (1 ÷ 33.1% win rate, last 12 months)",
+    );
+  });
+  it("is not judged on too few closed deals", () => {
+    expect(coverageGoal({ ...row, closed_12m: 4 }, false).details[0]).toMatch(
+      /^Needed: too few closed deals/,
+    );
+  });
+});

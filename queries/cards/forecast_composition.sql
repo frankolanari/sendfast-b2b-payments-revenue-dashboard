@@ -54,6 +54,7 @@ select
     case when l.part = 'won' then 1 else r.probability end as probability,
     r.closed_deals as rate_closed_deals,
     r.won_deals as rate_won_deals,
+    r.closed_deals - r.won_deals as rate_lost_deals,
     sum(count(p.opportunity_id)) over () as all_deals,
     sum(coalesce(sum(p.amount_usd), 0)) over () as all_amount_usd,
     x.past_due_deals,

@@ -1,6 +1,6 @@
 import type { Row } from "@/api/useCard";
 import { currency, toNumber } from "@/lib/format";
-import { num } from "@/insights/common";
+import { judged, num } from "@/insights/common";
 import { multiple } from "@/insights/goals";
 
 /**
@@ -33,7 +33,7 @@ export function CoverageBar({ row }: { row: Row }) {
           },
           {
             key: "excess",
-            label: "Beyond what is needed",
+            label: "Open beyond what is left to win",
             value: excess,
             style: "bg-(--status-good)/45",
           },
@@ -50,10 +50,11 @@ export function CoverageBar({ row }: { row: Row }) {
     ["On-time open pipeline", currency(open)],
     ["Left to win", left === null ? "–" : currency(left)],
     ["Coverage", met ? "Met" : multiple(row.coverage)],
+    ["Needed", judged(row) ? multiple(row.coverage_needed) : "–"],
   ];
   return (
     <div>
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {figures.map(([k, v]) => (
           <div key={k}>
             <dt className="text-xs text-muted-foreground">{k}</dt>

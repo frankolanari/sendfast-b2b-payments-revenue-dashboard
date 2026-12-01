@@ -249,6 +249,56 @@ def day_of(v: Any) -> date:
 
 
 # ── One check per card ───────────────────────────────────────────────────
+def needed_coverage(t: Truth, a: Audit, f: dict) -> None:
+    """Coverage needed is 1 / win rate on deals closed in the 12 months to the as-of date."""
+    since = date(t.as_of.year - 1, t.as_of.month, t.as_of.day)
+    shut = [d for d in t.select(f) if d["closed"] and since < d["close"] <= t.as_of]
+    rate = share(sum(d["won"] for d in shut), len(shut))
+    got = rows("sales_headline", f)[0]
+    c = "sales_headline"
+    a.eq(c, "closed_12m", f, len(shut), got.get("closed_12m"))
+    a.eq(c, "win_rate_12m", f, rate, got.get("win_rate_12m"), RATIO)
+    needed = 1 / rate if rate else None
+    a.eq(c, "coverage_needed", f, needed, got.get("coverage_needed"), RATIO)
+
+
+def stage_rate_deals(t: Truth, a: Audit) -> None:
+    """The closed deals behind each stage's chance of winning, listed one by one."""
+    history, before = t.history, t.as_of + timedelta(days=1)
+    since = date(before.year - 1, before.month, before.day)
+    deals = {d["id"]: d for d in t.deals}
+    expected: dict[tuple[str, str], tuple] = {}
+    for i in history.rows:
+        now = history.state(i, before)
+        if i not in deals or now is None or not now.closed or now.stage_date < since:
+            continue
+        for day, stage in history.stages[i]:
+            if day < before and stage in STAGES:
+                d = deals[i]
+                expected[(stage, str(i))] = (
+                    "won" if now.stage == "won" else "lost",
+                    d["account"], t.reps[d["owner_id"]]["name"], d["amount"], str(d["close"]),
+                )  # fmt: skip
+    c = "stage_rate_deals"
+    got = {(r["stage"], str(r["opportunity_id"])): r for r in rows(c, {})}
+    a.eq(c, "deals", {}, sorted(expected), sorted(got))
+    for key, (outcome, account, owner, amount, close) in expected.items():
+        r = got.get(key)
+        if r is None:
+            continue
+        at = {"deal": key}
+        a.eq(c, "outcome", at, outcome, r["outcome"])
+        a.eq(c, "account_id", at, account, str(r["account_id"]))
+        a.eq(c, "owner_name", at, owner, r["owner_name"])
+        a.eq(c, "amount_usd", at, amount, r["amount_usd"], MONEY)
+        a.eq(c, "close_date", at, close, str(r["close_date"])[:10])
+    # The list and the rate it explains agree.
+    for stage, (closed, wins) in t.rates.items():
+        own = [v for (s, _), v in expected.items() if s == stage]
+        a.eq(c, f"{stage}.closed", {}, closed, len(own))
+        a.eq(c, f"{stage}.won", {}, wins, sum(v[0] == "won" for v in own))
+
+
 def headline(t: Truth, a: Audit, f: dict) -> None:
     deals = t.due_in(f)
     won = [d for d in deals if d["won"]]
@@ -371,6 +421,8 @@ def composition_working(t: Truth, a: Audit, f: dict, deals: list[dict], got: dic
         a.eq(c, f"{part}.probability", f, chance, r.get("probability"), RATIO)
         a.eq(c, f"{part}.rate_closed_deals", f, closed, r.get("rate_closed_deals"))
         a.eq(c, f"{part}.rate_won_deals", f, wins, r.get("rate_won_deals"))
+        lost = None if part == "won" else closed - wins
+        a.eq(c, f"{part}.rate_lost_deals", f, lost, r.get("rate_lost_deals"))
         a.eq(c, "all_deals", f, len(counted), r.get("all_deals"))
         value = sum(d["usd"] for d in counted)
         a.eq(c, "all_amount_usd", f, value, r.get("all_amount_usd"), MONEY)
@@ -628,6 +680,8 @@ def quarters(t: Truth, a: Audit, who: dict) -> None:
             a.eq(c, "won_usd", at, won, got.get("won_usd"), MONEY)
             miss = won / forecast - 1 if forecast else None
             a.eq(c, "miss_share", at, miss, got.get("miss_share"), RATIO)
+            accuracy = 1 - abs(forecast - won) / won if won else None
+            a.eq(c, "accuracy", at, accuracy, got.get("accuracy"), RATIO)
             if miss is not None:
                 misses.append(miss)
         every = history.rows
@@ -903,6 +957,7 @@ def main(argv: list[str] | None = None) -> int:
                 by_month,
                 deal_lists,
                 pipeline_cards,
+                needed_coverage,
             ):
                 check(t, a, f)
             if "segment" not in who and "lead_source" not in who:
@@ -911,6 +966,7 @@ def main(argv: list[str] | None = None) -> int:
         for who in [whos[0], whos[1], whos[-1]]:
             trend(t, a, {**period, **who})
     target_settings(t, a)
+    stage_rate_deals(t, a)
     for who in whos:
         quarters(t, a, who)
     revenue_and_payments(t, a, periods)

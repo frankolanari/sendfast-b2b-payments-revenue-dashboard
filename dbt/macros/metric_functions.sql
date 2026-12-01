@@ -29,6 +29,16 @@
     returns double precision language sql immutable
     return open_deals * average_won * win_rate / nullif(cycle_days, 0);
 
+    -- How many times what is left to win must be open to reach it at this win rate.
+    create or replace function analytics.coverage_needed(win_rate numeric)
+    returns numeric language sql immutable
+    return 1.0 / nullif(win_rate, 0);
+
+    -- 1 - |forecast - actual| / actual; negative past twice the actual, empty with no actual.
+    create or replace function analytics.forecast_accuracy(forecast numeric, actual numeric)
+    returns numeric language sql immutable
+    return 1 - abs(forecast - actual) / nullif(actual, 0);
+
     -- Failed transactions over all transactions.
     create or replace function analytics.failure_rate(failed numeric, transactions numeric)
     returns numeric language sql immutable

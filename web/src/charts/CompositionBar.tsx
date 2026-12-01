@@ -35,7 +35,7 @@ export function CompositionBar({
   const total = num(first?.forecast_usd);
   const dim = (part: string) => (on && on !== part ? "opacity-40" : "");
   const describe = (r: Row) =>
-    `${partLabel(r.part)}: ${currency(r.value_usd)}, ${percent(r.share ?? 0)} of the forecast, ${plural(num(r.deals), "deal")}`;
+    `${partLabel(r.part)}: ${currency(r.value_usd)}, ${percent(r.share ?? 0)} of the weighted forecast, ${plural(num(r.deals), "deal")}`;
   const cell = "px-1 py-2 sm:px-3";
   const number = `${cell} text-right tabular-nums`;
   const head = `${cell} text-right align-bottom font-medium`;
@@ -45,10 +45,11 @@ export function CompositionBar({
     "inline-flex min-h-6 items-center gap-2 text-left underline decoration-border underline-offset-4 hover:decoration-foreground";
   return (
     <div onMouseLeave={() => setOn(null)}>
+      <h3 className="mb-2 text-sm font-semibold">Step 2 · Weighted forecast</h3>
       <div
         className="flex h-10 gap-0.5 overflow-hidden rounded-md bg-foreground/10"
         role="group"
-        aria-label={`Forecast of ${currency(total)} by part`}
+        aria-label={`Weighted forecast of ${currency(total)} by part`}
       >
         {rows
           .filter((r) => num(r.value_usd) > 0)
@@ -144,7 +145,7 @@ export function CompositionBar({
                   className={link}
                   onClick={() => onSelect("all")}
                 >
-                  Forecast
+                  Weighted forecast
                 </button>
               </th>
               <td className={`${number} ${wide}`}>{count(first?.all_deals)}</td>

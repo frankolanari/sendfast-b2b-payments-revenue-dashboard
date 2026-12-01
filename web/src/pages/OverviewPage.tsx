@@ -7,6 +7,9 @@ import { CoverageBar } from "@/charts/CoverageBar";
 import { CumulativeChart } from "@/charts/CumulativeChart";
 import { ForecastChart } from "@/charts/ForecastChart";
 import { ForecastDeals } from "@/charts/ForecastDeals";
+import { ForecastRecord } from "@/charts/ForecastRecord";
+import { RateDeals } from "@/charts/RateDeals";
+import { StageChances } from "@/charts/StageChances";
 import { GoalCard } from "@/charts/GoalCard";
 import { StatTile } from "@/charts/StatTile";
 import { ChartFilter } from "@/components/ChartFilter";
@@ -23,7 +26,7 @@ import {
   stageNote,
   trendHeadline,
 } from "@/insights/overview";
-import { changeFinding } from "@/insights/sales";
+import { changeFinding, trackRecordFinding } from "@/insights/sales";
 import { count, currency, days, percent } from "@/lib/format";
 import { span } from "@/lib/period";
 import {
@@ -60,6 +63,7 @@ export function OverviewPage() {
   const byMonth = useChartCard("forecast_by_month", "trend");
   const composition = useChartCard("forecast_composition", "composition");
   const gap = useChartCard("sales_headline", "coverage_detail");
+  const accuracy = useChartCard("forecast_track_record", "accuracy");
   const stages = useChartCard("pipeline_by_stage", "stages");
   const [view, setView] = useState<"cumulative" | "month">("cumulative");
   /** The part of the forecast whose deals are listed. */
@@ -67,6 +71,9 @@ export function OverviewPage() {
   const partRow = composition.query.data?.find(
     (r) => part === "all" || r.part === part,
   );
+  /** The stage whose chance of winning is being counted out. */
+  const [rate, setRate] = useState<string | null>(null);
+  const rateRow = composition.query.data?.find((r) => r.part === rate);
 
   const filter = (chart: string, name: string, basis = false) => (
     <ChartFilter chart={chart} name={name} show={WHO} basis={basis} />
@@ -118,10 +125,10 @@ export function OverviewPage() {
             }
           />
           <GoalCard
-            name="Forecast against target"
+            name="Weighted forecast against target"
             measures="Won plus weighted pipeline"
             query={forecast.query}
-            filter={filter("forecast", "Forecast against target")}
+            filter={filter("forecast", "Weighted forecast against target")}
             goal={(r) =>
               forecastGoal(
                 r,
@@ -184,7 +191,7 @@ export function OverviewPage() {
           <ChartCard
             name="Cumulative performance"
             insight={trendHeadline(trend.query.data ?? [])}
-            note={`Closed-won deal value (bookings, not billed revenue), ${period(trend.f).inline}. The forecast adds open deals, weighted by stage, on the day they are due.`}
+            note={`Closed-won deal value (bookings, not billed revenue), ${period(trend.f).inline}. The weighted forecast adds open deals, weighted by stage, on the day they are due.`}
             query={trend.query}
             filter={filter("trend", "Cumulative performance")}
             actions={viewSwitch}
@@ -193,11 +200,11 @@ export function OverviewPage() {
           </ChartCard>
         ) : (
           <ChartCard
-            name="Forecast by month"
+            name="Weighted forecast by month"
             insight={trendHeadline(trend.query.data ?? [])}
             note={`Won plus open deals weighted by stage, ${period(byMonth.f).inline}. A month's target is a third of its quarter's.`}
             query={byMonth.query}
-            filter={filter("trend", "Forecast by month")}
+            filter={filter("trend", "Weighted forecast by month")}
             actions={viewSwitch}
           >
             <ForecastChart rows={byMonth.query.data ?? []} />
@@ -207,7 +214,7 @@ export function OverviewPage() {
 
       <Section title="Forecast composition">
         <ChartCard
-          name="What makes up the forecast"
+          name="What makes up the weighted forecast"
           insight={compositionHeadline(composition.query.data ?? [])}
           note={`Deals with a close date in the period (${period(composition.f).inline}): those won, and those still open and on time. Choose a part to list its deals. Commit and Best case aren't shown: the CRM data has no forecast category.`}
           query={composition.query}
@@ -215,12 +222,27 @@ export function OverviewPage() {
             composition.query.data !== undefined &&
             !num(composition.query.data[0]?.forecast_usd)
           }
-          filter={filter("composition", "What makes up the forecast")}
+          filter={filter("composition", "What makes up the weighted forecast")}
         >
-          <CompositionBar
-            rows={composition.query.data ?? []}
-            onSelect={setPart}
-          />
+          <div className="flex flex-col gap-6">
+            <StageChances
+              rows={composition.query.data ?? []}
+              onSelect={setRate}
+            />
+            <CompositionBar
+              rows={composition.query.data ?? []}
+              onSelect={setPart}
+            />
+          </div>
+        </ChartCard>
+        <ChartCard
+          name="Forecast accuracy"
+          insight={trackRecordFinding(accuracy.query.data?.[0])}
+          note="Accuracy = (1 − |forecast − actual| ÷ actual) × 100. Below 0% means the forecast was more than double the actual. A quarter's forecast counts the deals open and due in it on its first day, at that day's chances of winning. Completed quarters only; the period doesn't change this."
+          query={accuracy.query}
+          filter={filter("accuracy", "Forecast accuracy")}
+        >
+          <ForecastRecord rows={accuracy.query.data ?? []} />
         </ChartCard>
       </Section>
 
@@ -233,6 +255,8 @@ export function OverviewPage() {
           onClose={() => setPart(null)}
         />
       )}
+
+      {rateRow && <RateDeals row={rateRow} onClose={() => setRate(null)} />}
 
       <Section title="Pipeline health">
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">

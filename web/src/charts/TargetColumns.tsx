@@ -72,7 +72,7 @@ export function TargetColumns({
               }}
             />
           </Column>
-          <Column name="Forecast">
+          <Column name="Weighted forecast">
             {[...parts].reverse().map((p) => (
               <div
                 key={p.label}

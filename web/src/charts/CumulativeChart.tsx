@@ -21,7 +21,7 @@ const SERIES = [
   },
   {
     key: "forecast_usd",
-    label: "Forecast (won + weighted pipeline)",
+    label: "Weighted forecast (won + weighted pipeline)",
     color: "var(--status-good)",
     width: 2.5,
     dash: "7 5",
@@ -109,7 +109,7 @@ export function CumulativeChart({ rows }: { rows: Row[] }) {
         width={width}
         height={HEIGHT}
         role="group"
-        aria-label="Cumulative actual, forecast and target by day. Use the arrow keys to read each day."
+        aria-label="Cumulative actual, weighted forecast and target by day. Use the arrow keys to read each day."
         tabIndex={0}
         onPointerMove={move}
         onPointerDown={move}

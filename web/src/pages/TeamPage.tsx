@@ -86,7 +86,7 @@ export function TeamPage() {
           insight={
             <Figures items={repsBelowFigures(below.query.data ?? []).figures} />
           }
-          note={`Target, won, forecast and pipeline created: ${periodOf(score.f).inline}. Win rate, sales cycle and won per day rest on deals closed ${rested(basis.query.data?.[0])}. Past-due and clean open deals are as of Oct 31, 2026; clean means an amount, a lead source and a close date not yet past.`}
+          note={`Target, won, weighted forecast and pipeline created: ${periodOf(score.f).inline}. Win rate, sales cycle and won per day rest on deals closed ${rested(basis.query.data?.[0])}. Past-due and clean open deals are as of Oct 31, 2026; clean means an amount, a lead source and a close date not yet past.`}
           query={score.query}
           ignores={ignoredFilters(["rep_scorecard"], score.f, CURRENT_QUARTER)}
           filter={
@@ -178,7 +178,7 @@ export function TeamPage() {
           <ChartCard
             name="Sales velocity"
             insight={<Figures items={velocityI.figures} />}
-            note={`Open deals today × average won deal × win rate ÷ sales cycle. The last three come from deals closed ${rested(velocityDays.query.data?.[0])}. Group figures don't add up to the total.`}
+            note={`Open deals today × average won deal × win rate ÷ median sales cycle. The last three come from deals closed ${rested(velocityDays.query.data?.[0])}. Group figures don't add up to the total.`}
             query={velocity.query}
             filter={
               <CardFilter

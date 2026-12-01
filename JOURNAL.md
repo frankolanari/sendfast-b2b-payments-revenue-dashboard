@@ -791,6 +791,15 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: for any weighted figure, show base × rate = result, the sample behind the rate, and the records that add up to it. Specific: stage-weighted forecast.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: weighted forecast, its win rates and its record
+**Type:** decision
+**What happened:** The owner asked whether the term is "weighted forecast", how the chance of winning is worked out, and listed four formulas (stage win probability, sales velocity, coverage needed, forecast accuracy) to check against the dashboard. Two were calculated and shown, one calculated but not shown, one missing. Approved: the total is now "Weighted forecast" everywhere; the composition card shows step 1 (each stage's deals won over deals closed, with won and lost listed deal by deal) before step 2 (value times chance); coverage shows the multiple needed (3.0x against 2.9x for Q4 2026); a new card gives forecast accuracy by completed quarter; velocity says it uses the median cycle and is now in the semantic layer. The rate and its deals now come from one model, so the list cannot drift from the rate. All new figures are recalculated from the generator's data; browser tests 32 pass.
+**What it showed:** In all seven completed quarters actual won came in 11% to 66% below the weighted forecast made at the quarter's start; accuracy ran from -90% to 88%. The cause has not been investigated.
+**Correction:** The assistant first said sales velocity was missing from the metric dictionary. It was there, with the median; only the semantic layer lacked it.
+**Why it matters:** Showing the working invited the obvious next question, whether the forecast is any good, and the answer belongs beside it.
+**Generic vs specific (#skill):** generic: publish a forecast with its track record and the sample behind each rate. Specific: stage-weighted forecast.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

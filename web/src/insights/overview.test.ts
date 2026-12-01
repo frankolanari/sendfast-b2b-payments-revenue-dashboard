@@ -7,6 +7,7 @@ import {
   coverageHeadline,
   coverageNote,
   openPipelineNote,
+  rateWorking,
   stageBars,
   stageHeadline,
   stageNote,
@@ -20,7 +21,7 @@ describe("fixed-form headlines", () => {
         { actual_usd: 100000, forecast_usd: 100000, target_usd: 50000 },
         { actual_usd: null, forecast_usd: 400000, target_usd: 300000 },
       ]),
-    ).toBe("Won $100K · Forecast $400K · Target $300K");
+    ).toBe("Won $100K · Weighted forecast $400K · Target $300K");
   });
   it("trend: leaves out what doesn't exist", () => {
     expect(
@@ -36,7 +37,7 @@ describe("fixed-form headlines", () => {
         { part: "won", share: 0.093, value_usd: 1, forecast_usd: 4000000 },
         { part: "proposal", share: 0.907, value_usd: 1 },
       ]),
-    ).toBe("Closed won 9% · open deals 91% of $4M forecast");
+    ).toBe("Closed won 9% · open deals 91% of $4M weighted forecast");
     expect(
       compositionHeadline([{ part: "won", share: null, forecast_usd: 0 }]),
     ).toBe("Nothing won or expected in this period");
@@ -168,5 +169,39 @@ describe("how the forecast composition adds up", () => {
       ]),
     ).toHaveLength(2);
     expect(compositionNotes([])).toEqual([]);
+  });
+});
+
+describe("coverage against what is needed, and the sum behind a rate", () => {
+  const row = {
+    coverage: 2.867,
+    remaining_usd: 2357400,
+    coverage_needed: 3.021,
+    win_rate_12m: 0.331,
+    closed_12m: 426,
+  };
+  it("puts the needed multiple beside the actual one", () => {
+    expect(coverageHeadline(row)).toBe(
+      "2.9× what is left to win · 3.0× needed",
+    );
+    expect(coverageHeadline({ ...row, closed_12m: 4 })).toBe(
+      "2.9× what is left to win",
+    );
+  });
+  it("says where the needed multiple comes from", () => {
+    expect(coverageNote(row, "Q4 2026")).toBe(
+      "On-time open pipeline (close date in Q4 2026) against target less won. Needed = 1 ÷ win rate: 33.1% of 426 deals closed in the 12 months to Oct 31, 2026.",
+    );
+  });
+  it("writes out a stage's chance of winning", () => {
+    expect(
+      rateWorking({
+        part: "negotiation",
+        probability: 0.643836,
+        rate_won_deals: 141,
+        rate_lost_deals: 78,
+        rate_closed_deals: 219,
+      }),
+    ).toBe("141 won ÷ 219 closed (141 won + 78 lost) = 64.4%");
   });
 });

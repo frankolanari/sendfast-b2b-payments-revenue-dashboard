@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CENT = 0.01  # the cards round targets to cents for display
 RATIO = 1e-6
 EXACT = 1e-9
+AS_OF = "2026-10-31"  # fixed (D11)
 
 # metric -> (tolerance, whether "no rows" means zero, as it does for a plain sum)
 METRICS: dict[str, tuple[float, bool]] = {
@@ -32,6 +33,12 @@ METRICS: dict[str, tuple[float, bool]] = {
     "weighted_pipeline_usd": (CENT, True),
     "open_pipeline_usd": (CENT, True),
     "past_due_pipeline_usd": (CENT, True),
+    "sales_velocity_usd_per_day": (CENT, False),
+    "pipeline_coverage_needed": (RATIO, False),
+    "forecast_at_start_usd": (CENT, True),
+    "open_deals": (EXACT, True),
+    "average_won_usd": (CENT, False),
+    "forecast_accuracy": (RATIO, False),
     "total_open_pipeline_usd": (CENT, True),
     "forecast_usd": (CENT, True),
     "pipeline_created_usd": (CENT, True),
@@ -359,6 +366,55 @@ def velocity(card, layer: Layer, c: Checks, f: dict) -> None:
             c.eq(name, "cycle_days", "sales_cycle_days", who, row["cycle_days"], cycle)
 
 
+def velocity_pace(card, layer: Layer, c: Checks, f: dict) -> None:
+    """Velocity counts today's open deals: the layer answers for windows holding the as-of date."""
+    if f.get("date_to", AS_OF) < AS_OF or f.get("date_from", AS_OF) > AS_OF:
+        c.skipped["velocity over a period without the as-of date"] += 1
+        return
+    columns = {
+        "velocity_usd_per_day": "sales_velocity_usd_per_day",
+        "open_deals": "open_deals",
+        "avg_won_usd": "average_won_usd",
+    }
+    metrics = list(columns.values())
+    days = {**f, "date_to": AS_OF}
+    groups = {
+        "all": {"all": layer.one(metrics, days)},
+        "segment": layer.by(metrics, days, "deal__segment"),
+        "lead_source": layer.by(metrics, days, "deal__lead_source"),
+    }
+    for row in card("sales_velocity", f):
+        if row["dimension"] in groups:
+            theirs = groups[row["dimension"]].get(row["grp"], {})
+            who = {**f, row["dimension"]: row["grp"]}
+            for column, metric in columns.items():
+                shown = row[column]
+                c.eq("sales_velocity", column, metric, who, shown, theirs.get(metric))
+
+
+def needed(card, layer: Layer, c: Checks, f: dict) -> None:
+    metric = "pipeline_coverage_needed"
+    year = {**only(f, "segment", "lead_source", "owner_id"), "date_from": "2025-11-01"}
+    theirs = layer.one([metric], {**year, "date_to": AS_OF})[metric]
+    shown = card("sales_headline", f)[0].get("coverage_needed")
+    c.eq("sales_headline", "coverage_needed", metric, f, shown, theirs)
+
+
+def track_record(card, layer: Layer, c: Checks, f: dict) -> None:
+    if "segment" in f or "lead_source" in f:
+        c.skipped["forecast accuracy under a segment or lead source filter"] += 1
+        return
+    who = only(f, "owner_id")
+    metrics = ["forecast_at_start_usd", "forecast_accuracy"]
+    for row in card("forecast_track_record", who):
+        start = date.fromisoformat(str(row["quarter_start"])[:10])
+        theirs = layer.one(metrics, quarter_window(who, str(start)))
+        at = {**who, "quarter": str(start)}
+        for column, metric in zip(("forecast_at_start_usd", "accuracy"), metrics, strict=True):
+            shown = row.get(column)
+            c.eq("forecast_track_record", column, metric, at, shown, theirs[metric])
+
+
 def pipeline(card, layer: Layer, c: Checks, f: dict) -> None:
     metric = "pipeline_created_usd"
     shown = card("pipeline_created", f)[0][metric]
@@ -674,6 +730,8 @@ def main(argv: list[str] | None = None) -> int:
             for check in (headline, ratios, by_source, by_month, composition, velocity):
                 check(card, layer, c, f)
             for check in (pipeline, quarterly, stages, open_totals, payments, at_risk, revenue):
+                check(card, layer, c, f)
+            for check in (velocity_pace, needed, track_record):
                 check(card, layer, c, f)
             reps(card, layer, c, f, names)
 

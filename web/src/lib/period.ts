@@ -166,3 +166,9 @@ export function quarterWindow(start: string): { from: string; to: string } {
   const [year, mon] = [Number(start.slice(0, 4)), Number(start.slice(5, 7))];
   return { from: start, to: monthEnd(year, mon + 2) };
 }
+
+/** The quarter a date falls in: "Q3 2026". */
+export const quarterName = (iso: unknown) => {
+  const s = String(iso);
+  return `Q${Math.floor((Number(s.slice(5, 7)) - 1) / 3) + 1} ${s.slice(0, 4)}`;
+};

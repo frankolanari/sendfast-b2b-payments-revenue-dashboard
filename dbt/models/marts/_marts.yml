@@ -452,6 +452,12 @@ models:
           arguments:
             { expression: "probability is null or probability between 0 and 1" }
 
+  - name: fct_stage_probability_deals
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            { combination_of_columns: [snapshot_date, stage, opportunity_id] }
+
   - name: fct_deal_quarters
     data_tests:
       - unique_combination_of_columns:
@@ -476,6 +482,17 @@ models:
           type: foreign
           name: rep
     metrics:
+      - name: forecast_at_start_usd
+        label: Weighted forecast at quarter start
+        description: >-
+          Open opportunities due in the quarter as they stood on its first day,
+          each times its stage's probability that day, summed.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: weighted_at_start_usd
       - name: slippage_rate
         label: Slippage
         description: >-
@@ -582,6 +599,10 @@ models:
         granularity: day
         dimension:
           type: time
+      - name: as_of_date
+        granularity: day
+        dimension:
+          type: time
       - name: segment
         dimension:
           type: categorical
@@ -671,6 +692,29 @@ models:
         agg: sum
         expr: amount_usd
         agg_time_dimension: created_date
+      - name: open_deals
+        label: Open deals
+        description: >-
+          Opportunities open on the as-of date, past due or not. Dated by the
+          as-of date, so a window has them only if it holds that day.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum_boolean
+        expr: is_open
+        agg_time_dimension: as_of_date
+      - name: average_won_usd
+        label: Average won deal
+        description: >-
+          Mean amount_usd of won opportunities by close_date; won deals with no
+          amount are left out.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: average
+        expr: won_amount_usd
 
   - name: fct_target_daily
     data_tests:
@@ -713,8 +757,45 @@ models:
         agg: sum
         expr: seeded_target_usd
       # Metrics built from other metrics.
+      - name: sales_velocity_usd_per_day
+        label: Sales velocity (USD per day)
+        description: >-
+          open opportunities x average won amount_usd (trailing 12 months) x
+          win_rate / sales_cycle_days, as of 2026-10-31.
+        type: derived
+        expr: >-
+          open_deals * average_won_usd * win_rate / nullif(sales_cycle_days, 0)
+        input_metrics:
+          - name: open_deals
+          - name: average_won_usd
+          - name: win_rate
+          - name: sales_cycle_days
+      - name: pipeline_coverage_needed
+        label: Pipeline coverage needed
+        description: >-
+          1 / win rate: how many times what is left to win must be open to reach
+          it at that rate.
+        config:
+          meta:
+            supporting: true
+        type: derived
+        expr: 1.0 / nullif(win_rate, 0)
+        input_metrics:
+          - name: win_rate
+      - name: forecast_accuracy
+        label: Forecast accuracy
+        description: >-
+          Golden quarter: 1 - abs(forecast at quarter start - won) / won. Can be
+          negative; empty when nothing was won.
+        type: derived
+        expr: >-
+          1.0 - abs(coalesce(forecast_at_start_usd, 0) - won_usd) /
+          nullif(won_usd, 0)
+        input_metrics:
+          - name: forecast_at_start_usd
+          - name: won_usd
       - name: forecast_usd
-        label: Forecast
+        label: Weighted forecast
         description: >-
           Won in the current quarter plus its weighted pipeline; past-due
           opportunities are left out.

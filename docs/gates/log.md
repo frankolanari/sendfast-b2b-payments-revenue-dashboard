@@ -177,3 +177,13 @@ Approved with "go": past-due and moved-date deals move from Forecast to a "Who t
 the risk page, renamed Account & deal risk; Top deals closing and reps below target leave the
 screens. Browser checks follow: the two pages' card lists, the menu name, and one new check. The
 queries `top_deals` and `reps_below_target` stay and are still checked.
+
+## 2026-12-01 · Owner decision: "Weighted forecast", and its working shown (rule 1a)
+
+Approved with "go". The metric forecast_usd is labelled "Weighted forecast" in the dictionary and
+the semantic layer; its definition and the answer key are unchanged. Existing checks changed to
+the new wording only: two headline unit tests, two card names in the browser check, and the
+composition browser check, which now picks its row from the step 2 table because the card has a
+second table. The semantic layer gains sales velocity and forecast accuracy as defined in the
+dictionary; coverage needed (1 / win rate) is a supporting dbt metric, not in the dictionary,
+because a dictionary entry needs an answer key value. No tolerance or expected value changed.

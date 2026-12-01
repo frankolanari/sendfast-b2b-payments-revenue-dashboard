@@ -2,7 +2,7 @@
 -- collection: Overview
 -- display: table
 -- params: [date_from, date_to, segment, lead_source, owner_id]
--- description: Won, target, forecast and coverage for deals due in the period. Targets exist per rep, so they are empty under a segment or lead source filter.
+-- description: Won, target, weighted forecast and coverage for deals due in the period, with the coverage needed at the last 12 months' win rate. Targets exist per rep, so they are empty under a segment or lead source filter.
 with deals as (
     select *
     from analytics.fct_deal_forecast
@@ -23,6 +23,20 @@ sales as (
         coalesce(sum(amount_usd) filter (where is_past_due), 0) as overdue_usd,
         count(*) filter (where is_past_due) as overdue_deals
     from deals
+),
+rate as (
+    -- The win rate of the 12 months to the as-of date, whatever the period: what coverage
+    -- needs to be judged against.
+    select
+        count(*) as closed_12m,
+        avg(win_value) as win_rate_12m
+    from analytics.fct_deal_forecast
+    where is_closed
+      and close_date > as_of_date - interval '12 months'
+      and close_date <= as_of_date
+      [[ and segment = {{segment}} ]]
+      [[ and lead_source = {{lead_source}} ]]
+      [[ and owner_id = {{owner_id}} ]]
 ),
 target as (
     -- Ratios divide by the unrounded target (nine places removes division noise); cents are
@@ -58,6 +72,10 @@ select
     round(case when t.target_usd is not null then greatest(s.open_usd - analytics.left_to_win(t.target_usd, s.won_usd), 0) end, 2) as excess_usd,
     round(case when t.target_usd is not null then greatest(analytics.left_to_win(t.target_usd, s.won_usd) - s.open_usd, 0) end, 2) as shortfall_usd,
     round(t.seeded_target_usd, 2) as seeded_target_usd,
-    analytics.coverage(s.open_usd, t.seeded_target_usd, s.won_usd) as seeded_coverage
+    analytics.coverage(s.open_usd, t.seeded_target_usd, s.won_usd) as seeded_coverage,
+    r.closed_12m,
+    r.win_rate_12m,
+    analytics.coverage_needed(r.win_rate_12m) as coverage_needed
 from sales as s
 cross join target as t
+cross join rate as r

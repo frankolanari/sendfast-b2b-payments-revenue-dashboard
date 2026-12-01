@@ -1,19 +1,10 @@
 -- Stage probability at each snapshot day: of deals that entered the stage and closed in the
--- 12 months before that day, the share won.
+-- 12 months before that day, the share won. The deals counted are listed in
+-- fct_stage_probability_deals.
 
 with states as (
 
     select * from {{ ref('int_deal_states') }}
-
-),
-
-entered as (
-
-    select distinct
-        opportunity_id,
-        stage,
-        {{ utc_date('entered_at') }} as entered_date
-    from {{ ref('stg_crm__opportunity_stage_history') }}
 
 ),
 
@@ -33,31 +24,9 @@ snapshots as (
 
 ),
 
-recently_closed as (
-
-    select
-        snapshot_date,
-        opportunity_id,
-        stage = 'won' as is_won
-    from states
-    where
-        is_closed
-        and stage_entered_date >= cast(snapshot_date - interval '12 months' as date)
-
-),
-
 outcomes as (
 
-    select distinct
-        recently_closed.snapshot_date,
-        recently_closed.opportunity_id,
-        recently_closed.is_won,
-        entered.stage
-    from recently_closed
-    inner join entered
-        on
-            recently_closed.opportunity_id = entered.opportunity_id
-            and recently_closed.snapshot_date > entered.entered_date
+    select * from {{ ref('fct_stage_probability_deals') }}
 
 )
 

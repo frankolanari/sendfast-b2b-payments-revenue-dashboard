@@ -787,6 +787,13 @@ export const cards = {
     ],
     "required": []
   },
+  "stage_rate_deals": {
+    "name": "Deals behind the chance of winning",
+    "collection": "Overview",
+    "display": "table",
+    "params": [],
+    "required": []
+  },
   "take_rate": {
     "name": "Take rate",
     "collection": "Revenue",

@@ -44,3 +44,7 @@ export const median = (xs: number[]) => {
 
 export const plural = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+
+/** Whether there is a needed-coverage figure resting on enough closed deals to judge by. */
+export const judged = (row: Record<string, unknown>) =>
+  num(row.coverage_needed) > 0 && num(row.closed_12m) >= MIN_SAMPLE;

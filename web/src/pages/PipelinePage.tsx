@@ -28,6 +28,7 @@ import {
   stageDaysFigures,
 } from "@/insights/figures";
 import { count, currency, days, month, percent } from "@/lib/format";
+import { quarterName } from "@/lib/period";
 import { type StageView } from "@/lib/funnelDeals";
 import { DIMENSIONS, groupRows } from "@/lib/groups";
 import { useState } from "react";
@@ -59,11 +60,6 @@ const MOVEMENT_LABEL: Record<string, string> = {
   lost: "Lost",
   won: "Won",
   end: "End",
-};
-
-const quarterName = (iso: unknown) => {
-  const s = String(iso);
-  return `Q${Math.floor((Number(s.slice(5, 7)) - 1) / 3) + 1} ${s.slice(0, 4)}`;
 };
 
 function Legend({

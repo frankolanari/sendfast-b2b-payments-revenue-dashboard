@@ -60,7 +60,7 @@ export function VelocityTable({
               × Win rate
             </th>
             <th scope="col" className={head}>
-              ÷ Sales cycle
+              ÷ Median sales cycle
             </th>
             <th scope="col" className={head}>
               = Won revenue per day

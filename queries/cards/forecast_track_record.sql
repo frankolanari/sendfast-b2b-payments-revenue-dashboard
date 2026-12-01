@@ -2,7 +2,7 @@
 -- collection: Overview
 -- display: table
 -- params: [segment, lead_source, owner_id]
--- description: Completed quarters: the weighted forecast made at the quarter's start against what was then won.
+-- description: Completed quarters: the weighted forecast made at the quarter's start against what was then won, and its accuracy.
 with forecast as (
     select quarter_start, sum(weighted_at_start_usd) as forecast_at_start_usd
     from analytics.fct_deal_quarters
@@ -35,6 +35,7 @@ select
     forecast_at_start_usd,
     won_usd,
     miss_share,
+    analytics.forecast_accuracy(forecast_at_start_usd, won_usd) as accuracy,
     count(miss_share) over () as quarters,
     min(miss_share) over () as lowest_miss,
     max(miss_share) over () as highest_miss,

@@ -725,7 +725,7 @@ metrics:
         where quarter_start = %(current_quarter_start)s
 
   - name: forecast_usd
-    label: Forecast
+    label: Weighted forecast
     definition: >-
       Won in the current quarter plus its weighted pipeline; past-due opportunities are left out.
     grain: quarter

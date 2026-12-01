@@ -1,7 +1,7 @@
 /** Overview headlines: figures in fixed forms that hold for any data. Unit-tested. */
 import type { Row } from "@/api/useCard";
 import { count, currency, percent, toNumber } from "@/lib/format";
-import { num, plural } from "./common";
+import { judged, num, plural } from "./common";
 import { multiple } from "./goals";
 
 const last = (rows: Row[], key: string) =>
@@ -12,7 +12,7 @@ export function trendHeadline(rows: Row[]): string {
   return (
     [
       ["Won", "actual_usd"],
-      ["Forecast", "forecast_usd"],
+      ["Weighted forecast", "forecast_usd"],
       ["Target", "target_usd"],
     ] as const
   )
@@ -26,13 +26,14 @@ export function compositionHeadline(rows: Row[]): string {
   const total = num(rows[0]?.forecast_usd);
   if (!total) return "Nothing won or expected in this period";
   const won = num(rows.find((r) => r.part === "won")?.share);
-  return `Closed won ${percent(won, 0)} · open deals ${percent(1 - won, 0)} of ${currency(total)} forecast`;
+  return `Closed won ${percent(won, 0)} · open deals ${percent(1 - won, 0)} of ${currency(total)} weighted forecast`;
 }
 
 export function coverageHeadline(row: Row): string {
   if (row.is_target_met) return "Target met";
   if (toNumber(row.coverage) === null) return "No target";
-  return `${multiple(row.coverage)} what is left to win`;
+  const need = judged(row) ? ` · ${multiple(row.coverage_needed)} needed` : "";
+  return `${multiple(row.coverage)} what is left to win${need}`;
 }
 
 /*
@@ -69,7 +70,10 @@ export function coverageNote(row: Row, when: string): string {
   const left = num(row.overdue_deals)
     ? ` Not counted: ${currency(row.overdue_usd)} past its close date.`
     : "";
-  return `On-time open pipeline (close date in ${when}) against target less won.${left}`;
+  const need = judged(row)
+    ? ` Needed = 1 ÷ win rate: ${percent(row.win_rate_12m)} of ${count(row.closed_12m)} deals closed in the 12 months to Oct 31, 2026.`
+    : "";
+  return `On-time open pipeline (close date in ${when}) against target less won.${left}${need}`;
 }
 
 export function openPipelineNote(row: Row): string {
@@ -124,3 +128,7 @@ export function compositionNotes(rows: Row[]): string[] {
       : []),
   ];
 }
+
+/** A stage's chance of winning, written out from the composition card's row. */
+export const rateWorking = (row: Row) =>
+  `${count(row.rate_won_deals)} won ÷ ${count(row.rate_closed_deals)} closed (${count(row.rate_won_deals)} won + ${count(row.rate_lost_deals)} lost) = ${percent(row.probability)}`;

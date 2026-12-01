@@ -24,6 +24,7 @@ import {
   pickBy,
   plural,
 } from "./common";
+import { quarterName } from "@/lib/period";
 
 export interface Figure {
   label: string;
@@ -265,9 +266,6 @@ export function movementFigures(rows: Row[]): Figured {
     ],
   };
 }
-
-const quarterName = (iso: string) =>
-  `Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1} ${iso.slice(0, 4)}`;
 
 /** The last complete quarter, else the running one. Under the sample floor: counts, no rate. */
 export function slippageFigures(rows: Row[]): Figured {

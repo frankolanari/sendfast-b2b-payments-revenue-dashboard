@@ -21,13 +21,13 @@ const PAGES = [
     name: "forecast",
     charts: [
       "Won against target",
-      "Forecast against target",
+      "Weighted forecast against target",
       "Pipeline coverage",
       "Win rate",
       "Sales cycle",
       "Deal size",
       "Cumulative performance",
-      "What makes up the forecast",
+      "What makes up the weighted forecast",
       "Coverage of what is left",
       "Pipeline by sales stage",
     ],
@@ -646,12 +646,14 @@ test("the forecast composition shows its working and lists the deals behind a pa
   const card = page
     .locator("section", {
       has: page.getByRole("heading", {
-        name: "What makes up the forecast",
+        name: "What makes up the weighted forecast",
         exact: true,
       }),
     })
     .last();
-  const row = card.getByRole("row", { name: /Negotiation/ });
+  const row = card
+    .getByRole("table", { name: /How the forecast adds up/ })
+    .getByRole("row", { name: /Negotiation/ });
   await expect(row).toContainText(/\d+\.\d% \(\d+ of \d+\)/);
   const counted = await row.getByRole("cell").last().innerText();
   await expect(card.getByText(/deal value × chance of winning/)).toBeVisible();
@@ -679,4 +681,40 @@ test("the forecast composition shows its working and lists the deals behind a pa
       : `$${(total / 1e3).toFixed(1)}K`,
   );
   expect(errors).toEqual([]);
+});
+
+test("a chance of winning lists the closed deals it is counted from", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.goto("/forecast");
+  await settled(page);
+  const table = page.getByRole("table", { name: /Chance of winning by stage/ });
+  const row = table.getByRole("row", { name: /Negotiation/ });
+  const [closed, won, lost] = (await row.getByRole("cell").allInnerTexts()).map(
+    Number,
+  );
+  expect(won! + lost!).toBe(closed);
+  await row.getByRole("button", { name: /%/ }).click();
+  const list = page.getByRole("dialog", { name: /Negotiation/ });
+  await expect(list).toContainText(`${won} won ÷ ${closed} closed`);
+  await expect(list.locator("tbody tr")).toHaveCount(closed!);
+  await list.getByRole("button", { name: "Lost", exact: true }).click();
+  await expect(list.locator("tbody tr")).toHaveCount(lost!);
+  expect(errors).toEqual([]);
+});
+
+test("the forecast page shows coverage needed and past forecast accuracy", async ({
+  page,
+}) => {
+  await page.goto("/forecast");
+  await settled(page);
+  await expect(page.getByText(/× needed \(1 ÷/)).toBeVisible();
+  const accuracy = page.getByRole("table", { name: /Forecast accuracy/ });
+  await expect(
+    accuracy.getByRole("columnheader", { name: "Accuracy" }),
+  ).toBeVisible();
+  await expect(accuracy.getByRole("row", { name: /Q3 2026/ })).toContainText(
+    "%",
+  );
 });
