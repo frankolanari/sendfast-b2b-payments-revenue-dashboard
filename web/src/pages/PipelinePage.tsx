@@ -8,6 +8,7 @@ import { Funnel } from "@/charts/Funnel";
 import { KpiTile } from "@/charts/KpiTile";
 import { Sankey } from "@/charts/Sankey";
 import { SourceDeals, StageDeals } from "@/charts/StageDeals";
+import { STAGE_SERIES } from "@/charts/stages";
 import { Waterfall } from "@/charts/Waterfall";
 import { AccountLink } from "@/components/AccountLink";
 import { CardFilter } from "@/components/ChartFilter";
@@ -48,12 +49,6 @@ const SOURCE_COLOR: Record<string, string> = {
   partner: "var(--chart-4)",
   unknown: "var(--chart-5)",
 };
-const STAGE_SERIES = [
-  { key: "discovery", label: "Discovery", color: "var(--chart-1)" },
-  { key: "qualified", label: "Qualified", color: "var(--chart-7)" },
-  { key: "proposal", label: "Proposal", color: "var(--chart-3)" },
-  { key: "negotiation", label: "Negotiation", color: "var(--chart-4)" },
-];
 const MOVEMENT_LABEL: Record<string, string> = {
   start: "Start",
   created: "Created",

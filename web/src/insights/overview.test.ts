@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  chanceText,
   compositionHeadline,
+  compositionNotes,
+  partWorking,
   coverageHeadline,
   coverageNote,
   openPipelineNote,
@@ -104,5 +107,66 @@ describe("open pipeline reads the same on both pages", () => {
     expect(coverageNote({ overdue_deals: 0 }, "Q4 2026")).toBe(
       "On-time open pipeline (close date in Q4 2026) against target less won.",
     );
+  });
+});
+
+describe("how the forecast composition adds up", () => {
+  const negotiation = {
+    part: "negotiation",
+    deals: 29,
+    amount_usd: 2930400,
+    probability: 0.643836,
+    rate_won_deals: 141,
+    rate_closed_deals: 219,
+    value_usd: 1886695.89,
+    no_amount_deals: 0,
+    past_due_deals: 13,
+    past_due_usd: 902700,
+    all_deals: 86,
+    all_amount_usd: 7130500,
+    forecast_usd: 3994811.4,
+  };
+  const won = {
+    ...negotiation,
+    part: "won",
+    deals: 10,
+    amount_usd: 372600,
+    value_usd: 372600,
+    probability: 1,
+    rate_won_deals: null,
+    rate_closed_deals: null,
+    no_amount_deals: 1,
+  };
+  it("gives each part's chance of winning with the deals behind it", () => {
+    expect(chanceText(negotiation)).toBe("64.4% (141 of 219)");
+    expect(chanceText(won)).toBe("100% (already won)");
+    expect(
+      chanceText({ ...negotiation, probability: null, rate_closed_deals: 0 }),
+    ).toBe("No closed deals to measure");
+  });
+  it("writes out the sum behind a part", () => {
+    expect(partWorking(negotiation, "negotiation")).toBe(
+      "29 deals · $2,930,400 × 64.4% (141 of 219) = $1,886,696",
+    );
+    expect(partWorking(won, "won")).toBe(
+      "10 deals · $372,600 won, counted in full",
+    );
+    expect(partWorking(negotiation, "all")).toBe(
+      "86 deals · $7,130,500 of deal value, counted as $3,994,811",
+    );
+  });
+  it("explains the rule and names what is left out", () => {
+    expect(compositionNotes([won, negotiation])).toEqual([
+      "Counted in forecast = deal value × chance of winning. Won deals count in full.",
+      "Chance of winning: of the deals that reached a stage and closed in the 12 months to Oct 31, 2026, the share won. Each stage has one rate for the whole company: filters, deal size and age don't change it.",
+      "Not counted: 13 open deals past their close date, worth $902.7K.",
+      "1 deal has no amount and counts as $0.",
+    ]);
+    expect(
+      compositionNotes([
+        { ...negotiation, past_due_deals: 0, no_amount_deals: 0 },
+      ]),
+    ).toHaveLength(2);
+    expect(compositionNotes([])).toEqual([]);
   });
 });

@@ -18,6 +18,7 @@ const ROW_LIMIT = 2000; // no summary card needs more; protects the browser
 const LIST_LIMITS: Record<string, number> = {
   funnel_deals: 20_000,
   source_deals: 20_000,
+  composition_deals: 20_000,
 };
 
 /** Card SQL -> SQL with bound parameters. Values are never pasted into the text. */

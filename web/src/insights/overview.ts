@@ -1,6 +1,6 @@
 /** Overview headlines: figures in fixed forms that hold for any data. Unit-tested. */
 import type { Row } from "@/api/useCard";
-import { currency, percent, toNumber } from "@/lib/format";
+import { count, currency, percent, toNumber } from "@/lib/format";
 import { num, plural } from "./common";
 import { multiple } from "./goals";
 
@@ -79,4 +79,48 @@ export function openPipelineNote(row: Row): string {
       ? `${currency(row.past_due_pipeline_usd)} of it past its close date (${plural(late, "deal")})`
       : "none past its close date"
   }`;
+}
+
+/*
+ * The composition shows its own working (owner, 2026-12-01): a reader can check each figure.
+ * Every number here is a column of the composition query.
+ */
+
+const dollars = (v: unknown) => currency(v, { compact: false });
+
+export function chanceText(row: Row): string {
+  if (row.part === "won") return "100% (already won)";
+  if (toNumber(row.probability) === null) return "No closed deals to measure";
+  return `${percent(row.probability)} (${count(row.rate_won_deals)} of ${count(row.rate_closed_deals)})`;
+}
+
+/** The sum behind one part, or behind the whole forecast ("all"). */
+export function partWorking(row: Row, part: string): string {
+  if (part === "all")
+    return `${plural(num(row.all_deals), "deal")} · ${dollars(row.all_amount_usd)} of deal value, counted as ${dollars(row.forecast_usd)}`;
+  const deals = plural(num(row.deals), "deal");
+  return part === "won"
+    ? `${deals} · ${dollars(row.value_usd)} won, counted in full`
+    : `${deals} · ${dollars(row.amount_usd)} × ${chanceText(row)} = ${dollars(row.value_usd)}`;
+}
+
+export function compositionNotes(rows: Row[]): string[] {
+  const first = rows[0];
+  if (!first) return [];
+  const late = num(first.past_due_deals);
+  const blank = rows.reduce((n, r) => n + num(r.no_amount_deals), 0);
+  return [
+    "Counted in forecast = deal value × chance of winning. Won deals count in full.",
+    "Chance of winning: of the deals that reached a stage and closed in the 12 months to Oct 31, 2026, the share won. Each stage has one rate for the whole company: filters, deal size and age don't change it.",
+    ...(late
+      ? [
+          `Not counted: ${plural(late, "open deal")} past their close date, worth ${currency(first.past_due_usd)}.`,
+        ]
+      : []),
+    ...(blank
+      ? [
+          `${plural(blank, "deal")} ${blank === 1 ? "has" : "have"} no amount and ${blank === 1 ? "counts" : "count"} as $0.`,
+        ]
+      : []),
+  ];
 }

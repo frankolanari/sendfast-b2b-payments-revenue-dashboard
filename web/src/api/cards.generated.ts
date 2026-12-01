@@ -210,6 +210,19 @@ export const cards = {
     ],
     "required": []
   },
+  "composition_deals": {
+    "name": "Deals in the forecast",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "corridor_rail_failures": {
     "name": "Failure rate by corridor and rail",
     "collection": "Risk",

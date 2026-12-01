@@ -275,7 +275,29 @@ def by_month(card, layer: Layer, c: Checks, f: dict) -> None:
 def composition(card, layer: Layer, c: Checks, f: dict) -> None:
     name = "forecast_composition"
     total = layer.one(["forecast_usd"], f)["forecast_usd"]
-    c.eq(name, "forecast_usd", "forecast_usd", f, card(name, f)[0]["forecast_usd"], total)
+    parts = card(name, f)
+    c.eq(name, "forecast_usd", "forecast_usd", f, parts[0]["forecast_usd"], total)
+    metrics = ["open_pipeline_usd", "weighted_pipeline_usd"]
+    by_stage = layer.by(metrics, f, "deal__stage")
+    won = layer.one(["won_usd"], f)["won_usd"]
+    listed: dict[str, float] = defaultdict(float)
+    for deal in card("composition_deals", f):
+        listed[deal["part"]] += deal["counted_usd"]
+    for row in parts:
+        part = row["part"]
+        at = {**f, "part": part}
+        theirs = by_stage.get(part, {})
+        for column, metric, value in (
+            ("amount_usd", "open_pipeline_usd", theirs.get("open_pipeline_usd")),
+            ("value_usd", "weighted_pipeline_usd", theirs.get("weighted_pipeline_usd")),
+        ):
+            if part == "won":
+                metric, value = "won_usd", won
+            c.eq(name, column, metric, at, row[column], value)
+        # The list behind a part adds up to the part.
+        metric = "won_usd" if part == "won" else "weighted_pipeline_usd"
+        value = won if part == "won" else theirs.get(metric)
+        c.eq("composition_deals", "counted_usd", metric, at, listed.get(part, 0), value)
 
 
 def reps(card, layer: Layer, c: Checks, f: dict, names: dict[str, str]) -> None:

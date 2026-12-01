@@ -62,6 +62,7 @@ class Truth:
         opps["created_date"] = [d.date() for d in opps["created_at"]]
         self.history = Deals(w, opps)
         prob = self.history.probability(self.as_of + timedelta(days=1))
+        self.rates = prob  # stage -> (deals closed after reaching it, of those won)
         self.prob = {s: (share(won, closed) or 0.0) for s, (closed, won) in prob.items()}
         industry = dict(zip(w.accounts["account_id"], w.accounts["industry"], strict=True))
         furthest: dict[int, int] = defaultdict(int)
@@ -351,6 +352,50 @@ def composition(t: Truth, a: Audit, f: dict) -> None:
         a.eq(c, f"{part}.deals", f, len(values), got[part]["deals"])
         a.eq(c, "forecast_usd", f, total, got[part]["forecast_usd"], MONEY)
         a.eq(c, f"{part}.share", f, share(sum(values), total), got[part]["share"], RATIO)
+    composition_working(t, a, f, deals, got)
+
+
+def composition_working(t: Truth, a: Audit, f: dict, deals: list[dict], got: dict) -> None:
+    """How each part is arrived at: deal value times chance of winning, and the deals."""
+    c = "forecast_composition"
+    counted = [d for d in deals if d["won"] or d["due"]]
+    past = [d for d in deals if d["past"]]
+    for part in ("won", *STAGES):
+        r = got[part]
+        own = [d for d in counted if ("won" if d["won"] else d["stage"]) == part]
+        a.eq(c, f"{part}.amount_usd", f, sum(d["usd"] for d in own), r.get("amount_usd"), MONEY)
+        missing = sum(d["amount"] is None for d in own)
+        a.eq(c, f"{part}.no_amount_deals", f, missing, r.get("no_amount_deals"))
+        closed, wins = (None, None) if part == "won" else t.rates[part]
+        chance = 1.0 if part == "won" else t.prob[part]
+        a.eq(c, f"{part}.probability", f, chance, r.get("probability"), RATIO)
+        a.eq(c, f"{part}.rate_closed_deals", f, closed, r.get("rate_closed_deals"))
+        a.eq(c, f"{part}.rate_won_deals", f, wins, r.get("rate_won_deals"))
+        a.eq(c, "all_deals", f, len(counted), r.get("all_deals"))
+        value = sum(d["usd"] for d in counted)
+        a.eq(c, "all_amount_usd", f, value, r.get("all_amount_usd"), MONEY)
+        a.eq(c, "past_due_deals", f, len(past), r.get("past_due_deals"))
+        value = sum(d["usd"] for d in past)
+        a.eq(c, "past_due_usd", f, value, r.get("past_due_usd"), MONEY)
+
+    c = "composition_deals"
+    listed = {str(r["opportunity_id"]): r for r in rows(c, f)}
+    a.eq(c, "ids", f, sorted(str(d["id"]) for d in counted), sorted(listed))
+    for d in counted:
+        r = listed.get(str(d["id"]))
+        if r is None:
+            continue
+        at = {**f, "deal": d["id"]}
+        part = "won" if d["won"] else d["stage"]
+        a.eq(c, "part", at, part, r["part"])
+        a.eq(c, "account_id", at, d["account"], str(r["account_id"]))
+        a.eq(c, "owner_name", at, t.reps[d["owner_id"]]["name"], r["owner_name"])
+        a.eq(c, "amount_usd", at, d["amount"], r["amount_usd"], MONEY)
+        chance = 1.0 if d["won"] else t.prob[d["stage"]]
+        a.eq(c, "win_probability", at, chance, r["win_probability"], RATIO)
+        worth = d["usd"] if d["won"] else d["weighted"]
+        a.eq(c, "counted_usd", at, worth, r["counted_usd"], MONEY)
+        a.eq(c, "close_date", at, str(d["close"]), str(r["close_date"])[:10])
 
 
 def by_stage(t: Truth, a: Audit, f: dict) -> None:

@@ -783,6 +783,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: reconcile figures that share a name across pages, not only each figure with its source. Specific: past-due pipeline.
 **Tags:** #skill
 
+## 2026-12-01 · Stage 7B · Owner: a reader must see how the forecast was arrived at
+**Type:** decision
+**What happened:** On "What makes up the forecast" the owner could not tell the parts apart (four shades of green) and asked how Negotiation came to $1.9M: the deals behind it and the weighting, so that nobody doubts it. Each part now has its own colour, the same on the Pipeline page (blue stays Closed won, so Discovery is no longer blue). The five summary boxes became the calculation: deals, deal value, chance of winning with the deals it is measured on (Negotiation 141 won of 219), and the amount counted, with notes on the rule and on what is not counted. A part, in the bar or the table, lists its deals under the sum ($2,930,400 × 64.4% = $1,886,696), searchable, sortable and downloadable. The chance of winning is now a mart column; the new list and columns are recalculated from the generator's data and compared with the semantic layer. Stage probability still has no dbt metric, so it is checked by recalculation and golden numbers only.
+**Options considered / pushback:** Distinct colours alone, with the working kept in a tooltip: rejected, as a reader should not have to hover to trust a figure.
+**Why it matters:** A weighted figure with no visible working asks to be taken on faith. Showing it also shows its limits: one rate per stage for the whole company.
+**Generic vs specific (#skill):** generic: for any weighted figure, show base × rate = result, the sample behind the rate, and the records that add up to it. Specific: stage-weighted forecast.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

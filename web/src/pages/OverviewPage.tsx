@@ -6,6 +6,7 @@ import { CompositionBar } from "@/charts/CompositionBar";
 import { CoverageBar } from "@/charts/CoverageBar";
 import { CumulativeChart } from "@/charts/CumulativeChart";
 import { ForecastChart } from "@/charts/ForecastChart";
+import { ForecastDeals } from "@/charts/ForecastDeals";
 import { GoalCard } from "@/charts/GoalCard";
 import { StatTile } from "@/charts/StatTile";
 import { ChartFilter } from "@/components/ChartFilter";
@@ -26,6 +27,7 @@ import { changeFinding } from "@/insights/sales";
 import { count, currency, days, percent } from "@/lib/format";
 import { span } from "@/lib/period";
 import {
+  cardParams,
   periodOf,
   useChartCard,
   type Filters,
@@ -60,6 +62,11 @@ export function OverviewPage() {
   const gap = useChartCard("sales_headline", "coverage_detail");
   const stages = useChartCard("pipeline_by_stage", "stages");
   const [view, setView] = useState<"cumulative" | "month">("cumulative");
+  /** The part of the forecast whose deals are listed. */
+  const [part, setPart] = useState<string | null>(null);
+  const partRow = composition.query.data?.find(
+    (r) => part === "all" || r.part === part,
+  );
 
   const filter = (chart: string, name: string, basis = false) => (
     <ChartFilter chart={chart} name={name} show={WHO} basis={basis} />
@@ -202,7 +209,7 @@ export function OverviewPage() {
         <ChartCard
           name="What makes up the forecast"
           insight={compositionHeadline(composition.query.data ?? [])}
-          note={`Closed won, then open deals due ${period(composition.f).inline} weighted by stage. Commit and Best case aren't shown: the CRM data has no forecast category.`}
+          note={`Deals with a close date in the period (${period(composition.f).inline}): those won, and those still open and on time. Choose a part to list its deals. Commit and Best case aren't shown: the CRM data has no forecast category.`}
           query={composition.query}
           isEmpty={
             composition.query.data !== undefined &&
@@ -210,9 +217,22 @@ export function OverviewPage() {
           }
           filter={filter("composition", "What makes up the forecast")}
         >
-          <CompositionBar rows={composition.query.data ?? []} />
+          <CompositionBar
+            rows={composition.query.data ?? []}
+            onSelect={setPart}
+          />
         </ChartCard>
       </Section>
+
+      {part && partRow && (
+        <ForecastDeals
+          part={part}
+          row={partRow}
+          params={cardParams("composition_deals", composition.f)}
+          periodText={period(composition.f).inline}
+          onClose={() => setPart(null)}
+        />
+      )}
 
       <Section title="Pipeline health">
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
@@ -243,7 +263,7 @@ export function OverviewPage() {
                 v === "past_due" ? "Past close date" : cap(v)
               }
               shortLabel={(v) =>
-                v === "past_due" ? "Late" : `${cap(v).slice(0, 4)}.`
+                v === "past_due" ? "Past date" : `${cap(v).slice(0, 4)}.`
               }
               alert={(r) => r.stage === "past_due"}
               value="open_usd"

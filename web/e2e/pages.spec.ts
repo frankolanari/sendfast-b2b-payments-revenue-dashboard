@@ -636,3 +636,47 @@ test("open pipeline is the same figure on Pipeline and on Forecast at All time",
   await expect(stages.last()).toContainText(`${total} open = `);
   await expect(stages.last()).toContainText("past close date");
 });
+
+test("the forecast composition shows its working and lists the deals behind a part", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.goto("/forecast");
+  await settled(page);
+  const card = page
+    .locator("section", {
+      has: page.getByRole("heading", {
+        name: "What makes up the forecast",
+        exact: true,
+      }),
+    })
+    .last();
+  const row = card.getByRole("row", { name: /Negotiation/ });
+  await expect(row).toContainText(/\d+\.\d% \(\d+ of \d+\)/);
+  const counted = await row.getByRole("cell").last().innerText();
+  await expect(card.getByText(/deal value × chance of winning/)).toBeVisible();
+
+  await row.getByRole("button", { name: "Negotiation" }).click();
+  const list = page.getByRole("dialog", { name: "Negotiation" });
+  await expect(list).toContainText(/deals · \$[\d,]+ × [\d.]+% \(\d+ of \d+\)/);
+  for (const name of [/Company/, /Chance of winning/, /Counted/, /Close date/])
+    await expect(list.getByRole("columnheader", { name })).toBeVisible();
+  await expect(
+    list.getByRole("button", { name: /Download CSV/ }),
+  ).toBeVisible();
+  // The list's counted column adds up to the sum in its heading, and to the card's figure.
+  const total = Number(
+    (await list.innerText()).match(/= \$([\d,]+)/)![1]!.replace(/,/g, ""),
+  );
+  const cells = await list
+    .locator("tbody tr td:nth-last-child(2)")
+    .allInnerTexts();
+  const sum = cells.reduce((s, v) => s + Number(v.replace(/[$,]/g, "")), 0);
+  expect(Math.abs(sum - total)).toBeLessThanOrEqual(cells.length);
+  expect(counted).toBe(
+    total >= 1e6
+      ? `$${(total / 1e6).toFixed(1)}M`
+      : `$${(total / 1e3).toFixed(1)}K`,
+  );
+  expect(errors).toEqual([]);
+});

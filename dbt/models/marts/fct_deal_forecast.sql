@@ -72,6 +72,12 @@ select
             then coalesce(deals.amount_usd, 0) * coalesce(probability.probability, 0)
         else 0
     end as weighted_usd,
+    -- The chance the forecast gives the deal: certain once won, its stage's rate while due,
+    -- and none otherwise.
+    case
+        when deals.is_won then 1
+        when deals.is_due then probability.probability
+    end as win_probability,
     coalesce(moves.close_date_moves, 0) as close_date_moves,
     -- A clean open deal has what a manager needs to trust it.
     case
