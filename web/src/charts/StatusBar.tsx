@@ -165,11 +165,9 @@ export function StatusBar({
             onClick={() => setOpened(s.key)}
             aria-label={`${s.label} share of the bar: see accounts`}
             title={`${s.label}: see accounts`}
-            className="h-full outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className="h-full min-w-6 outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             style={{
               width: `${(n(s.key) / total) * 100}%`,
-              // A small share stays wide enough to click.
-              minWidth: "0.75rem",
               background: s.color,
             }}
           />
