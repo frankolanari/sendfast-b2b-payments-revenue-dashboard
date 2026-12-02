@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import bisect
-import os
 import statistics
 import sys
 from collections import defaultdict
@@ -27,13 +26,13 @@ from typing import Any
 
 import card_content as mc
 import yaml
-from golden_check import connect, dashboard_url, query_card
+from golden_check import dashboard_url, query_card
 
 sys.path.insert(0, str(mc.ROOT / "generator" / "src"))
 
 from sendfast_gen.__main__ import load_config  # noqa: E402
 from sendfast_gen.answer_key_sales import Deals, movement, quarter_forecast  # noqa: E402
-from sendfast_gen.world import add_months, build_world, opt, round_target  # noqa: E402
+from sendfast_gen.world import add_months, build_world, opt  # noqa: E402
 
 MONEY = 0.02  # a cent of rounding on either side
 RATIO = 1e-6
@@ -58,7 +57,7 @@ def median(values: list[float]) -> float | None:
 
 # ── The truth, in plain Python ───────────────────────────────────────────
 class Truth:
-    def __init__(self, scale: float, edits: list[tuple]):
+    def __init__(self, scale: float):
         w = build_world(load_config(scale))
         self.world = w
         self.as_of: date = w.as_of
@@ -136,59 +135,18 @@ class Truth:
                     else None,
                 }
             )
-        self.targets = self._targets(w, edits)
+        self.targets = self._targets(w)
         # Won deals: close date and won value (the quarter-end forecast's inputs).
         self.wins = {d["id"]: d["close"] for d in self.deals if d["won"]}
         self.won_value = {d["id"]: d["usd"] for d in self.deals}
         self.memo: dict = {}  # each quarter's parts at a point, shared by every check
 
-    def _targets(self, w, edits: list[tuple]) -> dict[tuple[str, date], tuple[float, Any]]:
-        """(owner, quarter) -> (target in force, seeded target), dashboard edits applied."""
-        seeded = {
-            (self.owner_id[int(t.rep_id)], t.quarter_start): float(t.target_usd)
+    def _targets(self, w) -> dict[tuple[str, date], tuple[float, Any]]:
+        """(owner, quarter) -> (target, seeded target). Targets are fixed: the seeded ones."""
+        return {
+            (self.owner_id[int(t.rep_id)], t.quarter_start): (float(t.target_usd),) * 2
             for t in w.targets.itertuples()
         }
-        growth = self.cfg["targets"]["growth"]
-
-        def in_force(scope: str, subject: str, quarter: date):
-            made = [e for e in edits if e[0] == scope and e[1] == subject and e[2] <= quarter]
-            return max(made, key=lambda e: e[2]) if made else None
-
-        out: dict[tuple[str, date], tuple[float, Any]] = {}
-        for q in sorted({q for _, q in seeded}):
-            teams: dict[str, list[str]] = defaultdict(list)
-            for r, rep in self.reps.items():
-                if rep["active"] or (r, q) in seeded:
-                    teams[rep["team"]].append(r)
-            since = add_months(q, -12)
-            for team, members in teams.items():
-                won = sum(
-                    d["usd"]
-                    for d in self.deals
-                    if d["won"] and d["owner_id"] in members and since <= d["close"] < q
-                )
-                average = won / (4 * len(members))
-                default = round_target(self.cfg, average * (1 + growth))
-                team_edit = in_force("team", team, q)
-                baseline = default
-                if team_edit is not None:
-                    amount, rate = team_edit[3], team_edit[4]
-                    baseline = (
-                        float(amount)
-                        if amount is not None
-                        else round_target(self.cfg, average * (1 + float(rate)))
-                    )
-                for r in members:
-                    own = seeded.get((r, q))
-                    rep_edit = in_force("rep", r, q)
-                    if own is None and team_edit is None and rep_edit is None:
-                        continue
-                    if rep_edit is not None:
-                        adjustment = float(rep_edit[5])
-                    else:
-                        adjustment = 0.0 if own is None else own - default
-                    out[(r, q)] = (max(baseline + adjustment, 0.0), own)
-        return out
 
     # ── Selections ──
     def select(self, f: dict[str, str]) -> list[dict[str, Any]]:
@@ -764,19 +722,6 @@ def reps(t: Truth, a: Audit, f: dict) -> None:
         a.eq(c, "velocity_usd_per_day", at, velocity, got_r["velocity_usd_per_day"], 0.01)
 
 
-def target_settings(t: Truth, a: Audit) -> None:
-    for q in sorted({q for _, q in t.targets}):
-        got = {r["rep_id"]: r for r in rows("target_settings", {"quarter_start": str(q)})}
-        expected = {r: v for (r, quarter), v in t.targets.items() if quarter == q}
-        at = {"quarter_start": str(q)}
-        a.eq("target_settings", "reps", at, sorted(expected), sorted(got))
-        for r in sorted(set(expected) & set(got)):
-            who = {**at, "rep": t.reps[r]["name"]}
-            a.eq("target_settings", "target_usd", who, expected[r][0], got[r]["target_usd"], MONEY)
-            seeded = got[r]["seeded_target_usd"]
-            a.eq("target_settings", "seeded_target_usd", who, expected[r][1], seeded, MONEY)
-
-
 def quarters(t: Truth, a: Audit, who: dict) -> None:
     """Forecast track record, slippage, movement and open pipeline by month."""
     firsts = [date(y, m, 1) for y in (2025, 2026) for m in (1, 4, 7, 10)]
@@ -1049,19 +994,6 @@ def coverage(audited: dict[str, int]) -> list[str]:
     return lines
 
 
-def target_edits() -> list[tuple]:
-    conn = connect("target_writer", os.environ["TARGET_WRITER_PASSWORD"])
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select scope, subject_id, quarter_start, baseline_usd, growth_pct, "
-                "adjustment_usd from app.sales_targets"
-            )
-            return cur.fetchall()
-    finally:
-        conn.close()
-
-
 # The periods and filters tried (the semantic layer comparison uses the same ones).
 PERIODS: list[dict[str, str]] = [
     {"date_from": "2026-10-01", "date_to": "2026-12-31"},
@@ -1098,8 +1030,7 @@ def main(argv: list[str] | None = None) -> int:
     from accuracy_accounts import health_and_accounts
     from accuracy_revenue import revenue_and_payments
 
-    edits = target_edits()
-    t = Truth(args.scale, edits)
+    t = Truth(args.scale)
     a = Audit()
 
     periods = PERIODS
@@ -1123,7 +1054,6 @@ def main(argv: list[str] | None = None) -> int:
         # The day-by-day trend is long: a few filters are enough to exercise it.
         for who in [whos[0], whos[1], whos[-1]]:
             trend(t, a, {**period, **who})
-    target_settings(t, a)
     stage_rate_deals(t, a)
     for who in whos:
         quarters(t, a, who)
@@ -1132,8 +1062,6 @@ def main(argv: list[str] | None = None) -> int:
     health_and_accounts(t, a)
 
     print(f"Accuracy test, scale {args.scale:g}: {len(periods)} periods x {len(whos)} filters")
-    if edits:
-        print(f"  {len(edits)} dashboard target edit(s) applied to the expected values")
     print("\nCoverage by card:")
     print("\n".join(coverage(dict(a.checked))))
     total = sum(a.checked.values())

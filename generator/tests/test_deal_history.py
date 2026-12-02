@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-import yaml
 from sendfast_gen.__main__ import load_config
 from sendfast_gen.world import ARCHIVED_REP, build_world, opt
 
@@ -96,10 +95,3 @@ def test_targets_are_round_and_at_least_the_floor(cfg, world):
     t = world.targets["target_usd"]
     assert (t >= cfg["targets"]["floor_usd"]).all()
     assert (t % cfg["targets"]["rounding_usd"] == 0).all()
-
-
-def test_dbt_default_target_rule_matches_the_generator(cfg):
-    project = yaml.safe_load((ROOT / "dbt" / "dbt_project.yml").read_text(encoding="utf-8"))
-    names = ("target_growth_pct", "target_floor_usd", "target_rounding_usd")
-    expected = [cfg["targets"][k] for k in ("growth", "floor_usd", "rounding_usd")]
-    assert [project["vars"][n] for n in names] == expected

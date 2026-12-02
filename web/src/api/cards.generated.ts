@@ -854,18 +854,6 @@ export const cards = {
     ],
     "required": []
   },
-  "target_settings": {
-    "name": "Target settings",
-    "collection": "Team",
-    "display": "table",
-    "params": [
-      "quarter_start",
-      "owner_id"
-    ],
-    "required": [
-      "quarter_start"
-    ]
-  },
   "top10_concentration": {
     "name": "Top-10 revenue concentration",
     "collection": "Risk",

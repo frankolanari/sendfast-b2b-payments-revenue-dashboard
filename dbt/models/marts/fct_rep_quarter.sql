@@ -67,8 +67,7 @@ combined as (
         coalesce(sales.overdue_deals, 0) as overdue_deals,
         coalesce(at_start.forecast_at_start_usd, 0) as forecast_at_start_usd,
         targets.target_usd,
-        targets.seeded_target_usd,
-        coalesce(targets.is_edited, false) as is_target_edited
+        targets.seeded_target_usd
     from keys
     inner join {{ ref('int_quarters') }} as quarters
         on keys.quarter_start = quarters.quarter_start
@@ -105,7 +104,6 @@ select
     forecast_at_start_usd,
     target_usd,
     seeded_target_usd,
-    is_target_edited,
     analytics.attainment(won_usd, target_usd) as attainment,
     analytics.coverage(open_usd, target_usd, won_usd) as coverage,
     won_usd >= target_usd as is_target_met,

@@ -20,8 +20,8 @@ SERVED := uv run python scripts/dashboard_checks.py serve
         compiled-check compile-idempotent dbt-parse gate-2 \
         answer-keys answer-keys-check stories profile-charts generate-timed gate-3 \
         dev db-roles dbt-docs gate-4 gate-5 gate-6 gate-7 web-check e2e lighthouse reader-check golden-3way \
-        query-time worker-check card-registry card-registry-check writer-check \
-        targets-check targets-worker-check overview-check \
+        query-time worker-check card-registry card-registry-check \
+        overview-check \
         accuracy accuracy-figures accuracy-semantic semantic-check \
         generate compile-maps transform golden conformance web snapshot demo gate-0 gates
 
@@ -86,7 +86,6 @@ PSQL ?= docker compose exec -T postgres-data psql -U $(DATA_DB_ADMIN_USER) -d $(
 db-roles: env ## Create/refresh the database roles, grants and the app schema
 	@$(PSQL) -q -v ON_ERROR_STOP=1 -v transformer_password='$(TRANSFORMER_PASSWORD)' \
 	  -v bi_reader_password='$(BI_READER_PASSWORD)' -v conformance_password='$(CONFORMANCE_PASSWORD)' \
-	  -v target_writer_password='$(TARGET_WRITER_PASSWORD)' \
 	  -f - < deploy/sql/roles.sql
 
 dbt-docs: ## Generate dbt docs (lineage graph) into dbt/target
@@ -119,15 +118,9 @@ compile-maps: ## CRM YAML map -> dbt staging models (CRM=hubspot by default)
 	uv run python scripts/compile_mappings.py compile --crm $(CRM)
 transform: env compile-maps db-roles ## dbt build: staging -> intermediate -> marts, all tests (CRM=hubspot)
 	$(DBT) build $(DBT_DIRS)
-# ── Sales targets (Stage 7B) ─────────────────────────────────────────────
-writer-check: env ## target_writer writes app.sales_targets and nothing else
-	uv run python scripts/dashboard_checks.py writer
-targets-check: env ## Editing targets through the server: attainment moves, bad input is refused
-	$(SERVED) -- uv run python scripts/targets_check.py
+# ── Overview reconciliation (Stage 7B) ───────────────────────────────────
 overview-check: env ## The Overview's charts reconcile with its headline figures
 	$(SERVED) -- uv run python scripts/overview_check.py
-targets-worker-check: env ## The same on Cloudflare's local runtime
-	$(SERVED) --worker -- uv run python scripts/targets_check.py
 
 # ── Accuracy test (run after every change to data or a dashboard) ────────
 accuracy-figures: env ## Recalculate the dashboard's figures without SQL and compare

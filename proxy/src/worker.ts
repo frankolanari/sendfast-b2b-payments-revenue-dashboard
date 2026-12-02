@@ -1,13 +1,7 @@
 /** Cloudflare Workers entry point (Stage 10): the same app, configured from Worker secrets. */
 import pg from "pg";
-import {
-  databaseConfig,
-  setTypeParsers,
-  writerConfig,
-  type Env,
-} from "./postgres";
+import { databaseConfig, setTypeParsers, type Env } from "./postgres";
 import { createApp } from "./query";
-import { editingAllowed } from "./targets";
 
 setTypeParsers();
 
@@ -32,12 +26,6 @@ export default {
         run(databaseConfig(env), (client) =>
           client.query({ text, values, rowMode: "array" }),
         ),
-      targets: editingAllowed(env)
-        ? {
-            write: (text, values) =>
-              run(writerConfig(env), (client) => client.query(text, values)),
-          }
-        : undefined,
     });
     return app.fetch(request);
   },

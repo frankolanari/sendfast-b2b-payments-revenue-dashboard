@@ -832,6 +832,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: a person in a table should open into what they own, on the same page; editing tools that the audience doesn't need are cost, not value. Specific: CRM ownership.
 **Tags:** #skill
 
+## 2026-12-02 · Stage 7B · Owner: targets are fixed
+**Type:** decision
+**What happened:** After the Set targets card came off the Team page, the owner decided to remove target editing entirely: targets are the CRM's seeded targets, nothing more. Everything built for editing came down: the edit layer in the target mart, the app schema and its table (with the two edits made earlier), the target_writer role, the server's save routes, the query behind the old card, and the checks that tested editing. The dashboard server is now read-only, which also removes the one write path that would have needed a login before going live.
+**Why it matters:** A demo dashboard doesn't need to own its targets; editing added a role, a schema, a write route and 28 tests to keep safe.
+**Generic vs specific (#skill):** generic: remove a feature end to end (data, permissions, server, checks), not just its button, or the leftovers keep costing. Specific: sales targets.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

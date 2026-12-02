@@ -8,7 +8,6 @@ import {
 } from "../../web/src/api/cards.generated";
 import { CardError, createCardApp } from "./app";
 import { cardSql } from "./sql.generated";
-import { addTargetRoutes, type TargetStore } from "./targets";
 
 const ROW_LIMIT = 2000; // no summary card needs more; protects the browser
 /**
@@ -87,11 +86,10 @@ export interface AppConfig {
     fields: { name: string; dataTypeID: number }[];
     rows: unknown[][];
   }>;
-  /** Saves sales target edits. Left out, the dashboard is read-only. */
-  targets?: TargetStore;
 }
 
-export function createApp({ query, targets }: AppConfig) {
+/** The dashboard is read-only: targets are fixed (owner, 2026-12-02). */
+export function createApp({ query }: AppConfig) {
   const app = createCardApp(async (slug, parameters) => {
     const sql = cardSql[slug];
     if (!sql) throw new CardError(`card ${slug} has no query`);
@@ -117,6 +115,5 @@ export function createApp({ query, targets }: AppConfig) {
       rows: out.rows.slice(0, listLimit ?? ROW_LIMIT),
     };
   });
-  addTargetRoutes(app, query, targets);
   return app;
 }

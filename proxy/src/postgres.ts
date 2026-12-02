@@ -11,7 +11,7 @@ function need(env: Env, name: string): string {
 
 const OPTIONS = "-c timezone=UTC -c statement_timeout=30000";
 
-function connection(env: Env, role: "BI_READER" | "TARGET_WRITER") {
+function connection(env: Env, role: "BI_READER") {
   return {
     host: need(env, "DATA_DB_HOST"),
     port: Number(need(env, "DATA_DB_HOST_PORT")),
@@ -28,11 +28,6 @@ export function databaseConfig(env: Env): pg.ClientConfig {
     ...connection(env, "BI_READER"),
     options: `${OPTIONS} -c default_transaction_read_only=on`,
   };
-}
-
-/** The target editor's connection: target_writer, which can write one table. */
-export function writerConfig(env: Env): pg.ClientConfig {
-  return { ...connection(env, "TARGET_WRITER"), options: OPTIONS };
 }
 
 // Values in their JSON form: numbers as numbers, dates as UTC instants (D15).

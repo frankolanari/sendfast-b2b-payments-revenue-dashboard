@@ -220,3 +220,14 @@ check that the demo shows targets without a save button. The server's target que
 endpoint are left in place, unused by the page. Sales velocity moves to Pipeline & funnel, and the
 per-page card lists in the browser checks follow both moves. New checks: the rep pop-up (browser)
 and every rep's account list, recalculated from the generator.
+
+## 2026-12-02 · Owner decision: targets are fixed, editing removed entirely (rule 1a)
+
+"We're just using fixed targets, and that's the end of it." Targets are the CRM's seeded targets.
+Removed: the edit layer in fct_sales_targets (and int_target_basis, the growth and rounding
+settings), the app.sales_targets table and the target_writer role (dropped by
+deploy/sql/roles.sql, which also clears the two edits made earlier), the server's /api/targets
+routes, the target_settings query, and the checks that tested editing: targets_check.py, the
+writer permission check, 28 server unit tests, and the generator test that dbt's default-target
+rule matched the generator's (dbt no longer has that rule). The recalculation now expects the seeded
+target everywhere. No check of a remaining figure was loosened.

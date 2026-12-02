@@ -728,7 +728,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import accuracy as acc
 
-    whos = acc.who_filters(acc.Truth(args.scale, acc.target_edits()))
+    whos = acc.who_filters(acc.Truth(args.scale))
     asked: dict[str, list] = {}
 
     def card(slug: str, params: dict[str, str]) -> list[dict[str, Any]]:
