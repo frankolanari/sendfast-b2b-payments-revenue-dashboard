@@ -858,6 +858,11 @@ The owner asked for this to be noted for building that business, and not to spra
 **What happened:** The owner set the dashboard to dark mode only and removed the "Synthetic data" tag from the header as not needed. The theme switch and the remembered choice are gone; the page is dark from its first byte (the HTML says so, so there is no light flash), whatever the viewer's system setting. The light palette stays defined in the design tokens, unused. A SendFast logo is to come from the owner.
 **Tags:** decision
 
+## 2026-12-02 · Stage 7B · Owner: the SendFast logo
+**Type:** decision
+**What happened:** The owner supplied the SendFast wordmark (light text with three orange chevrons, on transparency) to replace the "SendFast" text in the header. It sits at 24px high, links to the first page and reads "SendFast" to screen readers. The file came from the owner's Downloads (sendfast-logo-light-text.png); the dark-text version wasn't needed, as the dashboard is dark only. The tab icon is the logo's three chevrons cut from the same file onto a square (the full wordmark is too wide to read at 16 to 32 pixels), with an Apple touch icon for home screens.
+**Tags:** decision
+
 ---
 
 ## Owner notes

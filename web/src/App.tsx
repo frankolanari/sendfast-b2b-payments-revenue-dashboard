@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MouseEvent } from "react";
+import logo from "@/assets/sendfast-logo.png";
 import { AccountPage } from "@/pages/AccountPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { PipelinePage } from "@/pages/PipelinePage";
@@ -72,7 +73,17 @@ export function App() {
           Skip to content
         </a>
         <header className="glass-bar sticky top-2 z-20 mx-auto mt-2 flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 rounded-2xl px-4 py-2">
-          <span className="font-display text-xl tracking-tight">SendFast</span>
+          <a
+            href="/pipeline"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/pipeline");
+            }}
+            className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {/* The owner's wordmark (2026-12-02): light text and three chevrons, for the dark header. */}
+            <img src={logo} alt="SendFast" className="h-6 w-auto" />
+          </a>
           <nav
             className="order-last flex w-full gap-1 overflow-x-auto whitespace-nowrap text-sm lg:order-none lg:w-auto"
             aria-label="Pages"
