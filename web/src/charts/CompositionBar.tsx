@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import type { Row } from "@/api/useCard";
 import { cap, num, plural } from "@/insights/common";
 import { chanceText, compositionNotes } from "@/insights/overview";
+import { SortHeader, useSort } from "@/components/SortHeader";
 import { count, currency, percent } from "@/lib/format";
 import { PART_COLOR } from "./stages";
 
@@ -31,6 +32,7 @@ export function CompositionBar({
   onSelect: (part: string) => void;
 }) {
   const [on, setOn] = useState<string | null>(null);
+  const { sort, by, sorted } = useSort((k) => k !== "part");
   const first = rows[0];
   const total = num(first?.forecast_usd);
   const dim = (part: string) => (on && on !== part ? "opacity-40" : "");
@@ -38,7 +40,6 @@ export function CompositionBar({
     `${partLabel(r.part)}: ${currency(r.value_usd)}, ${percent(r.share ?? 0)} of the weighted forecast, ${plural(num(r.deals), "deal")}`;
   const cell = "px-1 py-2 sm:px-3";
   const number = `${cell} text-right tabular-nums`;
-  const head = `${cell} text-right align-bottom font-medium`;
   // On a phone the deal count sits under the part's name, so the working fits the screen.
   const wide = "hidden sm:table-cell";
   const link =
@@ -82,28 +83,29 @@ export function CompositionBar({
           </caption>
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
-              <th
-                scope="col"
-                className={`${cell} text-left align-bottom font-medium`}
-              >
-                Part
-              </th>
-              <th scope="col" className={`${head} ${wide}`}>
-                Deals
-              </th>
-              <th scope="col" className={head}>
-                Deal value
-              </th>
-              <th scope="col" className={head}>
-                × Chance of winning
-              </th>
-              <th scope="col" className={head}>
-                = Counted in forecast
-              </th>
+              {(
+                [
+                  ["Part", "part", ""],
+                  ["Deals", "deals", wide],
+                  ["Deal value", "amount_usd", ""],
+                  ["× Chance of winning", "probability", ""],
+                  ["= Counted in forecast", "value_usd", ""],
+                ] as const
+              ).map(([label, key, extra]) => (
+                <SortHeader
+                  key={key}
+                  label={label}
+                  sortKey={key}
+                  sort={sort}
+                  onSort={by}
+                  align={key === "part" ? "left" : "right"}
+                  className={`${cell} ${extra}`}
+                />
+              ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {sorted(rows).map((r) => (
               <tr
                 key={String(r.part)}
                 onMouseEnter={() => setOn(String(r.part))}

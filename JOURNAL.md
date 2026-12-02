@@ -839,6 +839,12 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: remove a feature end to end (data, permissions, server, checks), not just its button, or the leftovers keep costing. Specific: sales targets.
 **Tags:** #skill
 
+## 2026-12-02 · Stage 7B · Owner: every table sorts; "All" stands apart
+**Type:** decision
+**What happened:** The owner asked that every table sort by any column, as the record lists already did, and that a row standing for everyone ("All") get proper visual hierarchy rather than sitting in the table. One shared sortable heading now serves the rep scorecard, sales velocity, forecast accuracy, the quarter-end and weighted forecast step tables and the corridor-by-rail matrix; the data tables in focus windows sort too. Rows keep their designed order until a column is chosen; totals stay at the foot. On sales velocity the whole business is now its own formula above the table (open deals x average won deal x win rate / cycle = won per day), and the table lists only the groups.
+**Generic vs specific (#skill):** generic: a total is a different kind of thing from its parts; give it its own place above them, never a row among them. Specific: sales velocity.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

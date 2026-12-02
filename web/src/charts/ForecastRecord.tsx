@@ -1,4 +1,5 @@
 import type { Row } from "@/api/useCard";
+import { SortHeader, useSort } from "@/components/SortHeader";
 import { num } from "@/insights/common";
 import { ranText } from "@/insights/quarter";
 import { currency, percent, toNumber } from "@/lib/format";
@@ -28,8 +29,20 @@ function Accuracy({ value, ran }: { value: unknown; ran: unknown }) {
 export function ForecastRecord({ rows }: { rows: Row[] }) {
   const cell = "px-1 py-2 sm:px-3";
   const number = `${cell} text-right tabular-nums align-top`;
-  const head = `${cell} text-right align-bottom font-medium`;
   const first = rows[0];
+  const { sort, by, sorted } = useSort((k) => k !== "quarter_start");
+  // Newest first until a column is chosen.
+  const shown = sort.key ? sorted(rows) : [...rows].reverse();
+  const h = (label: string, key: string, align: "left" | "right" = "right") => (
+    <SortHeader
+      label={label}
+      sortKey={key}
+      sort={sort}
+      onSort={by}
+      align={align}
+      className={cell}
+    />
+  );
   return (
     <div
       className="overflow-x-auto"
@@ -61,31 +74,16 @@ export function ForecastRecord({ rows }: { rows: Row[] }) {
             </th>
           </tr>
           <tr className="border-b text-xs text-muted-foreground">
-            <th
-              scope="col"
-              className={`${cell} text-left align-bottom font-medium`}
-            >
-              Quarter
-            </th>
-            <th scope="col" className={head}>
-              Actual won
-            </th>
-            <th scope="col" className={head}>
-              At start
-            </th>
-            <th scope="col" className={head}>
-              Accuracy
-            </th>
-            <th scope="col" className={head}>
-              At start
-            </th>
-            <th scope="col" className={head}>
-              Accuracy
-            </th>
+            {h("Quarter", "quarter_start", "left")}
+            {h("Actual won", "won_usd")}
+            {h("At start", "forecast_at_start_usd")}
+            {h("Accuracy", "accuracy")}
+            {h("At start", "quarter_forecast_usd")}
+            {h("Accuracy", "quarter_accuracy")}
           </tr>
         </thead>
         <tbody>
-          {[...rows].reverse().map((r) => (
+          {shown.map((r) => (
             <tr
               key={String(r.quarter_start)}
               className="border-b border-border/60"

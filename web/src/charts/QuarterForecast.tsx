@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Row } from "@/api/useCard";
+import { SortHeader, useSort } from "@/components/SortHeader";
 import { num, plural } from "@/insights/common";
 import {
   basisText,
@@ -13,7 +14,6 @@ import { PART_COLOR } from "./stages";
 
 const cell = "px-1 py-2 sm:px-3";
 const number = `${cell} text-right tabular-nums`;
-const head = `${cell} text-right align-bottom font-medium`;
 const wide = "hidden sm:table-cell";
 const link =
   "inline-flex min-h-6 items-center gap-2 text-left underline decoration-border underline-offset-4 hover:decoration-foreground";
@@ -83,14 +83,35 @@ export function QuarterForecast({
   onRate: (stage: string) => void;
   onPart: (part: string) => void;
 }) {
+  // Both tables sort by any column (owner, 2026-12-02); the total stays at the foot.
+  const rates = useSort((k) => k !== "part");
+  const parts = useSort((k) => k !== "part");
   const first = rows[0];
   if (!first) return null;
   const part = (key: string) => rows.find((r) => r.part === key) ?? {};
-  const stages = rows.filter(
-    (r) => r.part !== "won" && r.part !== "new_business",
-  );
   const ever = (stage: unknown) =>
     everRates.find((r) => r.part === stage)?.probability;
+  const stages = rates.sorted(
+    rows
+      .filter((r) => r.part !== "won" && r.part !== "new_business")
+      .map((r): Row => ({ ...r, ever: toNumber(ever(r.part)) })),
+  );
+  const listed = parts.sorted(rows);
+  const h = (
+    on: ReturnType<typeof useSort>,
+    label: string,
+    key: string,
+    extra = "",
+  ) => (
+    <SortHeader
+      label={label}
+      sortKey={key}
+      sort={on.sort}
+      onSort={on.by}
+      align={key === "part" ? "left" : "right"}
+      className={`${cell} ${extra}`}
+    />
+  );
   const days = num(first.days_in);
   return (
     <div className="flex flex-col gap-6">
@@ -141,24 +162,11 @@ export function QuarterForecast({
             </caption>
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
-                <th
-                  scope="col"
-                  className={`${cell} text-left align-bottom font-medium`}
-                >
-                  Stage
-                </th>
-                <th scope="col" className={head}>
-                  Open and due
-                </th>
-                <th scope="col" className={head}>
-                  Won by quarter end
-                </th>
-                <th scope="col" className={head}>
-                  Chance by quarter end
-                </th>
-                <th scope="col" className={`${head} ${wide}`}>
-                  Ever won (weighted forecast)
-                </th>
+                {h(rates, "Stage", "part")}
+                {h(rates, "Open and due", "rate_due_deals")}
+                {h(rates, "Won by quarter end", "rate_won_deals")}
+                {h(rates, "Chance by quarter end", "rate")}
+                {h(rates, "Ever won (weighted forecast)", "ever", wide)}
               </tr>
             </thead>
             <tbody>
@@ -187,9 +195,7 @@ export function QuarterForecast({
                     )}
                   </td>
                   <td className={`${number} ${wide} text-muted-foreground`}>
-                    {toNumber(ever(r.part)) === null
-                      ? "–"
-                      : percent(ever(r.part))}
+                    {r.ever === null ? "–" : percent(r.ever)}
                   </td>
                 </tr>
               ))}
@@ -213,28 +219,15 @@ export function QuarterForecast({
             </caption>
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
-                <th
-                  scope="col"
-                  className={`${cell} text-left align-bottom font-medium`}
-                >
-                  Part
-                </th>
-                <th scope="col" className={`${head} ${wide}`}>
-                  Deals
-                </th>
-                <th scope="col" className={head}>
-                  Deal value
-                </th>
-                <th scope="col" className={head}>
-                  × Chance by quarter end
-                </th>
-                <th scope="col" className={head}>
-                  = Counted
-                </th>
+                {h(parts, "Part", "part")}
+                {h(parts, "Deals", "deals", wide)}
+                {h(parts, "Deal value", "amount_usd")}
+                {h(parts, "× Chance by quarter end", "rate")}
+                {h(parts, "= Counted", "value_usd")}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {listed.map((r) => (
                 <tr
                   key={String(r.part)}
                   className="border-b border-border/60 hover:bg-foreground/5"

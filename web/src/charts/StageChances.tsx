@@ -1,4 +1,5 @@
 import type { Row } from "@/api/useCard";
+import { SortHeader, useSort } from "@/components/SortHeader";
 import { count, percent, toNumber } from "@/lib/format";
 import { partLabel } from "./CompositionBar";
 import { PART_COLOR } from "./stages";
@@ -15,10 +16,10 @@ export function StageChances({
   rows: Row[];
   onSelect: (stage: string) => void;
 }) {
-  const stages = rows.filter((r) => r.part !== "won");
+  const { sort, by, sorted } = useSort((k) => k !== "part");
+  const stages = sorted(rows.filter((r) => r.part !== "won"));
   const cell = "px-1 py-2 sm:px-3";
   const number = `${cell} text-right tabular-nums`;
-  const head = `${cell} text-right align-bottom font-medium`;
   return (
     <div>
       <h3 className="text-sm font-semibold">Step 1 · Chance of winning</h3>
@@ -37,24 +38,25 @@ export function StageChances({
           <caption className="sr-only">Chance of winning by stage</caption>
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
-              <th
-                scope="col"
-                className={`${cell} text-left align-bottom font-medium`}
-              >
-                Stage
-              </th>
-              <th scope="col" className={head}>
-                Closed
-              </th>
-              <th scope="col" className={head}>
-                Won
-              </th>
-              <th scope="col" className={head}>
-                Lost
-              </th>
-              <th scope="col" className={head}>
-                Chance of winning
-              </th>
+              {(
+                [
+                  ["Stage", "part"],
+                  ["Closed", "rate_closed_deals"],
+                  ["Won", "rate_won_deals"],
+                  ["Lost", "rate_lost_deals"],
+                  ["Chance of winning", "probability"],
+                ] as const
+              ).map(([label, key]) => (
+                <SortHeader
+                  key={key}
+                  label={label}
+                  sortKey={key}
+                  sort={sort}
+                  onSort={by}
+                  align={key === "part" ? "left" : "right"}
+                  className={cell}
+                />
+              ))}
             </tr>
           </thead>
           <tbody>

@@ -1,10 +1,12 @@
 import { useFocused } from "@/components/FocusCard";
+import { SortHeader, useSort } from "@/components/SortHeader";
 import type { Row } from "@/api/useCard";
 import { count, percent, toNumber } from "@/lib/format";
 
 /**
  * Rate by two categories (corridor x rail) as a real table: one hue for magnitude, the value
- * written in every cell, and counts on hover or focus. A click filters by the row.
+ * written in every cell, and counts on hover or focus. A click filters by the row. Any column
+ * sorts the rows: the corridor by name, or a rail by its rate.
  */
 export function RateMatrix({
   rows,
@@ -23,9 +25,18 @@ export function RateMatrix({
 }) {
   // A click filters only inside the card's focus window, and only that card.
   const onSelectRow = useFocused() ? given : undefined;
-  const ys = [...new Set(rows.map((r) => String(r[rowKey])))].sort();
   const xs = [...new Set(rows.map((r) => String(r[colKey])))].sort();
   const cell = new Map(rows.map((r) => [`${r[rowKey]}|${r[colKey]}`, r]));
+  const { sort, by, sorted } = useSort((k) => k !== "__row");
+  // One row per corridor, a rate per rail, so any column can order the rows.
+  const ys = sorted(
+    [...new Set(rows.map((r) => String(r[rowKey])))].sort().map((y) => ({
+      __row: y,
+      ...Object.fromEntries(
+        xs.map((x) => [x, toNumber(cell.get(`${y}|${x}`)?.failure_rate)]),
+      ),
+    })),
+  ).map((r) => String(r.__row));
   const max = Math.max(
     0.000001,
     ...rows.map((r) => toNumber(r.failure_rate) ?? 0),
@@ -36,20 +47,23 @@ export function RateMatrix({
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
-            <th
-              scope="col"
-              className="px-2 py-1 text-left font-medium text-muted-foreground"
-            >
-              Corridor
-            </th>
+            <SortHeader
+              label="Corridor"
+              sortKey="__row"
+              sort={sort}
+              onSort={by}
+              align="left"
+              className="px-2 py-1"
+            />
             {xs.map((x) => (
-              <th
+              <SortHeader
                 key={x}
-                scope="col"
-                className="px-1 py-1 text-center font-medium uppercase text-muted-foreground"
-              >
-                {x}
-              </th>
+                label={x.toUpperCase()}
+                sortKey={x}
+                sort={sort}
+                onSort={by}
+                className="px-1 py-1"
+              />
             ))}
           </tr>
         </thead>

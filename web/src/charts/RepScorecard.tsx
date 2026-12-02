@@ -1,22 +1,24 @@
 import type { Row } from "@/api/useCard";
 import { Avatar } from "@/components/Avatar";
+import { SortHeader, useSort } from "@/components/SortHeader";
 import { cap, MIN_SAMPLE, num, plural } from "@/insights/common";
 import { count, currency, days, percent, toNumber } from "@/lib/format";
 
-const HEADINGS = [
-  "Team",
-  "Target",
-  "Won",
-  "Attained",
-  "12-month attained",
-  "Weighted forecast",
-  "Weighted forecast vs target",
-  "Pipeline created",
-  "Win rate",
-  "Sales cycle",
-  "Won per day",
-  "Past due today",
-  "Clean open deals",
+/** Each heading and the column it sorts by. */
+const HEADINGS: [string, string][] = [
+  ["Team", "team"],
+  ["Target", "target_usd"],
+  ["Won", "won_usd"],
+  ["Attained", "attainment"],
+  ["12-month attained", "year_attainment"],
+  ["Weighted forecast", "forecast_usd"],
+  ["Weighted forecast vs target", "forecast_attainment"],
+  ["Pipeline created", "created_usd"],
+  ["Win rate", "win_rate"],
+  ["Sales cycle", "sales_cycle_days"],
+  ["Won per day", "velocity_usd_per_day"],
+  ["Past due today", "overdue_usd"],
+  ["Clean open deals", "clean_share"],
 ];
 
 /**
@@ -33,6 +35,7 @@ export function RepScorecard({
   onSelect?: (row: Row) => void;
 }) {
   const cell = "whitespace-nowrap px-3 py-3 text-right tabular-nums";
+  const { sort, by, sorted } = useSort((k) => k !== "team" && k !== "rep_name");
   return (
     <div
       className="max-h-128 overflow-auto rounded-lg border"
@@ -44,25 +47,29 @@ export function RepScorecard({
         <caption className="sr-only">Rep scorecard</caption>
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="border-b">
-            <th
-              scope="col"
-              className="sticky left-0 z-10 bg-card px-4 py-3 text-left align-bottom font-medium text-muted-foreground"
-            >
-              Rep
-            </th>
-            {HEADINGS.map((h) => (
-              <th
-                key={h}
-                scope="col"
-                className={`px-3 py-3 align-bottom text-xs font-medium text-muted-foreground ${h === "Team" ? "text-left" : "text-right"}`}
-              >
-                {h}
-              </th>
+            <SortHeader
+              label="Rep"
+              sortKey="rep_name"
+              sort={sort}
+              onSort={by}
+              align="left"
+              className="sticky left-0 z-10 bg-card px-4 py-3"
+            />
+            {HEADINGS.map(([h, key]) => (
+              <SortHeader
+                key={key}
+                label={h}
+                sortKey={key}
+                sort={sort}
+                onSort={by}
+                align={key === "team" ? "left" : "right"}
+                className="px-3 py-3 text-xs"
+              />
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => {
+          {sorted(rows).map((r) => {
             const few = num(r.closed_deals) < MIN_SAMPLE;
             return (
               <tr

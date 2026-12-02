@@ -231,3 +231,9 @@ routes, the target_settings query, and the checks that tested editing: targets_c
 writer permission check, 28 server unit tests, and the generator test that dbt's default-target
 rule matched the generator's (dbt no longer has that rule). The recalculation now expects the seeded
 target everywhere. No check of a remaining figure was loosened.
+
+## 2026-12-02 · Owner decision: every table sorts (rule 1a)
+
+Asked by the owner. The browser check "a chart click never filters the page" counted every button
+in the corridor-by-rail table; it now counts the buttons in the table's rows, since sort buttons
+in the heading don't filter anything. Its intent is unchanged.

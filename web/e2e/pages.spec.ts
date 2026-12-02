@@ -529,7 +529,10 @@ test("a chart click never filters the page", async ({ page }) => {
       }),
     })
     .last();
-  await expect(corridor.getByRole("table").getByRole("button")).toHaveCount(0);
+  // Sort buttons sit in the heading; no row may filter the page.
+  await expect(
+    corridor.getByRole("table").locator("tbody").getByRole("button"),
+  ).toHaveCount(0);
 });
 
 test("pipeline reads funnel, then sources, then movement", async ({ page }) => {
@@ -869,4 +872,31 @@ test("a cohort square lists its accounts as they stood that month, and a quarter
   await expect(
     whole.getByRole("table").getByRole("img").first(),
   ).toHaveAttribute("aria-label", /M0 /);
+});
+
+test("tables sort by any column, and velocity shows all deals above its groups", async ({
+  page,
+}) => {
+  await page.goto("/team");
+  await settled(page);
+  const score = page.getByRole("region", { name: "Rep scorecard table" });
+  await score.getByRole("button", { name: /^Won$/ }).click();
+  await expect(
+    score.getByRole("columnheader", { name: /^Won$/ }),
+  ).toHaveAttribute("aria-sort", "descending");
+  await page.goto("/pipeline");
+  await settled(page);
+  const velocity = page
+    .locator("section", {
+      has: page.getByRole("heading", { name: "Sales velocity", exact: true }),
+    })
+    .last();
+  await expect(
+    velocity.getByRole("group", { name: /All deals: sales velocity/ }),
+  ).toBeVisible();
+  await expect(velocity.getByRole("row", { name: /^All\b/ })).toHaveCount(0);
+  await velocity.getByRole("button", { name: /Win rate/ }).click();
+  await expect(
+    velocity.getByRole("columnheader", { name: /Win rate/ }),
+  ).toHaveAttribute("aria-sort", "descending");
 });

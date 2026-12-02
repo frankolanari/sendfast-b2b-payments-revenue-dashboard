@@ -45,13 +45,12 @@ export function DataTable({
   const numeric = (k: string) =>
     rows.some((r) => r[k] !== null && toNumber(r[k]) !== null) &&
     !/_id$/.test(k);
-  const shown = explore
-    ? sortRowsBy(
-        searchRows(rows, typed, explore.search),
-        sort.key,
-        sort.direction,
-      )
-    : rows;
+  // Every table sorts (owner, 2026-12-02); a list to explore also searches and downloads.
+  const shown = sortRowsBy(
+    explore ? searchRows(rows, typed, explore.search) : rows,
+    sort.key,
+    sort.direction,
+  );
   // A new column opens with names A to Z, and numbers largest first.
   const by = (key: string) =>
     setSort((s) => ({
@@ -100,28 +99,22 @@ export function DataTable({
                   key={c.key}
                   scope="col"
                   aria-sort={
-                    explore
-                      ? on
-                        ? sort.direction === "asc"
-                          ? "ascending"
-                          : "descending"
-                        : "none"
-                      : undefined
+                    on
+                      ? sort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
                   }
                   className={`px-3 py-2 font-medium text-muted-foreground ${numeric(c.key) ? "text-right" : "text-left"}`}
                 >
-                  {explore ? (
-                    <button
-                      type="button"
-                      onClick={() => by(c.key)}
-                      className={`inline-flex items-center gap-1 whitespace-nowrap hover:text-foreground ${on ? "text-foreground" : ""}`}
-                    >
-                      {label}
-                      {on && <Arrow className="size-3" aria-hidden />}
-                    </button>
-                  ) : (
-                    label
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => by(c.key)}
+                    className={`inline-flex items-center gap-1 whitespace-nowrap hover:text-foreground ${on ? "text-foreground" : ""}`}
+                  >
+                    {label}
+                    {on && <Arrow className="size-3" aria-hidden />}
+                  </button>
                 </th>
               );
             })}
