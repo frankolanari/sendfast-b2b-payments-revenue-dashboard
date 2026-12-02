@@ -825,6 +825,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: every cell of an aggregate grid should open into its records as they stood at that cell's moment, headed by the cell's own sum. Specific: go-live cohorts and monthly activity.
 **Tags:** #skill
 
+## 2026-12-02 · Stage 7B · Owner: a simpler Team page built around the reps
+**Type:** decision
+**What happened:** The owner reworked the Team page. The rep scorecard loses its team headings (team is now a column), gains initials avatars in a colour fixed per rep, larger type, and scrolls inside its card with the header and names held. A rep's name opens a window over the page with everything they own: their accounts (customer or prospect, live date, status now, net revenue over 12 months, open deals, wins), their deals and their leads, each searchable and downloadable. "Set targets" is gone: the owner judged it unnecessary complexity, so targets remain the generated values. Sales velocity moved to Pipeline & funnel, between pipeline created by month and time in stage. The rep account list is a new query, recalculated for every rep from the generator; deals and leads reuse lists already checked.
+**Left in place:** the server's target query and save endpoint, and the two target edits made earlier on the local dashboard, which still count in target figures. Both are for the owner to decide.
+**Generic vs specific (#skill):** generic: a person in a table should open into what they own, on the same page; editing tools that the audience doesn't need are cost, not value. Specific: CRM ownership.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

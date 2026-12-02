@@ -1,10 +1,10 @@
-import { useFocused } from "@/components/FocusCard";
-import { Fragment } from "react";
 import type { Row } from "@/api/useCard";
+import { Avatar } from "@/components/Avatar";
 import { cap, MIN_SAMPLE, num, plural } from "@/insights/common";
 import { count, currency, days, percent, toNumber } from "@/lib/format";
 
 const HEADINGS = [
+  "Team",
   "Target",
   "Won",
   "Attained",
@@ -20,34 +20,33 @@ const HEADINGS = [
 ];
 
 /**
- * One row per rep, grouped by team. Every figure is a column of the scorecard query. A win rate
- * on fewer than MIN_SAMPLE closed deals is dimmed: too few to judge anyone by.
+ * One row per rep, with their team as a column (owner, 2026-12-02: no team headings). Every
+ * figure is a column of the scorecard query. The table scrolls inside the card with its header
+ * and names held in place; a name opens everything the rep owns. A win rate on fewer than
+ * MIN_SAMPLE closed deals is dimmed: too few to judge anyone by.
  */
 export function RepScorecard({
   rows,
-  onSelect: given,
+  onSelect,
 }: {
   rows: Row[];
   onSelect?: (row: Row) => void;
 }) {
-  // A click filters only inside the card's focus window, and only that card.
-  const onSelect = useFocused() ? given : undefined;
-  const teams = [...new Set(rows.map((r) => String(r.team)))];
-  const cell = "whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums";
+  const cell = "whitespace-nowrap px-3 py-3 text-right tabular-nums";
   return (
     <div
-      className="overflow-x-auto"
+      className="max-h-128 overflow-auto rounded-lg border"
       tabIndex={0}
       role="region"
       aria-label="Rep scorecard table"
     >
-      <table className="w-full text-xs">
-        <caption className="sr-only">Rep scorecard by team</caption>
-        <thead>
+      <table className="w-full text-sm">
+        <caption className="sr-only">Rep scorecard</caption>
+        <thead className="sticky top-0 z-10 bg-card">
           <tr className="border-b">
             <th
               scope="col"
-              className="sticky left-0 bg-card px-3 py-2 text-left font-medium text-muted-foreground"
+              className="sticky left-0 z-10 bg-card px-4 py-3 text-left align-bottom font-medium text-muted-foreground"
             >
               Rep
             </th>
@@ -55,7 +54,7 @@ export function RepScorecard({
               <th
                 key={h}
                 scope="col"
-                className="px-1.5 py-2 text-right align-bottom text-xs font-medium text-muted-foreground"
+                className={`px-3 py-3 align-bottom text-xs font-medium text-muted-foreground ${h === "Team" ? "text-left" : "text-right"}`}
               >
                 {h}
               </th>
@@ -63,94 +62,79 @@ export function RepScorecard({
           </tr>
         </thead>
         <tbody>
-          {teams.map((team) => (
-            <Fragment key={team}>
-              <tr>
+          {rows.map((r) => {
+            const few = num(r.closed_deals) < MIN_SAMPLE;
+            return (
+              <tr
+                key={String(r.rep_id)}
+                className="border-b border-border/60 hover:bg-foreground/5"
+              >
                 <th
-                  scope="colgroup"
-                  colSpan={HEADINGS.length + 1}
-                  className="px-3 pb-1 pt-4 text-left font-display text-base"
+                  scope="row"
+                  className="sticky left-0 whitespace-nowrap bg-card px-4 py-2 text-left font-medium"
                 >
-                  {cap(team)}
+                  <span className="flex items-center gap-3">
+                    <Avatar id={String(r.rep_id)} name={String(r.rep_name)} />
+                    {onSelect ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelect(r)}
+                        title={`See what ${String(r.rep_name)} owns`}
+                        className="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                      >
+                        {String(r.rep_name)}
+                      </button>
+                    ) : (
+                      String(r.rep_name)
+                    )}
+                  </span>
                 </th>
+                <td className="whitespace-nowrap px-3 py-3 text-left">
+                  {cap(r.team)}
+                </td>
+                <td className={cell}>{currency(r.target_usd)}</td>
+                <td className={cell}>{currency(r.won_usd)}</td>
+                <td className={cell}>{percent(r.attainment, 0)}</td>
+                <td className={cell}>{percent(r.year_attainment, 0)}</td>
+                <td className={cell}>{currency(r.forecast_usd)}</td>
+                <td className={cell}>{percent(r.forecast_attainment, 0)}</td>
+                <td className={cell}>{currency(r.created_usd)}</td>
+                <td
+                  className={`${cell} ${few ? "text-muted-foreground" : ""}`}
+                  title={few ? `Under ${MIN_SAMPLE} closed deals` : undefined}
+                >
+                  {percent(r.win_rate, 0)}
+                  <span className="block text-xs text-muted-foreground">
+                    of {count(r.closed_deals)}
+                  </span>
+                </td>
+                <td className={cell}>
+                  {toNumber(r.sales_cycle_days) === null
+                    ? "–"
+                    : days(r.sales_cycle_days)}
+                </td>
+                <td className={cell}>{currency(r.velocity_usd_per_day)}</td>
+                <td className={cell}>
+                  {num(r.overdue_deals) ? (
+                    <>
+                      {currency(r.overdue_usd)}
+                      <span className="block text-xs text-muted-foreground">
+                        {plural(num(r.overdue_deals), "deal")}
+                      </span>
+                    </>
+                  ) : (
+                    "None"
+                  )}
+                </td>
+                <td className={cell}>
+                  {percent(r.clean_share, 0)}
+                  <span className="block text-xs text-muted-foreground">
+                    of {count(r.open_deals)}
+                  </span>
+                </td>
               </tr>
-              {rows
-                .filter((r) => String(r.team) === team)
-                .map((r) => {
-                  const few = num(r.closed_deals) < MIN_SAMPLE;
-                  return (
-                    <tr
-                      key={String(r.rep_id)}
-                      className="border-b border-border/60 hover:bg-foreground/5"
-                    >
-                      <th
-                        scope="row"
-                        className="sticky left-0 whitespace-nowrap bg-card px-3 py-2.5 text-left font-medium"
-                      >
-                        {onSelect ? (
-                          <button
-                            type="button"
-                            onClick={() => onSelect(r)}
-                            title={`Filter by ${String(r.rep_name)}`}
-                            className="underline-offset-4 hover:underline"
-                          >
-                            {String(r.rep_name)}
-                          </button>
-                        ) : (
-                          String(r.rep_name)
-                        )}
-                      </th>
-                      <td className={cell}>{currency(r.target_usd)}</td>
-                      <td className={cell}>{currency(r.won_usd)}</td>
-                      <td className={cell}>{percent(r.attainment, 0)}</td>
-                      <td className={cell}>{percent(r.year_attainment, 0)}</td>
-                      <td className={cell}>{currency(r.forecast_usd)}</td>
-                      <td className={cell}>
-                        {percent(r.forecast_attainment, 0)}
-                      </td>
-                      <td className={cell}>{currency(r.created_usd)}</td>
-                      <td
-                        className={`${cell} ${few ? "text-muted-foreground" : ""}`}
-                        title={
-                          few ? `Under ${MIN_SAMPLE} closed deals` : undefined
-                        }
-                      >
-                        {percent(r.win_rate, 0)}
-                        <span className="block text-xs text-muted-foreground">
-                          of {count(r.closed_deals)}
-                        </span>
-                      </td>
-                      <td className={cell}>
-                        {toNumber(r.sales_cycle_days) === null
-                          ? "–"
-                          : days(r.sales_cycle_days)}
-                      </td>
-                      <td className={cell}>
-                        {currency(r.velocity_usd_per_day)}
-                      </td>
-                      <td className={cell}>
-                        {num(r.overdue_deals) ? (
-                          <>
-                            {currency(r.overdue_usd)}
-                            <span className="block text-xs text-muted-foreground">
-                              {plural(num(r.overdue_deals), "deal")}
-                            </span>
-                          </>
-                        ) : (
-                          "None"
-                        )}
-                      </td>
-                      <td className={cell}>
-                        {percent(r.clean_share, 0)}
-                        <span className="block text-xs text-muted-foreground">
-                          of {count(r.open_deals)}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-            </Fragment>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

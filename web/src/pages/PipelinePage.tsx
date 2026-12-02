@@ -7,6 +7,7 @@ import { buildOutcomeFlow, ENDS, GATES, isolateFlow } from "@/charts/flows";
 import { Funnel } from "@/charts/Funnel";
 import { KpiTile } from "@/charts/KpiTile";
 import { Sankey } from "@/charts/Sankey";
+import { SalesVelocityCard } from "@/charts/SalesVelocityCard";
 import { SourceDeals, StageDeals } from "@/charts/StageDeals";
 import { STAGE_SERIES } from "@/charts/stages";
 import { Waterfall } from "@/charts/Waterfall";
@@ -675,6 +676,8 @@ export function PipelinePage() {
               }))}
             />
           </ChartCard>
+
+          <SalesVelocityCard />
 
           <ChartCard
             name="Time in stage"

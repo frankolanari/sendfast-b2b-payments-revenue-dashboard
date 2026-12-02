@@ -637,6 +637,15 @@ export const cards = {
     "params": [],
     "required": []
   },
+  "rep_accounts": {
+    "name": "Rep accounts",
+    "collection": "Team",
+    "display": "table",
+    "params": [
+      "owner_id"
+    ],
+    "required": []
+  },
   "rep_scorecard": {
     "name": "Rep scorecard",
     "collection": "Team",

@@ -12,6 +12,7 @@ const PAGES = [
       "Pipeline ageing",
       "Source performance",
       "Pipeline created by month",
+      "Sales velocity",
       "Time in stage",
       "Deals",
     ],
@@ -46,12 +47,7 @@ const PAGES = [
   {
     path: "/team",
     name: "team",
-    charts: [
-      "Rep scorecard",
-      "Set targets",
-      "Open pipeline by rep",
-      "Sales velocity",
-    ],
+    charts: ["Rep scorecard", "Open pipeline by rep"],
   },
   {
     path: "/risk",
@@ -233,15 +229,29 @@ test("figures built from whole months say so", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("team: the demo shows targets and does not offer to save them", async ({
+test("team: a rep opens everything they own, in a window on the page", async ({
   page,
 }) => {
   await page.goto("/team");
   await settled(page);
+  const table = page.getByRole("region", { name: "Rep scorecard table" });
   await expect(
-    page.getByText(/can be changed on the local dashboard/i),
+    table.getByRole("columnheader", { name: "Team", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Save/ })).toHaveCount(0);
+  await table.getByRole("row").nth(1).getByRole("button").click();
+  const book = page.getByRole("dialog");
+  for (const tab of ["Accounts", "Deals", "Leads"])
+    await expect(
+      book.getByRole("button", { name: new RegExp(`^${tab} \\d`) }),
+    ).toBeVisible();
+  await expect(
+    book.getByRole("table").locator("tbody tr").first(),
+  ).toBeVisible();
+  await book.getByRole("button", { name: /^Deals \d/ }).click();
+  await expect(
+    book.getByRole("columnheader", { name: /Outcome/ }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/team$|\/team\?(?!.*owner_id)/);
 });
 
 test("no page scrolls sideways on a phone", async ({ page }) => {

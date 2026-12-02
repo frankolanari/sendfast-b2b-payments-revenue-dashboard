@@ -327,6 +327,54 @@ def cohorts(lv: Lives, a: Audit, f: dict) -> None:
         a.eq(c, "logo_retention", at, kept, r.get("logo_retention"), RATIO)
 
 
+def rep_accounts(lv: Lives, a: Audit, owner: str) -> None:
+    """The accounts a rep owns (owner, 2026-12-02: the rep's pop-up on Team)."""
+    m, t, w = lv.m, lv.m.t, lv.m.t.world
+    since = add_months(month_of(t.as_of), -11)
+    by_world = {v["world_id"]: v for v in lv.life.values() if not v["key"].startswith("billing:")}
+    deals: dict[str, list] = defaultdict(list)
+    for d in t.deals:
+        deals[d["account"]].append(d)
+    last_year: dict[int, float] = defaultdict(float)
+    for (acc, month), r in m.revenue.items():
+        if month >= since:
+            last_year[acc] += r["net"]
+    expected = {}
+    for x in w.accounts.itertuples():
+        if x.kind != "customer" or t.owner_id[int(x.owner_rep)] != owner:
+            continue
+        v = by_world.get(x.account_id)
+        mine = deals.get(str(x.account_id), [])
+        revenue = last_year[x.account_id] if v is not None else 0.0
+        expected[str(x.account_id)] = (
+            v is not None,
+            str(v["live"]) if v and v["live"] else "None",
+            v["churn_type"] if v else None,
+            round(revenue, 2),
+            sum(d["open"] for d in mine),
+            round(sum(d["usd"] for d in mine if d["open"]), 2),
+            sum(d["won"] for d in mine),
+            round(sum(d["usd"] for d in mine if d["won"]), 2),
+        )
+    c = "rep_accounts"
+    shown = {
+        str(r["account_id"]): (
+            r["is_customer"],
+            str(r["live_date"])[:10] if r["live_date"] else "None",
+            r["churn_type"],
+            round(r["net_revenue_12m_usd"], 2),
+            r["open_deals"],
+            round(r["open_pipeline_usd"], 2),
+            r["won_deals"],
+            round(r["won_usd"], 2),
+        )
+        for r in rows(c, {"owner_id": owner})
+    }
+    at = {"owner_id": owner}
+    a.eq(c, "accounts", at, sorted(expected), sorted(shown))
+    a.eq(c, "rows that differ", at, 0, sum(expected[k] != shown.get(k) for k in expected))
+
+
 def account_pages(lv: Lives, a: Audit, key: str, f: dict) -> None:
     m, t, w = lv.m, lv.m.t, lv.m.t.world
     v = lv.by_key[key]
@@ -464,6 +512,8 @@ def health_and_accounts(t: Truth, a: Audit) -> None:
             retention_cards(lv, a, who, month)
     for who in ({}, {"segment": "smb"}, {"segment": "enterprise"}, {"lead_source": "partner"}):
         cohorts(lv, a, who)
+    for rep in sorted(t.reps):
+        rep_accounts(lv, a, rep)
     # Accounts that exercise each case: biggest, never live, churned both ways, unmatched, at risk.
     live = [v for v in lv.life.values() if v["live"]]
     biggest = max(live, key=lambda v: sum(

@@ -211,3 +211,12 @@ every new figure; no tolerance or expected value changed.
 The owner moved Cohort retention up to follow Monthly net revenue, swapping places with Revenue
 bridge. The browser check that lists the Revenue page's cards in order changes with it; nothing
 else in it changes.
+
+## 2026-12-02 · Owner decision: Team page without target setting (rule 1a)
+
+The owner dropped "Set targets" as needless complexity: targets stay as the generated (dummy)
+values. Removed with it: the target editor, its helpers and their 13 unit tests, and the browser
+check that the demo shows targets without a save button. The server's target query and save
+endpoint are left in place, unused by the page. Sales velocity moves to Pipeline & funnel, and the
+per-page card lists in the browser checks follow both moves. New checks: the rep pop-up (browser)
+and every rep's account list, recalculated from the generator.
