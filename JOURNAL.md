@@ -870,6 +870,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: when a short query is slow, read the plan's JIT line before tuning the SQL; for a dashboard of short queries, turn JIT off at the connection. Specific: Postgres 14+ defaults.
 **Tags:** #skill
 
+## 2026-12-02 · Stage 7B · CI found what my data could not hide
+**Type:** surprise
+**What happened:** With the speed limit fixed, CI's browser tests ran for the first time and two failed, both only on CI's small (0.1) data. (1) On a phone, /revenue overflowed by 20 px: on small data the cohort card shows a long message ("Too few accounts to compare cohorts under 10 a quarter"), and every headline figure was set not to wrap, so it widened its card. Fixed in the figure component: a short figure still stays whole, a long message wraps. (2) The Risk page search check assumed several reps own deals at risk; on small data one rep owns all 3, so searching that rep could not narrow the list. The check now takes its search terms from the table itself. I reproduced both before changing anything by dropping CI's own snapshot artifact into the web app and running the tests against it; afterwards both datasets pass all 37.
+**Why it matters:** My full-size data hid a layout bug and a data-dependent test. Small data is the harsher test of both.
+**Generic vs specific (#skill):** generic: run the browser tests on the CI dataset too (download its snapshot artifact), and never let a test name a specific record. Specific: small-data empty-state messages.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

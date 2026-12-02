@@ -579,9 +579,33 @@ test("the risk page lists customers and deals to act on", async ({ page }) => {
   const search = card.getByRole("searchbox", {
     name: "Search company or owner",
   });
-  await search.fill("Efe Adeyemi");
-  expect(await body.count()).toBeLessThan(n);
-  await expect(body.first()).toContainText("Efe Adeyemi");
+  // Search finds what matches, whoever owns the deals: the company and the owner are taken from
+  // the list itself, so this holds on any data.
+  const table = card.getByRole("table");
+  const headers = await table.getByRole("columnheader").allInnerTexts();
+  const at = (name: string) => headers.findIndex((h) => h.trim() === name);
+  expect(at("Company")).toBeGreaterThanOrEqual(0);
+  expect(at("Owner")).toBeGreaterThanOrEqual(0);
+  const cell = async (name: string) =>
+    (await body.first().locator("td").nth(at(name)).innerText()).trim();
+  const company = await cell("Company");
+  const owner = await cell("Owner");
+  for (const [term, shown] of [
+    [company, (row: string) => row.includes(company)],
+    [owner, (row: string) => row.includes(owner)],
+  ] as const) {
+    await search.fill(term);
+    await expect
+      .poll(async () => {
+        const rows = await body.allInnerTexts();
+        return rows.length > 0 && rows.length <= n && rows.every(shown);
+      })
+      .toBe(true);
+  }
+  await search.fill("zz no such company");
+  await expect(body).toHaveCount(0);
+  await search.fill("");
+  await expect(body).toHaveCount(n);
   await card.getByRole("button", { name: "Deal size" }).click();
   await expect(
     card.getByRole("columnheader", { name: /Deal size/ }),

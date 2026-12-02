@@ -13,7 +13,9 @@ export function Figures({ items }: { items: Figure[] }) {
   return (
     <span className="flex flex-wrap gap-x-5 gap-y-1">
       {items.map((f) => (
-        <span key={f.label} className="whitespace-nowrap">
+        // A short figure stays whole (the row wraps between figures first); a long message, as on
+        // small data, wraps instead of pushing its card wider than a phone.
+        <span key={f.label} className="min-w-0 max-w-full">
           <span className="font-normal text-muted-foreground">{f.label} </span>
           <span className="text-foreground">{f.value}</span>
         </span>

@@ -245,3 +245,14 @@ card query now reads a filter as a list; the server checks each value. The brows
 filters in the static demo drives the new checklist instead of a drop-down, and now also checks
 that the demo keeps one value at a time. The recalculation and the semantic-layer comparison
 gain multi-value cases (two segments, two lead sources, two reps, two corridors).
+
+## 2026-12-02 · Test change awaiting owner approval: the Risk page search check (rule 1a)
+
+CI runs the browser tests on the small (0.1) data, and the check "the risk page lists customers and
+deals to act on" failed there. It searched for one named rep ("Efe Adeyemi") and expected fewer
+rows than before, which only holds when the deals belong to several reps; on the small data all 3
+deals at risk are that rep's. The check now takes a company and an owner from the table itself,
+searches for each, and requires at least one row, no more than the list, and every remaining row to
+contain the term; then that nonsense text finds nothing, and clearing the box restores the whole
+list. It is stricter, not looser, and holds on any data. Nothing else in the checks changed. Not
+merged until the owner approves this change.
