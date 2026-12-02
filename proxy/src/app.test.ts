@@ -171,3 +171,25 @@ describe("the funnel's deal list", () => {
     );
   });
 });
+
+describe("filters that take several values (owner, 2026-12-02)", () => {
+  it("accepts a comma list, each value checked", () => {
+    expect(
+      checkParameters("open_pipeline", { segment: "smb,enterprise" }),
+    ).toEqual([]);
+    expect(
+      checkParameters("open_pipeline", { owner_id: "70000001,70000002" }),
+    ).toEqual([]);
+    expect(
+      checkParameters("open_pipeline", { segment: "smb,galactic" }),
+    ).toHaveLength(1);
+    expect(checkParameters("open_pipeline", { segment: "smb," })).toHaveLength(
+      1,
+    );
+  });
+  it("still takes one value only where a list makes no sense", () => {
+    expect(
+      checkParameters("open_pipeline", { date_to: "2026-01-01,2026-02-01" }),
+    ).toHaveLength(1);
+  });
+});

@@ -12,7 +12,7 @@ select
 from analytics.dim_accounts
 where is_customer and not is_excluded and activation_speed is not null
   and live_date >= (select min(date_day) from analytics.dim_date where is_in_data_window)
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 group by activation_speed
 order by activation_speed

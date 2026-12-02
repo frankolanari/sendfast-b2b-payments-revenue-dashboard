@@ -9,9 +9,9 @@ with deals as (
     where close_date is not null
       [[ and close_date >= {{date_from}} ]]
       [[ and close_date <= {{date_to}} ]]
-      [[ and segment = {{segment}} ]]
-      [[ and lead_source = {{lead_source}} ]]
-      [[ and owner_id = {{owner_id}} ]]
+      [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+      [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 ),
 parts as (
     select 'won' as part, 0 as position, won_usd as value_usd, amount_usd, opportunity_id

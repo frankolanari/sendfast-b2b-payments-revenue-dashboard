@@ -40,9 +40,9 @@ measured as (
         select *
         from analytics.fct_deal_forecast
         where is_closed
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
-  [[ and owner_id = {{owner_id}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
     ) as d on d.close_date between w.first_day and w.last_day
     group by w.span, w.first_day, w.last_day
 )

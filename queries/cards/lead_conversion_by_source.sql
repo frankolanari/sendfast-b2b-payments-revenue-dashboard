@@ -13,6 +13,6 @@ from analytics.fct_leads_funnel
 where 1 = 1
   [[ and created_date >= {{date_from}} ]]
   [[ and created_date <= {{date_to}} ]]
-  [[ and lead_source = {{lead_source}} ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 group by lead_source
 order by lead_source

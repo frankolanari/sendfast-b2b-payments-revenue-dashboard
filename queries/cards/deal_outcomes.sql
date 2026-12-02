@@ -35,8 +35,8 @@ cross join lateral (
 where 1 = 1
   [[ and o.created_date >= {{date_from}} ]]
   [[ and o.created_date <= {{date_to}} ]]
-  [[ and o.segment = {{segment}} ]]
-  [[ and o.lead_source = {{lead_source}} ]]
-  [[ and o.owner_id = {{owner_id}} ]]
+  [[ and o.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and o.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and o.owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 group by g.dimension, coalesce(g.grp, 'unknown')
 order by g.dimension, deals desc, grp

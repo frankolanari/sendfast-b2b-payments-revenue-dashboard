@@ -8,5 +8,5 @@ from analytics.dim_accounts
 where is_customer and not is_excluded and activation_days is not null
   [[ and won_date >= {{date_from}} ]]
   [[ and won_date <= {{date_to}} ]]
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]

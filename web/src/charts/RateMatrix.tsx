@@ -77,7 +77,7 @@ export function RateMatrix({
                 {onSelectRow ? (
                   <button
                     type="button"
-                    aria-pressed={selected === y}
+                    aria-pressed={(selected ?? "").split(",").includes(y)}
                     onClick={() => onSelectRow(y)}
                     className="underline-offset-4 hover:underline aria-pressed:text-brand-accent"
                   >

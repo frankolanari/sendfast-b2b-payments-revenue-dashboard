@@ -7,9 +7,9 @@ with forecast as (
     select quarter_start, sum(weighted_at_start_usd) as forecast_at_start_usd
     from analytics.fct_deal_quarters
     where is_complete
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
-  [[ and owner_id = {{owner_id}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
     group by quarter_start
 ),
 quarter_end as (
@@ -18,9 +18,9 @@ quarter_end as (
     from (select distinct quarter_start from analytics.fct_quarter_stage_rates where forecast_point = 'start') as r
     left join analytics.fct_quarter_forecast as f
         on f.quarter_start = r.quarter_start and f.forecast_point = 'start'
-      [[ and f.segment = {{segment}} ]]
-      [[ and f.lead_source = {{lead_source}} ]]
-      [[ and f.owner_id = {{owner_id}} ]]
+      [[ and f.segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and f.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+      [[ and f.owner_id = any(string_to_array({{owner_id}}, ',')) ]]
     group by r.quarter_start
 ),
 quarters as (
@@ -36,9 +36,9 @@ quarters as (
         select *
         from analytics.fct_deal_forecast
         where is_won
-          [[ and segment = {{segment}} ]]
-          [[ and lead_source = {{lead_source}} ]]
-          [[ and owner_id = {{owner_id}} ]]
+          [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+          [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+          [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
     ) as d
         on d.close_date >= f.quarter_start and d.close_date < f.quarter_start + interval '3 months'
     group by f.quarter_start, f.forecast_at_start_usd, e.quarter_forecast_usd

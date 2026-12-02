@@ -13,7 +13,7 @@ with months as (
     where 1 = 1
       [[ and date_day >= {{date_from}} ]]
       [[ and date_day <= {{date_to}} ]]
-      [[ and rep_id = {{owner_id}} ]]
+      [[ and rep_id = any(string_to_array({{owner_id}}, ',')) ]]
     group by month_start
 ),
 target as (
@@ -22,7 +22,7 @@ target as (
     where 1 = 1
       [[ and date_day >= {{date_from}} ]]
       [[ and date_day <= {{date_to}} ]]
-      [[ and rep_id = {{owner_id}} ]]
+      [[ and rep_id = any(string_to_array({{owner_id}}, ',')) ]]
   [[ and cast({{segment}} as text) is null ]]
   [[ and cast({{lead_source}} as text) is null ]]
     group by month_start
@@ -31,9 +31,9 @@ deals as (
     select *
     from analytics.fct_deal_forecast
     where 1 = 1
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
-  [[ and owner_id = {{owner_id}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 )
 select
     m.month_start as month,

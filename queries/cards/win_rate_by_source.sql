@@ -14,8 +14,8 @@ from analytics.fct_opportunities
 where is_closed
   [[ and close_date >= {{date_from}} ]]
   [[ and close_date <= {{date_to}} ]]
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
-  [[ and owner_id = {{owner_id}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 group by lead_source
 order by lead_source

@@ -2,8 +2,10 @@ import { useState } from "react";
 import { parameterContract } from "@/api/cards.generated";
 import { SNAPSHOT } from "@/api/client";
 import { useCard } from "@/api/useCard";
-import { SelectBox, inputClass } from "@/components/Field";
+import { inputClass } from "@/components/Field";
+import { MultiSelect } from "@/components/MultiSelect";
 import { cap } from "@/insights/common";
+import { fromParam, toParam } from "@/lib/multiSelect";
 import { DEFAULT_BASIS, type FilterKey } from "@/state/filters";
 
 export const FILTER_LABELS: Record<FilterKey, string> = {
@@ -44,24 +46,21 @@ export function DimensionSelects({
   show,
   values,
   onChange,
-  named = false,
 }: {
   show: FilterKey[];
   values: Partial<Record<FilterKey, string>>;
   onChange: (key: FilterKey, value: string | undefined) => void;
-  /** Give the controls form names (the page filter bar only: one of each on a page). */
-  named?: boolean;
 }) {
   const options = useFilterOptions();
   return show.map((k) => (
-    <SelectBox
+    <MultiSelect
       key={k}
-      name={named ? k : undefined}
       label={FILTER_LABELS[k]}
-      value={values[k] ?? ""}
-      options={[{ value: "", label: "All" }, ...options[k]]}
-      onChange={(v) => onChange(k, v || undefined)}
-      // The static demo holds one filter at a time.
+      options={options[k]}
+      chosen={fromParam(values[k])}
+      onChange={(chosen) => onChange(k, toParam(chosen))}
+      // The static demo holds one filter, with one value, at a time.
+      single={SNAPSHOT}
       disabled={SNAPSHOT && !values[k] && show.some((other) => values[other])}
     />
   ));

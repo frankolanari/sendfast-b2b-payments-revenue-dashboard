@@ -41,6 +41,11 @@ RANK = {"discovery": 1, "qualified": 2, "proposal": 3, "negotiation": 4, "won": 
 AGES = ((30, "0-30 days"), (60, "31-60 days"), (90, "61-90 days"))
 
 
+def matches(value: Any, wanted: str) -> bool:
+    """A filter takes one value or several, comma-separated (owner, 2026-12-02)."""
+    return str(value) in wanted.split(",")
+
+
 def first_on_or_after(days: list[date], day: date) -> date | None:
     """The first of the sorted days that is on or after `day`."""
     i = bisect.bisect_left(days, day)
@@ -151,7 +156,7 @@ class Truth:
     # ── Selections ──
     def select(self, f: dict[str, str]) -> list[dict[str, Any]]:
         keys = [k for k in ("segment", "lead_source", "owner_id") if k in f]
-        return [d for d in self.deals if all(d[k] == f[k] for k in keys)]
+        return [d for d in self.deals if all(matches(d[k], f[k]) for k in keys)]
 
     @staticmethod
     def within(d: date, f: dict[str, str]) -> bool:
@@ -169,7 +174,7 @@ class Truth:
         owner = owner or f.get("owner_id")
         days: dict[date, float] = defaultdict(float)
         for (r, q), (target, _) in self.targets.items():
-            if owner and r != owner:
+            if owner and not matches(r, owner):
                 continue
             day = q
             while day < add_months(q, 3):
@@ -650,7 +655,7 @@ def reps(t: Truth, a: Audit, f: dict) -> None:
     with_target = {
         r: target
         for r in t.reps
-        if (not f.get("owner_id") or r == f["owner_id"])
+        if (not f.get("owner_id") or matches(r, f["owner_id"]))
         and (target := t.target(days, r)) is not None
     }
     sums = {}
@@ -1019,6 +1024,10 @@ def who_filters(t: Truth) -> list[dict[str, str]]:
         {"lead_source": "unknown"},
         {"owner_id": top_rep},
         {"owner_id": story_rep},
+        # Several values in one filter (owner, 2026-12-02).
+        {"segment": "smb,enterprise"},
+        {"lead_source": "partner,paid"},
+        {"owner_id": f"{top_rep},{story_rep}"},
     ]
 
 

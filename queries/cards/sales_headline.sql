@@ -9,9 +9,9 @@ with deals as (
     where close_date is not null
       [[ and close_date >= {{date_from}} ]]
       [[ and close_date <= {{date_to}} ]]
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
-  [[ and owner_id = {{owner_id}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 ),
 sales as (
     select
@@ -34,9 +34,9 @@ rate as (
     where is_closed
       and close_date > as_of_date - interval '12 months'
       and close_date <= as_of_date
-      [[ and segment = {{segment}} ]]
-      [[ and lead_source = {{lead_source}} ]]
-      [[ and owner_id = {{owner_id}} ]]
+      [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+      [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 ),
 target as (
     -- Ratios divide by the unrounded target (nine places removes division noise); cents are
@@ -48,7 +48,7 @@ target as (
     where 1 = 1
       [[ and date_day >= {{date_from}} ]]
       [[ and date_day <= {{date_to}} ]]
-      [[ and rep_id = {{owner_id}} ]]
+      [[ and rep_id = any(string_to_array({{owner_id}}, ',')) ]]
   [[ and cast({{segment}} as text) is null ]]
   [[ and cast({{lead_source}} as text) is null ]]
 )

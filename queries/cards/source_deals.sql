@@ -34,7 +34,7 @@ left join entries as e on o.opportunity_id = e.opportunity_id and o.stage = e.st
 where 1 = 1
   [[ and o.created_date >= {{date_from}} ]]
   [[ and o.created_date <= {{date_to}} ]]
-  [[ and o.segment = {{segment}} ]]
-  [[ and o.lead_source = {{lead_source}} ]]
-  [[ and o.owner_id = {{owner_id}} ]]
+  [[ and o.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and o.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and o.owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 order by o.created_date desc, o.opportunity_id

@@ -10,8 +10,8 @@ with base as (
     from analytics.dim_accounts
     where is_customer and not is_excluded
       and live_date < date_trunc('month', cast({{date_to}} as date)) - interval '11 months'
-      [[ and segment = {{segment}} ]]
-      [[ and lead_source = {{lead_source}} ]]
+      [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 ),
 revenue as (
     select

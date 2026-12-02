@@ -133,16 +133,23 @@ for (const p of PAGES) {
   });
 }
 
-test("filters: one at a time in the static demo, kept in the URL, removable", async ({
+test("filters: one value at a time in the static demo, kept in the URL, removable", async ({
   page,
 }) => {
   const errors = watchConsole(page);
   await page.goto("/pipeline");
   await settled(page);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.locator('select[name="segment"]').selectOption("smb");
+  await page.getByRole("button", { name: /^Segment filter/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /^smb$/i }).click();
   await expect(page).toHaveURL(/segment=smb/);
-  await expect(page.locator('select[name="lead_source"]')).toBeDisabled();
+  // The static demo holds one value at a time: a second one replaces the first.
+  await page.getByRole("menuitemcheckbox", { name: /enterprise/i }).click();
+  await expect(page).toHaveURL(/segment=enterprise(&|$)/);
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: /^Lead source filter/ }),
+  ).toBeDisabled();
   await page.keyboard.press("Escape");
   await settled(page);
   await expect(

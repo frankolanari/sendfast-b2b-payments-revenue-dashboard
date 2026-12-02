@@ -31,7 +31,7 @@ reps as (
     where 1 = 1
       [[ and date_day >= {{date_from}} ]]
       [[ and date_day <= {{date_to}} ]]
-      [[ and rep_id = {{owner_id}} ]]
+      [[ and rep_id = any(string_to_array({{owner_id}}, ',')) ]]
 ),
 target as (
     -- Ratios divide by the unrounded target (nine places removes division noise); cents are

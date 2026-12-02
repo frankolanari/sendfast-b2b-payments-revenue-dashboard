@@ -18,7 +18,7 @@ left join analytics.dim_reps as r on d.owner_id = r.rep_id
 where (d.is_won or d.is_due)
   [[ and d.close_date >= {{date_from}} ]]
   [[ and d.close_date <= {{date_to}} ]]
-  [[ and d.segment = {{segment}} ]]
-  [[ and d.lead_source = {{lead_source}} ]]
-  [[ and d.owner_id = {{owner_id}} ]]
+  [[ and d.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and d.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and d.owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 order by counted_usd desc, d.opportunity_id

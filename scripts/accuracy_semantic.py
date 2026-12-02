@@ -138,16 +138,20 @@ class Layer:
     ) -> list[dict[str, Any]]:
         from metricflow.engine.metricflow_engine import MetricFlowQueryRequest
 
+        # A filter takes one value or several, comma-separated (owner, 2026-12-02).
+        def one_of(value: str) -> str:
+            return "in (" + ", ".join(f"'{v}'" for v in value.split(",")) + ")"
+
         where = []
         for key in ("segment", "lead_source"):
             if key in f:
-                where.append(f"{{{{ Dimension('{model}__{key}') }}}} = '{f[key]}'")
+                where.append(f"{{{{ Dimension('{model}__{key}') }}}} {one_of(f[key])}")
         if "owner_id" in f:
             # Deals and targets join on the rep; account figures on the account's owner.
             owner = "Dimension('account__owner_id')" if model == "account" else "Entity('rep')"
-            where.append(f"{{{{ {owner} }}}} = '{f['owner_id']}'")
+            where.append(f"{{{{ {owner} }}}} {one_of(f['owner_id'])}")
         if "corridor" in f:
-            where.append(f"{{{{ Dimension('account_day__corridor') }}}} = '{f['corridor']}'")
+            where.append(f"{{{{ Dimension('account_day__corridor') }}}} {one_of(f['corridor'])}")
         start, end = (
             datetime.fromisoformat(f[k]) if k in f else None for k in ("date_from", "date_to")
         )

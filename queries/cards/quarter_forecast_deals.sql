@@ -19,7 +19,7 @@ where f.forecast_point = 'today'
   and f.quarter_start = (
       select max(quarter_start) from analytics.fct_quarter_stage_rates where forecast_point = 'today'
   )
-  [[ and f.segment = {{segment}} ]]
-  [[ and f.lead_source = {{lead_source}} ]]
-  [[ and f.owner_id = {{owner_id}} ]]
+  [[ and f.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and f.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and f.owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 order by f.value_usd desc, f.opportunity_id

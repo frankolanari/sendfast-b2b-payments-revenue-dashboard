@@ -237,3 +237,11 @@ target everywhere. No check of a remaining figure was loosened.
 Asked by the owner. The browser check "a chart click never filters the page" counted every button
 in the corridor-by-rail table; it now counts the buttons in the table's rows, since sort buttons
 in the heading don't filter anything. Its intent is unchanged.
+
+## 2026-12-02 · Owner decision: filters take several values (rule 1a)
+
+Asked by the owner: segment, lead source, rep and corridor take several values, with All. Every
+card query now reads a filter as a list; the server checks each value. The browser check for
+filters in the static demo drives the new checklist instead of a drop-down, and now also checks
+that the demo keeps one value at a time. The recalculation and the semantic-layer comparison
+gain multi-value cases (two segments, two lead sources, two reps, two corridors).

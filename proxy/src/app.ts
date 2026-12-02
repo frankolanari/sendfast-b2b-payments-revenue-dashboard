@@ -20,6 +20,9 @@ export interface CardResult {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TEXT_RE = /^[\p{L}\p{N} _.,:&'()/-]{1,120}$/u;
+/** Filters that take several values, comma-separated (owner, 2026-12-02); each is checked. */
+const LIST_PARAMS = new Set(["segment", "lead_source", "owner_id", "corridor"]);
+const MAX_LIST = 100;
 
 /** Validate a request's parameters against the card and the contract. Returns errors, or []. */
 export function checkParameters(
@@ -42,15 +45,23 @@ export function checkParameters(
       (!DATE_RE.test(value) || Number.isNaN(Date.parse(value)))
     ) {
       errors.push(`parameter ${name} must be a date (YYYY-MM-DD)`);
-    } else if (spec.type === "text" && !TEXT_RE.test(value)) {
-      errors.push(
-        `parameter ${name} has characters or a length that isn't allowed`,
-      );
-    } else if (
-      "values" in spec &&
-      !(spec.values as readonly string[]).includes(value)
-    ) {
-      errors.push(`parameter ${name} must be one of ${spec.values.join(", ")}`);
+    } else if (spec.type === "text") {
+      const items = LIST_PARAMS.has(name) ? value.split(",") : [value];
+      if (
+        items.length > MAX_LIST ||
+        !items.every((v) => TEXT_RE.test(v) && !v.includes(","))
+      ) {
+        errors.push(
+          `parameter ${name} has characters or a length that isn't allowed`,
+        );
+      } else if (
+        "values" in spec &&
+        !items.every((v) => (spec.values as readonly string[]).includes(v))
+      ) {
+        errors.push(
+          `parameter ${name} must be one of ${spec.values.join(", ")}`,
+        );
+      }
     }
   }
   return errors;

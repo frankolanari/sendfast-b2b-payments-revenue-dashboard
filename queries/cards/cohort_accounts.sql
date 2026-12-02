@@ -24,6 +24,6 @@ from analytics.fct_cohort_account_months as c
 inner join analytics.dim_accounts as a on c.account_id = a.account_id
 left join analytics.dim_reps as r on a.owner_id = r.rep_id
 where c.months_since_live <= 12
-  [[ and c.segment = {{segment}} ]]
-  [[ and c.lead_source = {{lead_source}} ]]
+  [[ and c.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and c.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 order by c.cohort_quarter, a.name, c.account_id, c.months_since_live

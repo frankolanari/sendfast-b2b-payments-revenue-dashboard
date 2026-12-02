@@ -7,6 +7,7 @@ import {
   useFilterOptions,
 } from "@/components/FilterFields";
 import { PeriodPicker, QuickPeriod } from "@/components/PeriodPicker";
+import { fromParam, summary } from "@/lib/multiSelect";
 import {
   defaultPeriod,
   useFilters,
@@ -52,7 +53,6 @@ export function FilterBar({ show }: { show: FilterKey[] }) {
               onChange={(period) => set({ period })}
             />
             <DimensionSelects
-              named
               show={show}
               values={f}
               onChange={(k, v) => set({ [k]: v })}
@@ -66,7 +66,11 @@ export function FilterBar({ show }: { show: FilterKey[] }) {
         </Popover.Portal>
       </Popover.Root>
       {chosen.map((k) => {
-        const shown = options[k].find((o) => o.value === f[k])?.label ?? f[k];
+        // One chip per filter, naming what is chosen ("Partner, Paid", "Ada + 2 more").
+        const shown = summary(
+          fromParam(f[k]),
+          (v) => options[k].find((o) => o.value === v)?.label ?? v,
+        );
         return (
           <button
             key={`chip-${k}`}

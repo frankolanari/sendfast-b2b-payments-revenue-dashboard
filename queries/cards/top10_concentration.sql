@@ -11,8 +11,8 @@ with per_account as (
     where 1 = 1
       [[ and r.revenue_month >= date_trunc('month', cast({{date_from}} as date)) ]]
       [[ and r.revenue_month <= {{date_to}} ]]
-      [[ and a.segment = {{segment}} ]]
-      [[ and a.owner_id = {{owner_id}} ]]
+      [[ and a.segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and a.owner_id = any(string_to_array({{owner_id}}, ',')) ]]
     group by r.account_id
 ),
 ranked as (

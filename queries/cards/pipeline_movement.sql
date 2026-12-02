@@ -18,9 +18,9 @@ left join (
     select *
     from analytics.fct_pipeline_movement
     where quarter_start = {{quarter_start}}
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
-  [[ and owner_id = {{owner_id}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 ) as m on c.category = m.category
 group by c.category, c.position, c.direction
 order by c.position

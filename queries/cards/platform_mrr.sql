@@ -8,5 +8,5 @@ select coalesce(sum(r.platform_fee_usd), 0) as platform_mrr_usd
 from analytics.fct_revenue_monthly as r
 inner join analytics.dim_accounts as a on r.account_id = a.account_id
 where r.revenue_month = date_trunc('month', cast({{date_to}} as date))
-  [[ and a.segment = {{segment}} ]]
-  [[ and a.lead_source = {{lead_source}} ]]
+  [[ and a.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and a.lead_source = any(string_to_array({{lead_source}}, ',')) ]]

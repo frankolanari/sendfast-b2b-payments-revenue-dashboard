@@ -11,7 +11,7 @@ with target as (
     where 1 = 1
       [[ and date_day >= {{date_from}} ]]
       [[ and date_day <= {{date_to}} ]]
-      [[ and rep_id = {{owner_id}} ]]
+      [[ and rep_id = any(string_to_array({{owner_id}}, ',')) ]]
     group by rep_id, rep_name
 ),
 sales as (

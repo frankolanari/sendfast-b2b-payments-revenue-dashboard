@@ -845,6 +845,14 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: a total is a different kind of thing from its parts; give it its own place above them, never a row among them. Specific: sales velocity.
 **Tags:** #skill
 
+## 2026-12-02 · Stage 7B · Owner: filters take several values
+**Type:** decision
+**What happened:** The owner wanted segment, lead source, rep and corridor to take several values, with All behaving as expected: picking a value leaves All, picking All clears the rest. Each filter is now a checklist with All at the top; ticking every value, or unticking the last, returns to All. The choice travels as one comma list in the URL and to the server, which checks each value against the contract; all 177 filter clauses in the card queries read the list. The chips name what is chosen ("Segment: SMB, Enterprise"). The static demo keeps one value at a time, as the plan says it holds presets only.
+**Surprise:** The first live try returned zero: the server was still running its old copy of the queries until the registry was regenerated. A sum check (SMB + Enterprise = both) caught it at once.
+**Checks:** the recalculation and the semantic-layer comparison now include two segments, two lead sources, two reps and two corridors.
+**Generic vs specific (#skill):** generic: test a multi-value filter by additivity (parts sum to the union) before trusting it. Specific: comma lists through a bound text parameter.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

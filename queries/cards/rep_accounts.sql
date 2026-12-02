@@ -7,7 +7,7 @@ with mine as (
     select *
     from analytics.dim_accounts
     where crm_account_id is not null and not is_excluded
-      [[ and owner_id = {{owner_id}} ]]
+      [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 ),
 revenue as (
     select m.account_id, sum(m.net_revenue_usd) as net_revenue_12m_usd

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from accuracy import MONEY, RATIO, Audit, Truth, day_of, median, rows, share
+from accuracy import MONEY, RATIO, Audit, Truth, day_of, matches, median, rows, share
 from accuracy_revenue import PARTS, Money, month_of
 from sendfast_gen.world import add_months, month_end, opt, stable_id
 
@@ -133,7 +133,8 @@ def risk_cards(lv: Lives, a: Audit, f: dict) -> None:
     here = {
         key: h
         for (key, m), h in lv.health.items()
-        if m == month and all(h["life"][k] == f[k] for k in ("segment", "owner_id") if k in f)
+        if m == month
+        and all(matches(h["life"][k], f[k]) for k in ("segment", "owner_id") if k in f)
     }
     risky = {k: h for k, h in here.items() if h["is_at_risk"]}
     value = sum(h["revenue_at_risk_usd"] for h in risky.values())
@@ -190,7 +191,7 @@ def retention_cards(lv: Lives, a: Audit, f: dict, month: date) -> None:
     chosen = [
         v
         for v in lv.life.values()
-        if all(v[k] == f[k] for k in ("segment", "lead_source") if k in f)
+        if all(matches(v[k], f[k]) for k in ("segment", "lead_source") if k in f)
     ]
     at = {**f, "date_to": str(month_end(month))}
     before = add_months(month, -12)
@@ -247,7 +248,7 @@ def cohorts(lv: Lives, a: Audit, f: dict) -> None:
     for v in lv.life.values():
         if v["live"] is None or v["live"] < t.world.start:
             continue
-        if not all(v[k] == f[k] for k in ("segment", "lead_source") if k in f):
+        if not all(matches(v[k], f[k]) for k in ("segment", "lead_source") if k in f):
             continue
         live = month_of(v["live"])
         cohort = f"{live.year}Q{(live.month - 1) // 3 + 1}"
@@ -506,11 +507,23 @@ def health_and_accounts(t: Truth, a: Audit) -> None:
         date(2026, 10, 1),
     ]
     for month in months:
-        for who in ({}, {"segment": "smb"}, {"segment": "mid_market"}, {"owner_id": owner}):
+        for who in (
+            {},
+            {"segment": "smb"},
+            {"segment": "mid_market"},
+            {"owner_id": owner},
+            {"segment": "smb,mid_market"},
+        ):
             risk_cards(lv, a, {**who, "date_to": str(month_end(month))})
         for who in ({}, {"segment": "smb"}, {"lead_source": "partner"}):
             retention_cards(lv, a, who, month)
-    for who in ({}, {"segment": "smb"}, {"segment": "enterprise"}, {"lead_source": "partner"}):
+    for who in (
+        {},
+        {"segment": "smb"},
+        {"segment": "enterprise"},
+        {"lead_source": "partner"},
+        {"segment": "smb,enterprise"},
+    ):
         cohorts(lv, a, who)
     for rep in sorted(t.reps):
         rep_accounts(lv, a, rep)

@@ -7,8 +7,8 @@ with accounts as (
     select *
     from analytics.fct_cohort_account_months
     where 1 = 1
-      [[ and segment = {{segment}} ]]
-      [[ and lead_source = {{lead_source}} ]]
+      [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 ),
 sizes as (
     select cohort_quarter, count(distinct account_id) as cohort_accounts

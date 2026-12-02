@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from datetime import UTC, date
 from typing import Any
 
-from accuracy import MONEY, RATIO, STAGES, Audit, Truth, day_of, median, rows, share
+from accuracy import MONEY, RATIO, STAGES, Audit, Truth, day_of, matches, median, rows, share
 from sendfast_gen.world import add_months, opt
 
 PARTS = ("platform_fee", "usage_fee", "fx_margin", "true_up")
@@ -66,7 +66,7 @@ class Money:
             self.daily[(account, day, corridor, rail)][d.dispute_type] += 1
 
     def matches(self, account: int, f: dict, keys: tuple[str, ...]) -> bool:
-        return all(self.account[account][k] == f[k] for k in keys if k in f)
+        return all(matches(self.account[account][k], f[k]) for k in keys if k in f)
 
     def revenue_rows(self, f: dict, keys: tuple[str, ...]):
         start = month_of(date.fromisoformat(f["date_from"])) if f.get("date_from") else date.min
@@ -83,7 +83,7 @@ class Money:
             for key, v in self.daily.items()
             if Truth.within(key[1], f)
             and self.matches(key[0], f, keys)
-            and ("corridor" not in f or key[2] == f["corridor"])
+            and ("corridor" not in f or matches(key[2], f["corridor"]))
         ]
 
 
@@ -366,7 +366,7 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
             x
             for x in leads.rows
             if Truth.within(x["created"], f)
-            and all(x[owner_key if k == "owner_id" else k] == f[k] for k in keys if k in f)
+            and all(matches(x[owner_key if k == "owner_id" else k], f[k]) for k in keys if k in f)
         ]
 
     funnel_leads = chosen("account_owner")
@@ -509,7 +509,11 @@ def lead_cards(t: Truth, leads: Leads, a: Audit, f: dict) -> None:
     keys = [k for k in ("segment", "lead_source", "owner_id") if k in f]
     per = defaultdict(list)
     for stage, entered, stayed, deal in leads.stays:
-        if stage in STAGES and Truth.within(entered, f) and all(deal[k] == f[k] for k in keys):
+        if (
+            stage in STAGES
+            and Truth.within(entered, f)
+            and all(matches(deal[k], f[k]) for k in keys)
+        ):
             per[stage].append(stayed)
     got_rows = {r["stage"]: r for r in rows(c, f)}
     a.eq(c, "stages", f, sorted(per), sorted(got_rows))
@@ -549,9 +553,22 @@ def revenue_and_payments(t: Truth, a: Audit, periods: list[dict[str, str]]) -> N
         {"segment": "enterprise"},
         {"lead_source": "partner"},
         {"lead_source": "unknown"},
+        {"segment": "smb,enterprise"},
     ]
-    payment_filters = [{}, {"segment": "mid_market"}, {"owner_id": owner}, {"corridor": "USD-NGN"}]
-    deal_filters = [{}, {"segment": "smb"}, {"lead_source": "partner"}, {"owner_id": owner}]
+    payment_filters = [
+        {},
+        {"segment": "mid_market"},
+        {"owner_id": owner},
+        {"corridor": "USD-NGN"},
+        {"corridor": "USD-NGN,GBP-KES"},
+    ]
+    deal_filters = [
+        {},
+        {"segment": "smb"},
+        {"lead_source": "partner"},
+        {"owner_id": owner},
+        {"lead_source": "partner,paid"},
+    ]
     for period in periods:
         for who in [*money_filters, {"owner_id": owner}]:
             f = {**period, **who}

@@ -1,3 +1,4 @@
+import { fromParam } from "@/lib/multiSelect";
 import { useState } from "react";
 import type { CardSlug } from "@/api/cards.generated";
 import { useCard, type Row } from "@/api/useCard";
@@ -97,8 +98,8 @@ export function RiskPage() {
   );
   const disputeI = disputeFigures(disputes.query.data ?? []);
 
-  // Failure lines: one value per corridor per month. One corridor is drawn in the accent (the
-  // filtered one, or the one with the spike); the others stay grey context.
+  // Failure lines: one value per corridor per month. The filtered corridors (or, with none chosen,
+  // the one with the spike) are drawn in the accent; the others stay grey context.
   const months = new Map<string, Row>();
   for (const r of corridors.query.data ?? []) {
     const key = String(r.month);
@@ -106,14 +107,20 @@ export function RiskPage() {
     row[String(r.corridor)] = num(r.failure_rate);
     months.set(key, row);
   }
-  const focus = corridors.f.corridor ?? corridorI.corridor;
+  const chosen = fromParam(corridors.f.corridor);
+  const focus = chosen.length
+    ? chosen
+    : corridorI.corridor
+      ? [String(corridorI.corridor)]
+      : [];
+  const lit = (c: string) => focus.includes(c);
   const names = [
     ...new Set((corridors.query.data ?? []).map((r) => String(r.corridor))),
-  ].sort((a, b) => Number(a === focus) - Number(b === focus));
+  ].sort((a, b) => Number(lit(a)) - Number(lit(b)));
   const series = names.map((c) => ({
     key: c,
     label: c,
-    color: c === focus ? "var(--brand-accent)" : "var(--chart-neutral-bar)",
+    color: lit(c) ? "var(--brand-accent)" : "var(--chart-neutral-bar)",
   }));
 
   return (
@@ -399,7 +406,7 @@ export function RiskPage() {
           <ChartCard
             name="Failure rate by corridor"
             insight={<Figures items={corridorI.figures} />}
-            note={`Failed share of all payments per month, ${periodOf(corridors.f).inline}. ${focus ? `${focus} in orange; ` : ""}hover for the others.`}
+            note={`Failed share of all payments per month, ${periodOf(corridors.f).inline}. ${focus.length ? `${focus.join(", ")} in orange; ` : ""}hover for the others.`}
             query={corridors.query}
             {...own(
               "failure_rate_by_corridor",
