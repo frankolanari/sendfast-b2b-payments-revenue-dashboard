@@ -140,8 +140,6 @@ export const tokens = {
   radius: "0.625rem",
 } as const;
 
-export const DEFAULT_THEME: Mode = "dark"; // owner, 2026-11-25: design dark-first
-
 /** CSS variables for one mode: shadcn/ui names, Tailwind theme names and chart-kit names. */
 export function cssVariables(mode: Mode): Record<string, string> {
   const c = tokens.color;

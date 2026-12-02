@@ -1,8 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Moon, Sun } from "lucide-react";
-import { useState, type MouseEvent } from "react";
-import { applyTheme, saveTheme, storedTheme } from "@/design/theme";
-import type { Mode } from "@/design/tokens";
+import type { MouseEvent } from "react";
 import { AccountPage } from "@/pages/AccountPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { PipelinePage } from "@/pages/PipelinePage";
@@ -32,30 +29,6 @@ const PAGES = [
   },
   { path: "/accounts", label: "Account 360", title: "Account 360" },
 ] as const;
-
-function ThemeToggle() {
-  const [mode, setMode] = useState<Mode>(storedTheme);
-  const next: Mode = mode === "dark" ? "light" : "dark";
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        applyTheme(next);
-        saveTheme(next);
-        setMode(next);
-      }}
-      aria-label={`Switch to ${next} mode`}
-      title={`Switch to ${next} mode`}
-      className="grid size-9 place-items-center rounded-lg text-ink-secondary transition-colors hover:bg-foreground/10 hover:text-foreground"
-    >
-      {mode === "dark" ? (
-        <Sun className="size-4" />
-      ) : (
-        <Moon className="size-4" />
-      )}
-    </button>
-  );
-}
 
 function NavLink({
   path,
@@ -113,10 +86,6 @@ export function App() {
               />
             ))}
           </nav>
-          <span className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground">
-            Synthetic data
-          </span>
-          <ThemeToggle />
         </header>
 
         <main id="main" className="mx-auto max-w-6xl px-4 pb-16 pt-8">

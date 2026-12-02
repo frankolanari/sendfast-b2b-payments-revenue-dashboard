@@ -853,6 +853,11 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: test a multi-value filter by additivity (parts sum to the union) before trusting it. Specific: comma lists through a bound text parameter.
 **Tags:** #skill
 
+## 2026-12-02 · Stage 7B · Owner: dark only, no synthetic-data tag
+**Type:** decision
+**What happened:** The owner set the dashboard to dark mode only and removed the "Synthetic data" tag from the header as not needed. The theme switch and the remembered choice are gone; the page is dark from its first byte (the HTML says so, so there is no light flash), whatever the viewer's system setting. The light palette stays defined in the design tokens, unused. A SendFast logo is to come from the owner.
+**Tags:** decision
+
 ---
 
 ## Owner notes
