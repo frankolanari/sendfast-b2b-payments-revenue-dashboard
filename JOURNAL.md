@@ -863,6 +863,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **What happened:** The owner supplied the SendFast wordmark (light text with three orange chevrons, on transparency) to replace the "SendFast" text in the header. It sits at 24px high, links to the first page and reads "SendFast" to screen readers. The file came from the owner's Downloads (sendfast-logo-light-text.png); the dark-text version wasn't needed, as the dashboard is dark only. The tab icon is the logo's three chevrons cut from the same file onto a square (the full wordmark is too wide to read at 16 to 32 pixels), with an Apple touch icon for home screens.
 **Tags:** decision
 
+## 2026-12-02 · Stage 7B · CI failed the 2-second query limit; the cause was JIT
+**Type:** surprise
+**What happened:** The pull request's `dashboard` job failed: the rep scorecard took 2.01 s in CI against the 2 s limit. It was 1.58 s on the local machine, which I had flagged as the query to watch, and I was ready to guess that the query was just heavy. The plan showed otherwise: 1,079 ms of 1,103 ms was Postgres compiling the query just in time (JIT), for a query that runs in 8 ms without it. The compile time varies with the machine, which is why CI tipped over. Fixed at the root, not by touching the limit: the dashboard's database connection now sets `jit=off`, with a test. The slowest of 126 queries is now 0.05 s.
+**Why it matters:** The limit worked as intended, and the shortcut (raise it, or trim the query) would have hidden a cost every card was paying.
+**Generic vs specific (#skill):** generic: when a short query is slow, read the plan's JIT line before tuning the SQL; for a dashboard of short queries, turn JIT off at the connection. Specific: Postgres 14+ defaults.
+**Tags:** #skill
+
 ---
 
 ## Owner notes

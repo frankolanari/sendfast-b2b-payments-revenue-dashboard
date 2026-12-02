@@ -9,7 +9,9 @@ function need(env: Env, name: string): string {
   return value;
 }
 
-const OPTIONS = "-c timezone=UTC -c statement_timeout=30000";
+// jit=off: dashboard queries are short, and compiling them just in time cost about a second each
+// (the rep scorecard: 1.1 s with it, 8 ms without).
+const OPTIONS = "-c timezone=UTC -c statement_timeout=30000 -c jit=off";
 
 function connection(env: Env, role: "BI_READER") {
   return {
