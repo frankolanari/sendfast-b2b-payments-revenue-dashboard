@@ -236,6 +236,14 @@ def cohorts(lv: Lives, a: Audit, f: dict) -> None:
     m, t = lv.m, lv.m.t
     cells: dict[tuple[str, int], list] = defaultdict(list)
     sizes: Counter = Counter()
+    # The list behind the grid (owner, 2026-12-02): (account, month) -> how it stood then.
+    listed: dict[tuple[str, int], tuple] = {}
+    if not hasattr(lv, "pay_days"):
+        days: dict[int, list[date]] = defaultdict(list)
+        for (account, day, _, _), cell in m.daily.items():
+            if cell.get("succeeded"):
+                days[account].append(day)
+        lv.pay_days = {k: sorted(v) for k, v in days.items()}
     for v in lv.life.values():
         if v["live"] is None or v["live"] < t.world.start:
             continue
@@ -246,12 +254,28 @@ def cohorts(lv: Lives, a: Audit, f: dict) -> None:
         sizes[cohort] += 1
         base = m.revenue.get((v["world_id"], add_months(live, 1)), {}).get("net", 0.0)
         has_base = add_months(live, 1) <= month_of(t.as_of)
-        month, k = live, 0
+        month, k, so_far = live, 0, 0
+        paid_days = lv.pay_days.get(v["world_id"], [])
         while month <= month_of(t.as_of):
             paid = lv.monthly.get((v["world_id"], month), {}).get("succeeded", 0)
             active = paid > 0 and (v["end"] is None or v["end"] >= month)
             net = m.revenue.get((v["world_id"], month), {}).get("net", 0.0)
             cells[(cohort, k)].append((active, net, base if has_base else None))
+            if k <= 12:
+                so_far += active
+                month_end = add_months(month, 1) - timedelta(days=1)
+                last = max((d for d in paid_days if d <= month_end), default=None)
+                if active:
+                    status = "active"
+                elif v["end"] is not None and v["end"] < month:
+                    status = "contract_ended"
+                else:
+                    status = "quiet" if last else "not_started"
+                listed[(v["key"], k)] = (
+                    cohort, status, str(last), round(net, 2),
+                    round(base, 2) if has_base else None, so_far,
+                    v["churn_type"], str(v["churn_date"]), str(v["live"]),
+                )  # fmt: skip
             month, k = add_months(month, 1), k + 1
     c = "cohort_retention_grid"
     complete = {
@@ -273,6 +297,23 @@ def cohorts(lv: Lives, a: Audit, f: dict) -> None:
         a.eq(c, "net_revenue_usd", at, net, r.get("net_revenue_usd"), MONEY)
         a.eq(c, "revenue_to_date_usd", at, to_date[key[0]], r.get("revenue_to_date_usd"), MONEY)
         a.eq(c, "nrr", at, share(net, sum(bases)) if bases else None, r.get("nrr"), RATIO)
+        a.eq(c, "inactive_accounts", at, len(group) - active, r.get("inactive_accounts"))
+        base_sum = sum(bases) if bases else None
+        a.eq(c, "base_revenue_usd", at, base_sum, r.get("base_revenue_usd"), MONEY)
+    c = "cohort_accounts"
+    day = lambda x: None if x is None else str(x)[:10]  # noqa: E731
+    shown = {
+        (str(r["account_id"]), r["months_since_live"]): (
+            r["cohort_quarter"], r["month_status"], str(day(r["last_payment_date"])),
+            None if r["net_revenue_usd"] is None else round(r["net_revenue_usd"], 2),
+            None if r["base_revenue_usd"] is None else round(r["base_revenue_usd"], 2),
+            r["active_months_to_date"], r["churn_type"], str(day(r["churn_date"])),
+            str(day(r["live_date"])),
+        )
+        for r in rows(c, f)
+    }  # fmt: skip
+    a.eq(c, "rows", f, sorted(listed), sorted(shown))
+    a.eq(c, "rows that differ", f, 0, sum(listed[k] != shown.get(k) for k in listed))
     if f:
         return
     c = "cohort_logo_retention"

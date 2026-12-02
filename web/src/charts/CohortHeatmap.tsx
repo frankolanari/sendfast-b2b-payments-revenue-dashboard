@@ -14,7 +14,9 @@ interface Active {
 /**
  * Cohort x period heatmap as a real table (screen readers get rows, columns and values).
  * Magnitude is one hue, so it works in light and dark mode. Hovering or focusing a cell shows
- * its details; click pins it; arrow keys move between cells; Escape closes.
+ * its details; arrow keys move between cells; Escape closes. With onSelect, a click or Enter on a
+ * cell opens what is behind it, and a cohort's name opens the whole cohort (owner, 2026-12-02);
+ * without it, a click pins the details.
  */
 export function CohortHeatmap({
   rows,
@@ -26,6 +28,8 @@ export function CohortHeatmap({
   highlight,
   periodLabel = (p) => String(p),
   details,
+  onSelect,
+  onSelectCohort,
 }: {
   rows: Row[];
   cohort: string;
@@ -41,6 +45,10 @@ export function CohortHeatmap({
     note: string;
     rows: TooltipRow[];
   };
+  /** Open what is behind a cell. */
+  onSelect?: (row: Row) => void;
+  /** Open a whole cohort (its row). */
+  onSelectCohort?: (cohort: string) => void;
 }) {
   const cohorts = [...new Set(rows.map((r) => String(r[cohort])))].sort();
   const periods = [...new Set(rows.map((r) => toNumber(r[period]) ?? 0))].sort(
@@ -76,6 +84,12 @@ export function CohortHeatmap({
 
   const onKey = (e: KeyboardEvent<HTMLElement>, ci: number, pi: number) => {
     if (e.key === "Escape") return setPinned(null);
+    if (onSelect && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      const row = cells.get(`${cohorts[ci]}|${periods[pi]}`);
+      if (row) onSelect(row);
+      return;
+    }
     const step: Record<string, [number, number]> = {
       ArrowUp: [-1, 0],
       ArrowDown: [1, 0],
@@ -129,7 +143,18 @@ export function CohortHeatmap({
                   scope="row"
                   className="whitespace-nowrap px-2 py-1 text-left font-medium"
                 >
-                  {c}
+                  {onSelectCohort ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectCohort(c)}
+                      aria-label={`${c}: list its accounts month by month`}
+                      className="min-h-6 underline decoration-border underline-offset-4 hover:decoration-foreground"
+                    >
+                      {c}
+                    </button>
+                  ) : (
+                    c
+                  )}
                 </th>
                 {periods.map((p, pi) => {
                   const key = `${c}|${p}`;
@@ -157,6 +182,7 @@ export function CohortHeatmap({
                       }}
                       onBlur={() => setHover(null)}
                       onClick={(e) => {
+                        if (onSelect && row) return onSelect(row);
                         const at = locate(e.currentTarget, c, p);
                         setPinned((old) =>
                           old?.cohort === c && old.period === p ? null : at,

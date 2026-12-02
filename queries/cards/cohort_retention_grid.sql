@@ -20,8 +20,11 @@ select
     a.months_since_live,
     s.cohort_accounts,
     count(*) filter (where a.is_active) as active_accounts,
+    count(*) filter (where not a.is_active) as inactive_accounts,
     count(*) filter (where a.is_active) * 1.0 / s.cohort_accounts as logo_retention,
     sum(a.net_revenue_usd) as net_revenue_usd,
+    -- NRR's base: the same accounts' revenue in month 1.
+    sum(a.base_revenue_usd) as base_revenue_usd,
     sum(sum(a.net_revenue_usd)) over (partition by a.cohort_quarter order by a.months_since_live) as revenue_to_date_usd,
     sum(a.net_revenue_usd) / nullif(sum(a.base_revenue_usd), 0) as nrr
 from accounts as a

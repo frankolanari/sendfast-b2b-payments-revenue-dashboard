@@ -37,8 +37,8 @@ const PAGES = [
     name: "revenue",
     charts: [
       "Monthly net revenue",
-      "Revenue bridge",
       "Cohort retention",
+      "Revenue bridge",
       "Churn by activation speed",
       "First-year revenue by lead source",
     ],
@@ -827,4 +827,36 @@ test("source performance follows won deals on to transacting", async ({
   await expect(
     list.getByRole("table").locator("tbody tr").first(),
   ).toContainText("Won · not yet transacting");
+});
+
+test("a cohort square lists its accounts as they stood that month, and a quarter lists each month", async ({
+  page,
+}) => {
+  await page.goto("/revenue");
+  await settled(page);
+  const grid = page.getByRole("table", {
+    name: /Logo retention by go-live quarter/,
+  });
+  await grid.getByRole("row").nth(3).getByRole("cell").nth(3).click();
+  const cell = page.getByRole("dialog");
+  await expect(cell).toContainText(
+    /\d+ of \d+ accounts active = \d+% logo retention/,
+  );
+  const inactive = cell.getByRole("button", { name: /^Not active \d+/ });
+  const shown = Number(/\d+/.exec((await inactive.textContent()) ?? "")![0]);
+  await inactive.click();
+  await expect(cell.getByRole("table").locator("tbody tr")).toHaveCount(shown);
+  await cell.getByRole("button", { name: "Close", exact: true }).click();
+
+  await grid
+    .getByRole("button", { name: /list its accounts month by month/ })
+    .first()
+    .click();
+  const whole = page.getByRole("dialog");
+  await expect(
+    whole.getByRole("button", { name: "Active now", exact: true }),
+  ).toBeVisible();
+  await expect(
+    whole.getByRole("table").getByRole("img").first(),
+  ).toHaveAttribute("aria-label", /M0 /);
 });

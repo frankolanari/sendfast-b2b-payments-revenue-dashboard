@@ -1,7 +1,9 @@
+import { useState } from "react";
 import type { CardSlug } from "@/api/cards.generated";
 import type { Row } from "@/api/useCard";
 import { BarBreakdown } from "@/charts/BarBreakdown";
 import { ChartCard, Figures } from "@/charts/ChartCard";
+import { CohortCellAccounts, CohortHistory } from "@/charts/CohortAccounts";
 import { CohortHeatmap } from "@/charts/CohortHeatmap";
 import { KpiTile } from "@/charts/KpiTile";
 import { Waterfall } from "@/charts/Waterfall";
@@ -77,6 +79,9 @@ export function RevenuePage() {
   const byMonth = useChartCard("revenue_by_month", "monthly");
   const bridge = useChartCard("revenue_bridge_period", "bridge");
   const cohorts = useChartCard("cohort_retention_grid", "cohorts");
+  /** The square, or the whole cohort, whose accounts are listed. */
+  const [cell, setCell] = useState<Row | null>(null);
+  const [cohort, setCohort] = useState<string | null>(null);
   const churn = useChartCard("churn_by_activation_speed", "activation");
   const activation = useChartCard("activation_days", "activation_days");
   const firstYear = useChartCard("revenue_first_12m_by_source", "first_year");
@@ -243,29 +248,9 @@ export function RevenuePage() {
 
       <section className="mt-4">
         <ChartCard
-          name="Revenue bridge"
-          insight={<Figures items={bridgeI.figures} />}
-          note={`How monthly net revenue moved, ${bridgePeriod.toLowerCase()}: the month before the period, the moves during it, and its last month${bridge.f.period === "all" ? " (the bridge needs a date range: showing the last 12 months)" : ""} · whole months`}
-          query={bridge.query}
-          {...own("revenue_bridge_period", "bridge", "Revenue bridge", bridge)}
-        >
-          <Waterfall
-            rows={bridge.query.data ?? []}
-            step="step"
-            value="amount_usd"
-            label={(s) => BRIDGE_LABEL[s] ?? cap(s)}
-            totals={["start", "end"]}
-            format={(v) => currency(v)}
-            ariaLabel="Revenue bridge: start, new, expansion, contraction, churn, end"
-          />
-        </ChartCard>
-      </section>
-
-      <section className="mt-4">
-        <ChartCard
           name="Cohort retention"
           insight={<Figures items={cohortI.figures} />}
-          note="Share of each go-live quarter's accounts still active, by months since go-live. Hover a cell for accounts and revenue."
+          note="Share of each go-live quarter's accounts still active, by months since go-live. Hover a square for accounts and revenue; choose it to list its accounts, or choose a quarter to see each account month by month."
           query={cohorts.query}
           {...own(
             "cohort_retention_grid",
@@ -288,9 +273,46 @@ export function RevenuePage() {
             periodLabel={(m) => `M${m}`}
             caption="Logo retention by go-live quarter and months since go-live"
             details={cohortDetails}
+            onSelect={setCell}
+            onSelectCohort={setCohort}
           />
         </ChartCard>
       </section>
+
+      <section className="mt-4">
+        <ChartCard
+          name="Revenue bridge"
+          insight={<Figures items={bridgeI.figures} />}
+          note={`How monthly net revenue moved, ${bridgePeriod.toLowerCase()}: the month before the period, the moves during it, and its last month${bridge.f.period === "all" ? " (the bridge needs a date range: showing the last 12 months)" : ""} · whole months`}
+          query={bridge.query}
+          {...own("revenue_bridge_period", "bridge", "Revenue bridge", bridge)}
+        >
+          <Waterfall
+            rows={bridge.query.data ?? []}
+            step="step"
+            value="amount_usd"
+            label={(s) => BRIDGE_LABEL[s] ?? cap(s)}
+            totals={["start", "end"]}
+            format={(v) => currency(v)}
+            ariaLabel="Revenue bridge: start, new, expansion, contraction, churn, end"
+          />
+        </ChartCard>
+      </section>
+
+      {cell && (
+        <CohortCellAccounts
+          cell={cell}
+          params={cardParams("cohort_accounts", cohorts.f)}
+          onClose={() => setCell(null)}
+        />
+      )}
+      {cohort && (
+        <CohortHistory
+          cohort={cohort}
+          params={cardParams("cohort_accounts", cohorts.f)}
+          onClose={() => setCohort(null)}
+        />
+      )}
 
       <section className="mt-4 grid gap-4 lg:grid-cols-2">
         <ChartCard

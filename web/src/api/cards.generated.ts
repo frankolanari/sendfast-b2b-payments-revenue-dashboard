@@ -193,6 +193,16 @@ export const cards = {
     ],
     "required": []
   },
+  "cohort_accounts": {
+    "name": "Cohort accounts",
+    "collection": "Revenue",
+    "display": "table",
+    "params": [
+      "segment",
+      "lead_source"
+    ],
+    "required": []
+  },
   "cohort_logo_retention": {
     "name": "Logo retention by go-live cohort",
     "collection": "Revenue",

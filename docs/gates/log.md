@@ -205,3 +205,9 @@ performance. Two unit tests of the funnel lists change with the behaviour they d
 list now opens on "Not yet transacting" with "All won" beside it (was one "Won" list), and a won
 lead's status reads "Transacting" or "Not yet transacting" (was "Won"). New checks are added for
 every new figure; no tolerance or expected value changed.
+
+## 2026-12-02 · Owner decision: cohort retention before the revenue bridge (rule 1a)
+
+The owner moved Cohort retention up to follow Monthly net revenue, swapping places with Revenue
+bridge. The browser check that lists the Revenue page's cards in order changes with it; nothing
+else in it changes.

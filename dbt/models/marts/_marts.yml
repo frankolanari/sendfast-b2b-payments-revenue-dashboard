@@ -366,6 +366,11 @@ models:
         data_tests: [not_null]
       - name: months_since_live
         data_tests: [not_null]
+      - name: month_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                { values: [active, quiet, contract_ended, not_started] }
 
   - name: fct_lead_journeys
     description: One row per lead, followed through to its deal (lead -> opportunity -> won).

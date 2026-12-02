@@ -818,6 +818,13 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: end a sales funnel at first value delivered, not at the signature, and give each step its time on the same cohort. Specific: CRM accounts tied to a payments ledger.
 **Tags:** #skill
 
+## 2026-12-02 · Stage 7B · Owner: open a cohort into its accounts
+**Type:** decision
+**What happened:** The owner wanted to press into the cohort retention grid and see the accounts behind it, with whether each was active, its last active date "at the time of that cohort", and an All / Active / Not active filter. The assistant proposed the layout and the owner approved it. Choosing a square now lists the cohort's accounts as they stood in that month since go-live: status then (active, quiet with no payment that month, contract ended, or no payment yet; the same rule the grid counts), last payment by the month's end, revenue that month against month 1, months active so far, and status now. The heading is the square's working (31 of 35 accounts active = 89% logo retention, with the NRR sum), and the filter counts match the square. Choosing a quarter's name lists every account with a strip of its months since go-live, filled when active, filtered by status now. The statuses, last payment and running count are mart columns; the list is recalculated row by row from the generator's payments.
+**Options considered / pushback:** Status as of today only: rejected, as the owner asked for the status at the time, and the two side by side show accounts that went quiet and came back.
+**Generic vs specific (#skill):** generic: every cell of an aggregate grid should open into its records as they stood at that cell's moment, headed by the cell's own sum. Specific: go-live cohorts and monthly activity.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
