@@ -27,3 +27,5 @@ web/public/snapshot/
 web/dist-snapshot/
 # Generated server SQL (scripts/export_card_registry.py)
 proxy/src/sql.generated.ts
+# The skill's files are read by an agent: compact tables, not padded ones.
+skill/
