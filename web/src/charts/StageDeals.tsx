@@ -21,6 +21,7 @@ import {
   type StageRow,
   type StageView,
 } from "@/lib/funnelDeals";
+import { Bone, Skeleton, TableBones } from "@/components/Skeleton";
 import { downloadCsv } from "./ChartCard";
 
 type Direction = "asc" | "desc";
@@ -156,9 +157,11 @@ function RecordList<View extends string>({
               </div>
             )}
             <p role="status" className="ml-auto text-sm text-muted-foreground">
-              {q.isPending
-                ? "Loading…"
-                : `${count(rows.length)} ${rows.length === 1 ? "record" : "records"}`}
+              {q.isPending ? (
+                <Bone className="h-4 w-24" />
+              ) : (
+                `${count(rows.length)} ${rows.length === 1 ? "record" : "records"}`
+              )}
             </p>
           </div>
 
@@ -168,7 +171,11 @@ function RecordList<View extends string>({
             role="region"
             aria-label={`${title}: list`}
           >
-            {q.isError ? (
+            {q.isPending ? (
+              <Skeleton className="p-3">
+                <TableBones rows={7} columns={6} />
+              </Skeleton>
+            ) : q.isError ? (
               <p className="py-16 text-center text-sm text-destructive">
                 {q.error instanceof Error
                   ? q.error.message

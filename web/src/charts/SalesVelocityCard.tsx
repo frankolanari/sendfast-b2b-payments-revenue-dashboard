@@ -44,6 +44,7 @@ export function SalesVelocityCard() {
   return (
     <ChartCard
       name="Sales velocity"
+      skeleton="table"
       insight={<Figures items={figures.figures} />}
       note={`Open deals today × average won deal × win rate ÷ median sales cycle. The last three come from deals closed ${rested}. Group figures don't add up to the total.`}
       query={velocity.query}

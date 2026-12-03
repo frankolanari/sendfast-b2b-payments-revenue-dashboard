@@ -931,3 +931,52 @@ test("tables sort by any column, and velocity shows all deals above its groups",
     velocity.getByRole("columnheader", { name: /Win rate/ }),
   ).toHaveAttribute("aria-sort", "descending");
 });
+
+test("while data loads, cards and lists show the shape of what is coming (owner, 2026-12-03)", async ({
+  page,
+}) => {
+  // Hold every card's data back, so the loading state can be seen.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/snapshot/*.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/team");
+  const loading = page.getByRole("status", { name: "Loading" });
+  await expect(loading.first()).toBeVisible();
+  // The card's frame is already there, with a table-shaped placeholder in it.
+  const card = page.locator("section", {
+    has: page.getByRole("heading", { name: "Rep scorecard", exact: true }),
+  });
+  await expect(card.getByRole("status", { name: "Loading" })).toBeVisible();
+  release();
+  await settled(page);
+  await expect(loading).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Rep scorecard table" }),
+  ).toBeVisible();
+});
+
+test("a list window shows a table-shaped placeholder until its rows arrive", async ({
+  page,
+}) => {
+  await page.goto("/revenue");
+  await settled(page);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/snapshot/cohort_accounts.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const grid = page.getByRole("table", {
+    name: /Logo retention by go-live quarter/,
+  });
+  await grid.getByRole("row").nth(3).getByRole("cell").nth(3).click();
+  const window = page.getByRole("dialog");
+  await expect(window.getByRole("status", { name: "Loading" })).toBeVisible();
+  await expect(window.getByRole("table")).toHaveCount(0);
+  release();
+  await expect(window.getByRole("status", { name: "Loading" })).toHaveCount(0);
+  await expect(window.getByRole("table")).toBeVisible();
+});

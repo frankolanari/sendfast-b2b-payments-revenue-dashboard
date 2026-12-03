@@ -3,6 +3,7 @@ import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import type { useCard } from "@/api/useCard";
 import { InWindow } from "@/components/FocusCard";
+import { Skeleton, TableBones } from "@/components/Skeleton";
 
 /** A window for the records behind a figure, headed by the sum they make. */
 export function ListDialog({
@@ -44,9 +45,9 @@ export function ListDialog({
             </Dialog.Close>
           </div>
           {query.isPending ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              Loading…
-            </p>
+            <Skeleton className="py-2">
+              <TableBones rows={7} columns={5} />
+            </Skeleton>
           ) : query.isError ? (
             <p className="py-16 text-center text-sm text-destructive">
               {query.error instanceof Error

@@ -198,6 +198,7 @@ export function OverviewPage() {
       <Section title="Quarter-end forecast">
         <ChartCard
           name="Quarter-end forecast"
+          skeleton="table"
           insight={quarterHeadline(quarter.query.data ?? [])}
           note="What this quarter is expected to close by its last day, as of today. Unlike the weighted forecast, each open deal counts at its chance of winning within the quarter, and wins from deals not yet in the pipeline are expected. The period doesn't change this; the filters do."
           query={quarter.query}
@@ -255,6 +256,7 @@ export function OverviewPage() {
       <Section title="Forecast composition">
         <ChartCard
           name="What makes up the weighted forecast"
+          skeleton="table"
           insight={compositionHeadline(composition.query.data ?? [])}
           note={`Deals with a close date in the period (${period(composition.f).inline}): those won, and those still open and on time. Choose a part to list its deals. Commit and Best case aren't shown: the CRM data has no forecast category.`}
           query={composition.query}
@@ -277,6 +279,7 @@ export function OverviewPage() {
         </ChartCard>
         <ChartCard
           name="Forecast accuracy"
+          skeleton="table"
           insight={
             methodFinding(accuracy.query.data?.[0]) ??
             trackRecordFinding(accuracy.query.data?.[0])

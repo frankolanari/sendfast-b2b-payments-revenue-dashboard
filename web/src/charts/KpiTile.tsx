@@ -1,5 +1,6 @@
 import type { CardSlug } from "@/api/cards.generated";
 import { useCard } from "@/api/useCard";
+import { Skeleton, Bone } from "@/components/Skeleton";
 import type { CardParams } from "@/api/client";
 
 /** One headline number (no chart): label, value, and what period it covers. */
@@ -33,10 +34,9 @@ export function KpiTile({
       {/* No tabular-nums: Cal Sans makes the decimal point full-width under it. */}
       <div className="mt-3 font-display text-4xl tracking-tight">
         {q.isPending ? (
-          <span
-            className="inline-block h-9 w-28 animate-pulse rounded-md bg-muted"
-            aria-label="Loading"
-          />
+          <Skeleton>
+            <Bone className="h-9 w-28" />
+          </Skeleton>
         ) : q.isError ? (
           <span className="text-base text-destructive">Couldn't load</span>
         ) : (

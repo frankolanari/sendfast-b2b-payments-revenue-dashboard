@@ -877,6 +877,12 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: run the browser tests on the CI dataset too (download its snapshot artifact), and never let a test name a specific record. Specific: small-data empty-state messages.
 **Tags:** #skill
 
+## 2026-12-03 · Stage 7B · Owner: skeleton loading
+**Type:** decision
+**What happened:** The owner asked that anything still loading show the shape of what is coming, with a soft light moving across it (a skeleton loader), including inside lists such as the cohort accounts. Cards used to show one generic pulsing block and the list windows plain "Loading…" text. Now one shared placeholder serves every card, number tile, the rep window, every list window, the account-health list and the funnel and source lists: bars for chart cards, rows for table cards, a number and a line for tiles. It is announced once as "Loading", the shapes are decoration, the colours are design tokens, and motion stops for anyone who asks their system for none. Two browser tests hold the data back and check the placeholders for a page of cards and for a list window.
+**Why it matters:** Data is fast, so this rarely shows; when it does, the page keeps its shape and nothing jumps when the data arrives.
+**Tags:** decision
+
 ---
 
 ## Owner notes

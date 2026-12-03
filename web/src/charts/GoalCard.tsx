@@ -5,6 +5,7 @@ import type { Row } from "@/api/useCard";
 import { NotchedBar } from "@/charts/NotchedBar";
 import { TargetColumns } from "@/charts/TargetColumns";
 import { FocusCard } from "@/components/FocusCard";
+import { Bone, Skeleton } from "@/components/Skeleton";
 import { currency } from "@/lib/format";
 
 export interface Goal {
@@ -74,11 +75,11 @@ export function GoalCard({
           </header>
           <div className="flex flex-1 flex-col px-5 py-5">
             {query.isPending ? (
-              <div
-                className="h-20 animate-pulse rounded-lg bg-muted/60"
-                aria-busy="true"
-                aria-label="Loading"
-              />
+              <Skeleton className="flex flex-col gap-3">
+                <Bone className="h-8 w-40" />
+                <Bone className="h-2.5 w-full rounded-full" />
+                <Bone className="h-3 w-2/3" />
+              </Skeleton>
             ) : !shown ? (
               <p className="text-sm text-destructive">
                 {SNAPSHOT && query.error instanceof Error
