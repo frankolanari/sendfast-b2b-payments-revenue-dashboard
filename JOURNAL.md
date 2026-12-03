@@ -883,6 +883,15 @@ The owner asked for this to be noted for building that business, and not to spra
 **Why it matters:** Data is fast, so this rarely shows; when it does, the page keeps its shape and nothing jumps when the data arrives.
 **Tags:** decision
 
+## 2026-12-03 · Stage 11 · The skill and the field guide, version 1
+**Type:** decision
+**What happened:** With the demo published, the owner asked for the method to be repeatable in about a day on a different dashboard (logistics is next, with an interactive map), and for the journal to be synthesised into the skill and into a guidelines document. Built from the journal's 117 entries, the plan and the repo: `skill/dashboard-in-a-day/` (a main file of about 1,300 tokens, six references loaded only when a step needs them, three templates, two examples including a draft logistics brief for the owner to correct) and `docs/guide/field-guide.md` for the owner. The skill is installed by a link from the user skills folder to the repo copy, so there is one source, reviewed through pull requests.
+**What it showed:** The keep, adapt or replace map was measured, not guessed: about 25 web source files have no payments vocabulary at all (the card and table frames, filters, tokens, formatting), while forecast, rep, funnel and cohort files are clearly specific. The chart kit already ships a choropleth, a bubble map, a route map and a globe, none used here, so the map is written up as a spike first. Every path and component name the map names was checked to exist.
+**Not done:** the plan's acceptance test for this stage (a dry run on a logistics domain reaching its data gate from the skill alone). The first real logistics run is that test, and the skill tells it to log every gap. The one-day target is a target, not a measurement.
+**Why it matters:** The decisions that took your review rounds to reach (filters, clicks, sorting, totals, loading, theme) are now where the next project starts, not where it ends.
+**Generic vs specific (#skill):** generic: write a skill from the dated lessons, keep the main file short and put detail where a step can find it; measure a file map instead of guessing. Specific: none.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
