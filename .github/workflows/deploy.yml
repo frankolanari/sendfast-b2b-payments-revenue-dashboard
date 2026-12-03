@@ -1,0 +1,82 @@
+# Publishes the static demo to Cloudflare Pages after every merge to main (owner, 2026-12-03).
+# It rebuilds the demo from scratch at full scale: synthetic data, dbt, then the snapshot of every
+# card. Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token limited to editing Cloudflare
+# Pages on one account) and CLOUDFLARE_ACCOUNT_ID. Run it by hand from the Actions tab to redeploy.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer merge waits for the running one rather than cancelling it halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  PAGES_PROJECT: sendfast-dashboard
+  WRANGLER_VERSION: 4.170.0
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: the Cloudflare secrets are set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || {
+            echo "::error::Set the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see the top of this file)."
+            exit 1
+          }
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0 # no moving major tag published
+        with:
+          enable-cache: true
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: uv sync --locked
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env
+      - name: start the data database
+        run: make up
+      - name: generate synthetic data (full scale, as the demo is)
+        run: make generate SCALE=1.0
+      - name: compile maps, apply roles, dbt build (all tests)
+        run: make transform CRM=hubspot
+      - name: every dashboard query answers within 2 seconds
+        run: make query-time
+      - name: export the static snapshot and build the demo
+        run: make snapshot
+      - name: deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # From an empty folder, so Wrangler reads no project configuration of ours.
+          dir="$(mktemp -d)"
+          cd "$dir"
+          npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy "$GITHUB_WORKSPACE/web/dist-snapshot" \
+            --project-name "$PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA" \
+            --commit-message "deploy ${GITHUB_SHA:0:7}"
+      - name: the live site answers
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "https://${PAGES_PROJECT}.pages.dev/team")"
+            [ "$code" = "200" ] && echo "live: 200" && exit 0
+            sleep 10
+          done
+          echo "::error::https://${PAGES_PROJECT}.pages.dev/team answered ${code}"
+          exit 1
+      - name: stop the stack
+        if: always()
+        run: make down
