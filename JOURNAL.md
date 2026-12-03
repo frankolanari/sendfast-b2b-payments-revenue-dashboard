@@ -877,6 +877,12 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: run the browser tests on the CI dataset too (download its snapshot artifact), and never let a test name a specific record. Specific: small-data empty-state messages.
 **Tags:** #skill
 
+## 2026-12-03 · Stage 7B · Owner: the demo goes live, with a synthetic-data notice and automatic deploys
+**Type:** decision
+**What happened:** After gate 7B merged, the static demo was published to Cloudflare Pages as a new project (sendfast-dashboard; the owner's portfolio project was left alone) and checked page by page on the live address. The owner had removed the "Synthetic data" tag from the header, which left a public page with nothing saying the figures are fake, so a quiet footer on every page now says SendFast is a fictional business and every figure is synthetic data, and a short README repeats it with the live link. The owner also approved deploying automatically after every merge: a deploy workflow rebuilds the demo from nothing at full scale (generate, dbt with all its tests, the 2-second query check, snapshot) and publishes it, then checks the live site answers.
+**Surprises:** Wrangler 4 now delegates Pages commands to a Workers-based flow that failed with nothing deployed; creating the project with its `--force` option (once) used the classic path. The owner's cf login cannot create API tokens (403), and the permission system refused setting a GitHub secret from here, so the deploy token and account ID are set by the owner; until then the workflow stops at its first step with a message saying so.
+**Tags:** decision
+
 ---
 
 ## Owner notes

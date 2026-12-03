@@ -117,6 +117,11 @@ export function App() {
             )}
           </div>
         </main>
+
+        <footer className="mx-auto max-w-6xl px-4 pb-10 text-xs text-muted-foreground">
+          SendFast is a fictional business. Every figure here is synthetic data,
+          generated for this demo.
+        </footer>
       </div>
     </QueryClientProvider>
   );

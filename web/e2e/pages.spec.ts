@@ -931,3 +931,15 @@ test("tables sort by any column, and velocity shows all deals above its groups",
     velocity.getByRole("columnheader", { name: /Win rate/ }),
   ).toHaveAttribute("aria-sort", "descending");
 });
+
+test("every page says the data is synthetic", async ({ page }) => {
+  for (const p of PAGES) {
+    await page.goto(p.path);
+    await settled(page);
+    await expect(
+      page
+        .getByRole("contentinfo")
+        .getByText(/fictional business.*synthetic data/),
+    ).toBeVisible();
+  }
+});
