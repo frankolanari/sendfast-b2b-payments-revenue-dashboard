@@ -12,6 +12,7 @@ One line per gate pass (PLAN.md Section 4A). Approved exceptions are listed with
 | G5   | 2026-11-24 | `8526e8f` | answer key: activation and lead-source definitions (approved, see below) |
 | G6   | 2026-11-24 | `c7a081b` | none (owner sign-off: cross-filter screenshots in docs/evidence/gate-6)  |
 | G7   | 2026-11-27 | `b625fd0` | none beyond the approved check replacements (see below)                  |
+| G7B  | 2026-12-03 | `adf0128` | owner-approved check changes (see the 2026-12-02 and 2026-12-03 entries) |
 
 ## Exceptions
 
@@ -246,7 +247,7 @@ filters in the static demo drives the new checklist instead of a drop-down, and 
 that the demo keeps one value at a time. The recalculation and the semantic-layer comparison
 gain multi-value cases (two segments, two lead sources, two reps, two corridors).
 
-## 2026-12-02 · Test change awaiting owner approval: the Risk page search check (rule 1a)
+## 2026-12-03 · Test change approved by the owner: the Risk page search check (rule 1a)
 
 CI runs the browser tests on the small (0.1) data, and the check "the risk page lists customers and
 deals to act on" failed there. It searched for one named rep ("Efe Adeyemi") and expected fewer
@@ -254,5 +255,5 @@ rows than before, which only holds when the deals belong to several reps; on the
 deals at risk are that rep's. The check now takes a company and an owner from the table itself,
 searches for each, and requires at least one row, no more than the list, and every remaining row to
 contain the term; then that nonsense text finds nothing, and clearing the box restores the whole
-list. It is stricter, not looser, and holds on any data. Nothing else in the checks changed. Not
-merged until the owner approves this change.
+list. It is stricter, not looser, and holds on any data. Nothing else in the checks changed. The
+owner approved this change on 2026-12-03 and the pull request was merged.
