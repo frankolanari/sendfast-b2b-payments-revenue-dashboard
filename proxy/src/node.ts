@@ -10,6 +10,8 @@ const app = createApp({
   query: (text, values) => pool.query({ text, values, rowMode: "array" }),
 });
 const port = Number(process.env.PROXY_PORT ?? 8788);
-serve({ fetch: app.fetch, port }, () => {
+// This machine only, unless told otherwise: there is no login yet.
+const hostname = process.env.PROXY_HOST ?? "127.0.0.1";
+serve({ fetch: app.fetch, port, hostname }, () => {
   console.log(`dashboard server on http://localhost:${port} -> Postgres`);
 });

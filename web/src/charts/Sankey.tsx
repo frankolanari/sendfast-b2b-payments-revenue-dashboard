@@ -21,11 +21,13 @@ export function Sankey({
   links: FlowLink[];
   ariaLabel: string;
   aspectRatio?: string;
-  /** Click on a group's node or band (the group's node name). */
-  onSelect?: (name: string) => void;
+  /** A click on a source, an outcome, or the band between them, by node name. */
+  onSelect?: (pick: { source?: string; target?: string }) => void;
 }) {
-  const hovered = useRef<string | null>(null);
-  const all = links.reduce((a, l) => a + l.value, 0);
+  const hovered = useRef<{ source?: string; target?: string } | null>(null);
+  // Every deal once: the bands out of the sources (bands after won carry the same won deals on).
+  const first = links.filter((l) => nodes[l.source]?.category === "source");
+  const all = first.reduce((a, l) => a + l.value, 0);
   const of = (side: "source" | "target", i: number) =>
     links.filter((l) => l[side] === i);
   const sum = (ls: FlowLink[], k: "value" | "amount") =>
@@ -40,7 +42,11 @@ export function Sankey({
         ariaLabel={ariaLabel}
         aspectRatio={aspectRatio}
         data={{
-          nodes: nodes.map(({ name, category }) => ({ name, category })),
+          // The chart knows sources and outcomes; the ends after won are outcomes to it.
+          nodes: nodes.map(({ name, category }) => ({
+            name,
+            category: category === "after" ? "outcome" : category,
+          })),
           links: links.map(({ source, target, value }) => ({
             source,
             target,
@@ -53,7 +59,17 @@ export function Sankey({
             90,
             8 * Math.max(...nodes.map((n) => n.name.length), 0),
           ),
-          right: 90,
+          // Room for the longest end name on the right ("Not yet transacting").
+          right: Math.max(
+            90,
+            8 *
+              Math.max(
+                ...nodes
+                  .filter((n) => n.category !== "source")
+                  .map((n) => n.name.length),
+                0,
+              ),
+          ),
         }}
       >
         <SankeyLink
@@ -65,15 +81,26 @@ export function Sankey({
         />
         <SankeyTooltip
           linkContent={({ link }) => {
-            const l = links.find(
-              (x) => x.source === link.source && x.target === link.target,
-            );
+            // Bands after won share their ends, so a band is found by its place in the data.
+            const l =
+              (link.index === undefined ? undefined : links[link.index]) ??
+              links.find(
+                (x) => x.source === link.source && x.target === link.target,
+              );
             if (!l) return null;
-            hovered.current = nodes[l.source].name;
-            const fromSource = sum(of("source", l.source), "value");
+            const group = l.group ?? nodes[l.source].name;
+            hovered.current = { source: group, target: nodes[l.target].name };
+            const fromSource = sum(
+              first.filter((x) => nodes[x.source].name === group),
+              "value",
+            );
             return (
               <TooltipBody
-                title={`${nodes[l.source].name} → ${nodes[l.target].name}`}
+                title={
+                  l.group
+                    ? `${l.group}: Won → ${nodes[l.target].name}`
+                    : `${nodes[l.source].name} → ${nodes[l.target].name}`
+                }
                 total={`${count(l.value)} deals`}
                 rows={[
                   {
@@ -90,9 +117,13 @@ export function Sankey({
             );
           }}
           nodeContent={({ index }) => {
-            const isSource = of("source", index).length > 0;
+            const isSource = nodes[index]?.category === "source";
             const mine = of(isSource ? "source" : "target", index);
-            hovered.current = isSource ? nodes[index].name : null;
+            // Won also flows on: show where its deals went next.
+            const next = isSource ? [] : of("source", index);
+            hovered.current = isSource
+              ? { source: nodes[index].name }
+              : { target: nodes[index].name };
             const deals = sum(mine, "value");
             return (
               <TooltipBody
@@ -104,10 +135,22 @@ export function Sankey({
                   // The breakdown on the other side: where a source went, or where an outcome came from.
                   ...mine.map((l) => {
                     const other = nodes[isSource ? l.target : l.source];
+                    const name = l.group ?? other.name;
                     return {
-                      color: other.color,
-                      label: other.name,
+                      color: l.group ? l.color : other.color,
+                      label: name,
                       value: `${count(l.value)} (${percent(l.value / deals, 0)})`,
+                    };
+                  }),
+                  ...[...new Set(next.map((l) => l.target))].map((t) => {
+                    const went = sum(
+                      next.filter((l) => l.target === t),
+                      "value",
+                    );
+                    return {
+                      color: nodes[t].color,
+                      label: `Then ${nodes[t].name.toLowerCase()}`,
+                      value: `${count(went)} (${percent(went / deals, 0)})`,
                     };
                   }),
                 ]}

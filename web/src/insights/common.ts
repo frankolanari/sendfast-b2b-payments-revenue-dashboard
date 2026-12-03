@@ -1,7 +1,6 @@
-/** Rules every chart title follows (owner, 2026-11-25: titles must hold under any filter). */
+/** Rules every chart's figures follow (owner, 2026-11-25: they must hold under any filter). */
 import type { Row } from "@/api/useCard";
 import { toNumber } from "@/lib/format";
-import type { PeriodKey } from "@/state/filters";
 
 /** A group needs at least this many records before it is compared or ranked. */
 export const MIN_SAMPLE = 10;
@@ -43,19 +42,9 @@ export const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-/** The period as it reads inside a sentence. */
-export const inPeriod: Record<PeriodKey, string> = {
-  t12: "in the last 12 months",
-  sep2026: "in Sep 2026",
-  y2025: "in 2025",
-  all: "across all time",
-};
-
 export const plural = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 
-export interface Insight {
-  title: string;
-  /** The row a chart should highlight, only when the comparison is fair. */
-  highlight?: Row;
-}
+/** Whether there is a needed-coverage figure resting on enough closed deals to judge by. */
+export const judged = (row: Record<string, unknown>) =>
+  num(row.coverage_needed) > 0 && num(row.closed_12m) >= MIN_SAMPLE;

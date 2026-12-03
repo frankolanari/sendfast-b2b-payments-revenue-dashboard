@@ -23,7 +23,9 @@ select
     leads.created_at,
     {{ utc_date('leads.created_at') }} as created_date,
     leads.converted_at,
-    leads.converted_at is not null as is_converted
+    leads.converted_at is not null as is_converted,
+    -- A conversion rate is the average of this (D7).
+    case when leads.converted_at is not null then 1.0 else 0.0 end as converted_value
 from leads
 left join accounts
     on leads.account_id = accounts.account_id

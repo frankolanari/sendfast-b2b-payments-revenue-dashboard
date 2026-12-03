@@ -10,6 +10,14 @@ test-paths: ["tests"]
 target-path: target
 clean-targets: [target, dbt_packages]
 
+# Shared calculations the models and dashboard queries call (macros/metric_functions.sql).
+on-run-start: "{{ create_metric_functions() }}"
+
+flags:
+  # dbt 1.12.7 fails with "two metrics with the name ..." when partial parsing re-reads an edited
+  # derived metric. A full parse takes about a second here.
+  partial_parse: false
+
 vars:
   as_of_date: "2026-10-31" # fixed (D11); never now()
   window_start: "2024-11-01" # first day of the 24-month data window
@@ -19,6 +27,7 @@ vars:
   at_risk_volume_drop: 0.5
   at_risk_failure_rate: 0.10
   at_risk_min_transactions: 20
+  first_quarter_start: "2025-01-01" # first quarter wholly inside the data window
   activation_slow_days: 45 # slower than this from won to first payment = slow (Stage 3 story)
 
 models:

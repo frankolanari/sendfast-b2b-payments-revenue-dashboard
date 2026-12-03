@@ -3,8 +3,11 @@ version: 2
 models:
   - name: dim_date
     description: Calendar, UTC, from the start of the simulated history to the as-of date.
+    time_spine:
+      standard_granularity_column: date_day
     columns:
       - name: date_day
+        granularity: day
         data_tests: [not_null, unique]
 
   - name: dim_reps
@@ -15,9 +18,29 @@ models:
 
   - name: dim_accounts
     description: One unified account (CRM accounts plus unmatched billing customers), with lifecycle and health.
+    semantic_model:
+      enabled: true
+    agg_time_dimension: won_date
     columns:
       - name: account_id
+        entity:
+          type: primary
+          name: account
         data_tests: [not_null, unique]
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: won_date
+        granularity: day
+        dimension:
+          type: time
+      - name: live_date
+        granularity: day
+        dimension:
+          type: time
       - name: match_method
         data_tests:
           - not_null
@@ -36,6 +59,8 @@ models:
           - accepted_values:
               arguments: { values: [healthy, watch, at_risk] }
       - name: owner_id
+        dimension:
+          type: categorical
         data_tests:
           - relationships:
               arguments: { to: ref('dim_reps'), field: rep_id }
@@ -46,6 +71,31 @@ models:
               arguments: { values: [fast, slow] }
       - name: net_revenue_first_12m_usd
         description: Net revenue in the first 12 calendar months from go-live; null unless all 12 are in the window.
+    metrics:
+      - name: activation_days
+        label: "Activation (days)"
+        description: >-
+          Median days from won date (close_date of the account's first won
+          opportunity) to its first succeeded transaction, for accounts won in
+          calendar 2025 that have transacted. Customers with no CRM match are
+          excluded: the warehouse can't know their won date.
+        type: simple
+        agg: median
+        expr: "case when is_customer and not is_excluded then activation_days end"
+        agg_time_dimension: won_date
+      - name: net_revenue_12m_per_account_by_lead_source
+        label: "12-month net revenue per account, by lead source"
+        description: >-
+          For accounts that went live inside the data window and on or before
+          2025-10-31: net revenue in their first 12 calendar months from the
+          go-live month; the median per account, by the lead source of the
+          account's first won opportunity (missing, or no CRM match -> unknown).
+          Median, not mean, so one very large account cannot decide the
+          comparison.
+        type: simple
+        agg: median
+        expr: "case when is_customer and not is_excluded then net_revenue_first_12m_usd end"
+        agg_time_dimension: live_date
 
   - name: dim_stages
     description: Opportunity stages in funnel order; lost is terminal and unranked.
@@ -54,13 +104,41 @@ models:
         data_tests: [not_null, unique]
 
   - name: fct_leads_funnel
+    semantic_model:
+      enabled: true
+    agg_time_dimension: created_date
     columns:
       - name: lead_id
+        entity:
+          type: primary
+          name: lead
         data_tests: [not_null, unique]
       - name: lead_source
+        dimension:
+          type: categorical
         data_tests:
           - accepted_values:
               arguments: { values: [inbound, outbound, paid, partner, unknown] }
+      - name: created_date
+        granularity: day
+        dimension:
+          type: time
+      - name: segment
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: lead_to_opp_conversion
+        label: Lead to opportunity conversion
+        description: >-
+          Share of leads created in calendar 2025 (UTC) that have converted_at
+          set.
+        type: simple
+        agg: average
+        expr: converted_value
 
   - name: fct_opportunities
     data_tests:
@@ -108,11 +186,92 @@ models:
       - expression_is_true:
           arguments:
             { expression: "volume_usd >= 0 and failed_count <= txn_count" }
+    semantic_model:
+      enabled: true
+    primary_entity: account_day
+    agg_time_dimension: activity_date
     columns:
       - name: account_id
+        entity:
+          type: foreign
+          name: account
         data_tests:
           - relationships:
               arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: activity_date
+        granularity: day
+        dimension:
+          type: time
+      - name: corridor
+        dimension:
+          type: categorical
+      - name: rail
+        dimension:
+          type: categorical
+    metrics:
+      - name: total_payment_volume_usd
+        label: "Total payment volume (TPV)"
+        description: >-
+          Sum of succeeded transaction amounts in USD (amount / FX rate of the
+          source currency on the transaction's UTC date) in the golden month.
+        type: simple
+        agg: sum
+        expr: volume_usd
+      - name: transactions
+        label: Transactions
+        description: >-
+          Payments of any status.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: txn_count
+      - name: succeeded_transactions
+        label: Succeeded payments
+        description: >-
+          Payments that succeeded.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: succeeded_count
+      - name: failed_transactions
+        label: Failed payments
+        description: >-
+          Payments that failed.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: failed_count
+      - name: disputes_and_returns
+        label: Disputes and returns
+        description: >-
+          Disputes plus returns opened.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: "disputes_opened + returns_opened"
+      - name: failure_rate
+        label: Failure rate
+        description: >-
+          Failed / all transactions (any status) in the golden month.
+        type: ratio
+        numerator: failed_transactions
+        denominator: transactions
+      - name: dispute_return_rate
+        label: Dispute and return rate
+        description: >-
+          Disputes plus returns opened in the golden month / succeeded
+          transactions in the golden month.
+        type: ratio
+        numerator: disputes_and_returns
+        denominator: succeeded_transactions
 
   - name: fct_revenue_monthly
     description: Account x month net revenue in USD.
@@ -124,12 +283,50 @@ models:
             {
               expression: "platform_fee_usd >= 0 and usage_fee_usd >= 0 and fx_margin_usd >= 0 and true_up_usd >= 0",
             }
+    semantic_model:
+      enabled: true
+    primary_entity: revenue_month_row
+    agg_time_dimension: revenue_month
     columns:
       - name: account_id
+        entity:
+          type: foreign
+          name: account
         data_tests:
           - not_null
           - relationships:
               arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: revenue_month
+        granularity: month
+        dimension:
+          type: time
+    metrics:
+      - name: net_revenue_usd
+        label: Net revenue
+        description: >-
+          Platform fee (invoice lines for the month) + usage fee (succeeded USD
+          volume x fee_bps effective on the transaction date) + FX margin
+          (cross-currency succeeded USD volume x fx_margin_bps) + minimum-commit
+          true-up (invoice lines whose period is the month), golden month.
+        type: simple
+        agg: sum
+        expr: net_revenue_usd
+      - name: platform_mrr_usd
+        label: Platform MRR
+        description: >-
+          Sum of platform-fee invoice lines whose period is the golden month.
+        type: simple
+        agg: sum
+        expr: platform_fee_usd
+      - name: take_rate
+        label: Take rate
+        description: >-
+          net_revenue_usd / total_payment_volume_usd, golden month.
+        type: derived
+        expr: net_revenue_usd / nullif(total_payment_volume_usd, 0)
+        input_metrics:
+          - name: net_revenue_usd
+          - name: total_payment_volume_usd
 
   - name: fct_revenue_bridge
     data_tests:
@@ -169,6 +366,11 @@ models:
         data_tests: [not_null]
       - name: months_since_live
         data_tests: [not_null]
+      - name: month_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                { values: [active, quiet, contract_ended, not_started] }
 
   - name: fct_lead_journeys
     description: One row per lead, followed through to its deal (lead -> opportunity -> won).
@@ -221,3 +423,496 @@ models:
             {
               expression: "(failure_rate is null or failure_rate between 0 and 1) and health_score between 0 and 100",
             }
+    semantic_model:
+      enabled: true
+    primary_entity: account_month
+    agg_time_dimension: month_start
+    columns:
+      - name: account_id
+        entity:
+          type: foreign
+          name: account
+      - name: month_start
+        granularity: month
+        dimension:
+          type: time
+    metrics:
+      - name: revenue_at_risk_usd
+        label: Revenue at risk
+        description: >-
+          Accounts live before 2026-06-01 and not contract-churned by the end of
+          the golden month are at risk if golden-month volume < 0.5 x their
+          average monthly volume over the previous 3 months, or golden-month
+          failure rate > 0.1 on at least 20 transactions. Revenue at risk =
+          their average monthly net revenue over those 3 months.
+        type: simple
+        agg: sum
+        expr: revenue_at_risk_usd
+
+  - name: fct_stage_probability
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [snapshot_date, stage] }
+      - expression_is_true:
+          arguments:
+            { expression: "probability is null or probability between 0 and 1" }
+
+  - name: fct_stage_probability_deals
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            { combination_of_columns: [snapshot_date, stage, opportunity_id] }
+
+  - name: fct_deal_quarters
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [quarter_start, opportunity_id] }
+    semantic_model:
+      enabled: true
+    primary_entity: deal_quarter
+    agg_time_dimension: quarter_start
+    columns:
+      - name: quarter_start
+        granularity: quarter
+        dimension:
+          type: time
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: forecast_at_start_usd
+        label: Weighted forecast at quarter start
+        description: >-
+          Open opportunities due in the quarter as they stood on its first day,
+          each times its stage's probability that day, summed.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: weighted_at_start_usd
+      - name: slippage_rate
+        label: Slippage
+        description: >-
+          Of opportunities open and due in the golden quarter at its start, the
+          share whose close date was later moved past the quarter's end.
+        type: simple
+        agg: average
+        expr: slip_value
+
+  - name: fct_quarter_forecast_deals
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            {
+              combination_of_columns:
+                [quarter_start, forecast_point, opportunity_id],
+            }
+      - accepted_values:
+          arguments: { column_name: part, values: [won, due, outside] }
+
+  - name: fct_quarter_stage_rates
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            { combination_of_columns: [quarter_start, forecast_point, stage] }
+      - expression_is_true:
+          arguments:
+            {
+              expression: "(rate is null or rate between 0 and 1) and quarters_used between 1 and 4",
+            }
+
+  - name: fct_quarter_forecast
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            {
+              combination_of_columns:
+                [quarter_start, forecast_point, opportunity_id],
+            }
+      - expression_is_true:
+          arguments: { expression: "value_usd >= 0 and rate between 0 and 1" }
+    semantic_model:
+      enabled: true
+    primary_entity: quarter_forecast
+    agg_time_dimension: quarter_start
+    columns:
+      - name: quarter_start
+        granularity: quarter
+        dimension:
+          type: time
+      - name: forecast_point
+        dimension:
+          type: categorical
+      - name: part
+        dimension:
+          type: categorical
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: quarter_end_forecast_usd
+        label: Quarter-end forecast
+        description: >-
+          Current quarter, made as of the as-of date: won so far, plus each open
+          opportunity due by the quarter's end times its stage's rate of winning
+          within the quarter, plus expected new business. Rates and new business
+          come from up to 4 earlier quarters, measured the same number of days
+          into each.
+        type: simple
+        agg: sum
+        expr: forecast_today_usd
+      - name: quarter_end_forecast_at_start_usd
+        label: Quarter-end forecast at quarter start
+        description: >-
+          The quarter-end forecast as made on the quarter's first day: won so
+          far, plus open opportunities due in the quarter times their stage's
+          rate of winning within the quarter, plus expected new business, all
+          from up to 4 earlier quarters at their start.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: forecast_start_usd
+
+  - name: fct_pipeline_movement
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            {
+              combination_of_columns: [quarter_start, opportunity_id, category],
+            }
+      - expression_is_true:
+          arguments: { expression: "amount_usd >= 0" }
+    semantic_model:
+      enabled: true
+    primary_entity: movement
+    agg_time_dimension: quarter_start
+    columns:
+      - name: category
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  [
+                    start,
+                    created,
+                    moved_in,
+                    increased,
+                    decreased,
+                    moved_out,
+                    lost,
+                    won,
+                    end,
+                  ]
+      - name: quarter_start
+        granularity: quarter
+        dimension:
+          type: time
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: pipeline_movement_usd
+        label: Pipeline movement
+        description: >-
+          Golden quarter, per category: how the pipeline due in the quarter went
+          from its start to its end. start + created + moved_in + increased -
+          decreased - moved_out - lost - won = end.
+        type: simple
+        agg: sum
+        expr: amount_usd
+
+  - name: fct_sales_forecast_month
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            {
+              combination_of_columns:
+                [close_month, owner_id, segment, lead_source],
+            }
+
+  - name: fct_sales_targets
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [quarter_start, rep_id] }
+      - expression_is_true:
+          arguments: { expression: "target_usd is null or target_usd >= 0" }
+
+  - name: fct_rep_quarter
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [quarter_start, rep_id] }
+
+  - name: fct_deal_forecast
+    semantic_model:
+      enabled: true
+    agg_time_dimension: close_date
+    columns:
+      - name: opportunity_id
+        entity:
+          type: primary
+          name: deal
+        data_tests: [not_null, unique]
+      - name: close_date
+        granularity: day
+        dimension:
+          type: time
+      - name: created_date
+        granularity: day
+        dimension:
+          type: time
+      - name: as_of_date
+        granularity: day
+        dimension:
+          type: time
+      - name: segment
+        dimension:
+          type: categorical
+      - name: lead_source
+        dimension:
+          type: categorical
+      - name: stage
+        dimension:
+          type: categorical
+      - name: owner_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      # Name, label and description follow metrics/metrics.yml (PLAN.md D7); make semantic-check.
+      - name: won_usd
+        label: Won
+        description: >-
+          Sum of amount_usd of won opportunities with close_date in the golden
+          quarter.
+        type: simple
+        agg: sum
+        expr: won_usd
+      - name: weighted_pipeline_usd
+        label: Weighted pipeline
+        description: >-
+          Open opportunities due in the current quarter and not past due:
+          amount_usd times the probability of their current stage, summed.
+        type: simple
+        agg: sum
+        expr: weighted_usd
+      - name: open_pipeline_usd
+        label: On-time open pipeline
+        description: >-
+          Amount of open opportunities that are not past due, by close date.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: due_usd
+      - name: past_due_pipeline_usd
+        label: Past close date pipeline
+        description: >-
+          Amount of open opportunities whose close date has passed, by close date.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: past_due_usd
+      - name: total_open_pipeline_usd
+        label: Open pipeline
+        description: >-
+          Amount of all open opportunities, on time and past close date, by close date.
+        config:
+          meta:
+            supporting: true
+        type: derived
+        expr: coalesce(open_pipeline_usd, 0) + coalesce(past_due_pipeline_usd, 0)
+        input_metrics:
+          - name: open_pipeline_usd
+          - name: past_due_pipeline_usd
+      - name: win_rate
+        label: Win rate
+        description: >-
+          Won / closed (won + lost) opportunities with close_date in the
+          trailing 12 months (2025-11-01..2026-10-31).
+        type: simple
+        agg: average
+        expr: win_value
+      - name: sales_cycle_days
+        label: "Sales cycle (days)"
+        description: >-
+          Median days from created_at (UTC date) to close_date for won
+          opportunities closed in the trailing 12 months, excluding rows whose
+          close_date is before their created date.
+        type: simple
+        agg: median
+        expr: won_cycle_days
+      - name: pipeline_created_usd
+        label: Pipeline created
+        description: >-
+          Sum of amount_usd of opportunities created in the golden month (null
+          amounts excluded).
+        type: simple
+        agg: sum
+        expr: amount_usd
+        agg_time_dimension: created_date
+      - name: open_deals
+        label: Open deals
+        description: >-
+          Opportunities open on the as-of date, past due or not. Dated by the
+          as-of date, so a window has them only if it holds that day.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum_boolean
+        expr: is_open
+        agg_time_dimension: as_of_date
+      - name: average_won_usd
+        label: Average won deal
+        description: >-
+          Mean amount_usd of won opportunities by close_date; won deals with no
+          amount are left out.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: average
+        expr: won_amount_usd
+
+  - name: fct_target_daily
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [date_day, rep_id] }
+    semantic_model:
+      enabled: true
+    primary_entity: target_day
+    agg_time_dimension: date_day
+    columns:
+      - name: date_day
+        granularity: day
+        dimension:
+          type: time
+      - name: rep_id
+        entity:
+          type: foreign
+          name: rep
+    metrics:
+      - name: target_usd
+        label: Target
+        description: >-
+          The sales target in force, dashboard edits included, spread evenly
+          over days.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: target_usd
+      - name: seeded_target_usd
+        label: Seeded target
+        description: >-
+          The sales target as generated, spread evenly over days; dashboard
+          edits are left out.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: seeded_target_usd
+      # Metrics built from other metrics.
+      - name: sales_velocity_usd_per_day
+        label: Sales velocity (USD per day)
+        description: >-
+          open opportunities x average won amount_usd (trailing 12 months) x
+          win_rate / sales_cycle_days, as of 2026-10-31.
+        type: derived
+        expr: >-
+          open_deals * average_won_usd * win_rate / nullif(sales_cycle_days, 0)
+        input_metrics:
+          - name: open_deals
+          - name: average_won_usd
+          - name: win_rate
+          - name: sales_cycle_days
+      - name: pipeline_coverage_needed
+        label: Pipeline coverage needed
+        description: >-
+          1 / win rate: how many times what is left to win must be open to reach
+          it at that rate.
+        config:
+          meta:
+            supporting: true
+        type: derived
+        expr: 1.0 / nullif(win_rate, 0)
+        input_metrics:
+          - name: win_rate
+      - name: forecast_accuracy
+        label: Forecast accuracy
+        description: >-
+          Golden quarter: 1 - abs(forecast at quarter start - won) / won. Can be
+          negative; empty when nothing was won.
+        type: derived
+        expr: >-
+          1.0 - abs(coalesce(forecast_at_start_usd, 0) - won_usd) /
+          nullif(won_usd, 0)
+        input_metrics:
+          - name: forecast_at_start_usd
+          - name: won_usd
+      - name: forecast_usd
+        label: Weighted forecast
+        description: >-
+          Won in the current quarter plus its weighted pipeline; past-due
+          opportunities are left out.
+        type: derived
+        # A period with no deals reads 0. (dbt 1.12 drops fill_nulls_with, so coalesce here.)
+        expr: coalesce(won_usd, 0) + coalesce(weighted_pipeline_usd, 0)
+        input_metrics:
+          - name: won_usd
+          - name: weighted_pipeline_usd
+      - name: target_attainment
+        label: Target attainment
+        description: >-
+          Per rep in the golden quarter: won amount_usd / seeded target.
+          Dashboard edits to targets are left out of checks.
+        type: derived
+        expr: coalesce(won_usd, 0) / nullif(seeded_target_usd, 0)
+        input_metrics:
+          - name: won_usd
+          - name: seeded_target_usd
+      - name: pipeline_coverage
+        label: Pipeline coverage
+        description: >-
+          Current quarter: open pipeline due and not past due / (seeded targets
+          - won). Empty when nothing remains to be won.
+        type: derived
+        expr: >-
+          coalesce(open_pipeline_usd, 0) / nullif(case when seeded_target_usd > coalesce(won_usd, 0)
+          then seeded_target_usd - coalesce(won_usd, 0) else 0 end, 0)
+        input_metrics:
+          - name: open_pipeline_usd
+          - name: seeded_target_usd
+          - name: won_usd

@@ -1,6 +1,7 @@
 -- Month x category: how net revenue moved from the previous month.
 -- new: first revenue ever; reactivation: back after a zero month; expansion / contraction:
 -- up / down while paying; churn: to zero. The window's first month has no prior month to compare.
+-- Every change is in amount_usd; account_count counts only changes of a cent or more.
 
 with revenue as (
 
@@ -96,7 +97,7 @@ select
     accounts.segment,
     accounts.lead_source,
     sum(classified.change_usd) as amount_usd,
-    count(*) as account_count
+    count(*) filter (where abs(classified.change_usd) >= 0.01) as account_count
 from classified
 inner join accounts
     on classified.account_id = accounts.account_id

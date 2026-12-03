@@ -36,6 +36,7 @@ def test_real_contract_has_every_plan_table(contract):
     expected = {
         "stg_crm__accounts", "stg_crm__contacts", "stg_crm__leads", "stg_crm__opportunities",
         "stg_crm__opportunity_stage_history", "stg_crm__users",
+        "stg_crm__opportunity_history", "stg_crm__sales_targets",
         "stg_billing__customers", "stg_billing__subscriptions", "stg_billing__invoices",
         "stg_billing__invoice_lines",
         "stg_ledger__merchants", "stg_ledger__transactions", "stg_ledger__disputes",

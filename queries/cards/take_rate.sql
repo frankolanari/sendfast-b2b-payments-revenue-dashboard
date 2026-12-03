@@ -8,8 +8,8 @@ with accounts as (
     select account_id
     from analytics.dim_accounts
     where 1 = 1
-      [[ and segment = {{segment}} ]]
-      [[ and lead_source = {{lead_source}} ]]
+      [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 ),
 revenue as (
     select sum(r.net_revenue_usd) as net_revenue_usd

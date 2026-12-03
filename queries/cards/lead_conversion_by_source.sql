@@ -8,11 +8,11 @@ select
     lead_source,
     count(*) as leads,
     sum(case when is_converted then 1 else 0 end) as converted_leads,
-    avg(case when is_converted then 1.0 else 0.0 end) as conversion_rate
+    avg(converted_value) as conversion_rate
 from analytics.fct_leads_funnel
 where 1 = 1
   [[ and created_date >= {{date_from}} ]]
   [[ and created_date <= {{date_to}} ]]
-  [[ and lead_source = {{lead_source}} ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 group by lead_source
 order by lead_source

@@ -30,6 +30,11 @@ periods:
   at_risk_window_start: "2026-06-01" # the 3 months before the golden month
   live_by: "2025-10-31" # cohort cut-off for the 12-month revenue metric
   silent_churn_cutoff: "2026-09-01" # as-of minus 60 days
+  golden_quarter_start: "2026-07-01" # the last complete quarter
+  golden_quarter_end: "2026-09-30"
+  current_quarter_start: "2026-10-01" # the quarter containing the as-of date
+  current_quarter_end: "2026-12-31"
+  today_snapshot: "2026-11-01" # the as-of date plus one: today's state
 
 metrics:
   # ── Pipeline and sales ───────────────────────────────────────────────
@@ -639,3 +644,276 @@ metrics:
         from first_12
         group by lead_source
         order by lead_source
+
+  # ── Targets, forecast and pipeline movement (Stage 7B) ───────────────
+  - name: won_usd
+    label: Won
+    definition: >-
+      Sum of amount_usd of won opportunities with close_date in the golden quarter.
+    grain: quarter
+    unit: usd
+    mart: fct_sales_forecast_month
+    column: won_usd
+    owner: Sales
+    edge_cases:
+      - CRM bookings, not net revenue.
+      - A won deal with no amount counts as a deal and adds nothing.
+    golden:
+      window: golden_quarter
+      expected: from_answer_key
+      tolerance: 0.01
+      card:
+        name: Sales against target
+        column: won_usd
+        parameters:
+          { date_from: golden_quarter_start, date_to: golden_quarter_end }
+      query: |
+        select coalesce(sum(won_usd), 0) as value, coalesce(sum(won_deals), 0) as deals
+        from analytics.fct_sales_forecast_month
+        where quarter_start = %(golden_quarter_start)s
+
+  - name: stage_probability
+    label: Stage probability
+    definition: >-
+      Of opportunities that entered the stage and closed in the 12 months up to the as-of date,
+      the share won.
+    grain: stage
+    unit: ratio
+    mart: fct_stage_probability
+    column: probability
+    owner: Sales
+    edge_cases:
+      - A deal counts once per stage, however often it entered it.
+    golden:
+      window: trailing_12_months
+      expected: from_answer_key
+      tolerance: 0.000001
+      by: stage # the value is a map: one row per stage
+      query: |
+        select stage, probability as value, closed_deals, won_deals
+        from analytics.fct_stage_probability
+        where snapshot_date = %(today_snapshot)s
+        order by stage_rank
+
+  - name: weighted_pipeline_usd
+    label: Weighted pipeline
+    definition: >-
+      Open opportunities due in the current quarter and not past due: amount_usd times the
+      probability of their current stage, summed.
+    grain: quarter
+    unit: usd
+    mart: fct_sales_forecast_month
+    column: weighted_usd
+    owner: Sales
+    edge_cases:
+      - Past-due means the close date is before the as-of date; shown separately.
+    golden:
+      window: current_quarter
+      expected: from_answer_key
+      tolerance: 0.01
+      card:
+        name: Sales against target
+        column: weighted_usd
+        parameters:
+          { date_from: current_quarter_start, date_to: current_quarter_end }
+      query: |
+        select
+            coalesce(sum(weighted_usd), 0) as value,
+            coalesce(sum(open_usd), 0) as open_usd,
+            coalesce(sum(overdue_usd), 0) as overdue_usd
+        from analytics.fct_sales_forecast_month
+        where quarter_start = %(current_quarter_start)s
+
+  - name: forecast_usd
+    label: Weighted forecast
+    definition: >-
+      Won in the current quarter plus its weighted pipeline; past-due opportunities are left out.
+    grain: quarter
+    unit: usd
+    mart: fct_rep_quarter
+    column: forecast_usd
+    owner: Sales
+    edge_cases:
+      - Uses today's stage probabilities.
+    golden:
+      window: current_quarter
+      expected: from_answer_key
+      tolerance: 0.01
+      card:
+        name: Sales against target
+        column: forecast_usd
+        parameters:
+          { date_from: current_quarter_start, date_to: current_quarter_end }
+      query: |
+        select
+            sum(forecast_usd) as value,
+            sum(won_usd) as won_usd,
+            sum(weighted_usd) as weighted_usd
+        from analytics.fct_rep_quarter
+        where quarter_start = %(current_quarter_start)s
+
+  - name: quarter_end_forecast_usd
+    label: Quarter-end forecast
+    definition: >-
+      Current quarter, made as of the as-of date: won so far, plus each open opportunity due by the
+      quarter's end times its stage's rate of winning within the quarter, plus expected new
+      business. Rates and new business come from up to 4 earlier quarters, measured the same
+      number of days into each.
+    grain: quarter
+    unit: usd
+    mart: fct_quarter_forecast
+    column: forecast_today_usd
+    owner: Sales
+    edge_cases:
+      - Expected new business is the average won, in those quarters, from deals that were neither
+        won already nor open and due at the same point.
+      - Stage rates use every deal; filters narrow the deals counted, not the rates.
+    golden:
+      window: current_quarter
+      expected: from_answer_key
+      tolerance: 0.01
+      query: |
+        select
+            sum(forecast_today_usd) as value,
+            coalesce(sum(forecast_today_usd) filter (where part = 'won'), 0) as won_usd,
+            coalesce(sum(forecast_today_usd) filter (
+                where part not in ('won', 'new_business')
+            ), 0) as pipeline_usd,
+            coalesce(sum(forecast_today_usd) filter (where part = 'new_business'), 0)
+                as new_business_usd
+        from analytics.fct_quarter_forecast
+        where quarter_start = %(current_quarter_start)s and forecast_point = 'today'
+
+  - name: target_attainment
+    label: Target attainment
+    definition: >-
+      Per rep in the golden quarter: won amount_usd / seeded target. Dashboard edits to targets
+      are left out of checks.
+    grain: rep and quarter
+    unit: ratio
+    mart: fct_rep_quarter
+    column: seeded_attainment
+    owner: Sales
+    edge_cases:
+      - Reps who left have no target after their last quarter.
+    golden:
+      window: golden_quarter
+      expected: from_answer_key
+      tolerance: 0.000001
+      by: rep_name # the value is a map: one row per rep_name
+      query: |
+        select
+            rep_name,
+            seeded_attainment as value,
+            won_usd,
+            seeded_target_usd as target_usd
+        from analytics.fct_rep_quarter
+        where quarter_start = %(golden_quarter_start)s and seeded_target_usd is not null
+        order by rep_name
+
+  - name: pipeline_coverage
+    label: Pipeline coverage
+    definition: >-
+      Current quarter: open pipeline due and not past due / (seeded targets - won). Empty when
+      nothing remains to be won.
+    grain: quarter
+    unit: ratio
+    mart: fct_rep_quarter
+    column: open_usd
+    owner: Sales
+    edge_cases:
+      - Company level: totals first, then the ratio.
+    golden:
+      window: current_quarter
+      expected: from_answer_key
+      tolerance: 0.000001
+      card:
+        name: Sales against target
+        column: seeded_coverage
+        parameters:
+          { date_from: current_quarter_start, date_to: current_quarter_end }
+      query: |
+        select
+            sum(open_usd) / nullif(greatest(sum(seeded_target_usd) - sum(won_usd), 0), 0) as value,
+            sum(open_usd) as open_usd,
+            sum(seeded_target_usd) as target_usd,
+            sum(won_usd) as won_usd
+        from analytics.fct_rep_quarter
+        where quarter_start = %(current_quarter_start)s
+
+  - name: slippage_rate
+    label: Slippage
+    definition: >-
+      Of opportunities open and due in the golden quarter at its start, the share whose close date
+      was later moved past the quarter's end.
+    grain: quarter
+    unit: ratio
+    mart: fct_deal_quarters
+    column: is_slipped
+    owner: Sales
+    edge_cases:
+      - A deal already past due at the quarter's start is not due in it.
+    golden:
+      window: golden_quarter
+      expected: from_answer_key
+      tolerance: 0.000001
+      card:
+        name: Slippage by quarter
+        column: slippage_rate
+        parameters:
+          { date_from: golden_quarter_start, date_to: golden_quarter_end }
+      query: |
+        select
+            avg(case when is_slipped then 1.0 else 0.0 end) as value,
+            count(*) as due_deals,
+            count(*) filter (where is_slipped) as slipped_deals
+        from analytics.fct_deal_quarters
+        where quarter_start = %(golden_quarter_start)s
+
+  - name: forecast_accuracy
+    label: Forecast accuracy
+    definition: >-
+      Golden quarter: 1 - abs(forecast at quarter start - won) / won. Can be negative; empty when
+      nothing was won.
+    grain: quarter
+    unit: ratio
+    mart: fct_rep_quarter
+    column: forecast_at_start_usd
+    owner: Sales
+    edge_cases:
+      - Forecast at start uses stage probabilities as they stood at the quarter's start.
+    golden:
+      window: golden_quarter
+      expected: from_answer_key
+      tolerance: 0.000001
+      query: |
+        select
+            1 - abs(sum(forecast_at_start_usd) - sum(won_usd)) / nullif(sum(won_usd), 0) as value,
+            sum(forecast_at_start_usd) as forecast_at_start_usd,
+            sum(won_usd) as won_usd
+        from analytics.fct_rep_quarter
+        where quarter_start = %(golden_quarter_start)s
+
+  - name: pipeline_movement_usd
+    label: Pipeline movement
+    definition: >-
+      Golden quarter, per category: how the pipeline due in the quarter went from its start to its
+      end. start + created + moved_in + increased - decreased - moved_out - lost - won = end.
+    grain: quarter and category
+    unit: usd
+    mart: fct_pipeline_movement
+    column: amount_usd
+    owner: Sales
+    edge_cases:
+      - For the current quarter, the end is the as-of date.
+    golden:
+      window: golden_quarter
+      expected: from_answer_key
+      tolerance: 0.01
+      by: category # the value is a map: one row per category
+      query: |
+        select category, sum(amount_usd) as value
+        from analytics.fct_pipeline_movement
+        where quarter_start = %(golden_quarter_start)s
+        group by category
+        order by category

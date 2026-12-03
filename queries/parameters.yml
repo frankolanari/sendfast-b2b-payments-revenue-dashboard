@@ -28,6 +28,13 @@ parameters:
     type: text
     label: Rep
     values: { card: "Filter values: reps", value: rep_id, label: rep_name }
+  basis_days:
+    type: text
+    label: Last N days
+  quarter_start:
+    type: date
+    label: Quarter
+    default: "2026-10-01" # the quarter containing the as-of date
   corridor:
     type: text
     label: Corridor

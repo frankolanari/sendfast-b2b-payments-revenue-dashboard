@@ -9,7 +9,21 @@ import {
 import { CardError, createCardApp } from "./app";
 import { cardSql } from "./sql.generated";
 
-const ROW_LIMIT = 2000; // no card needs more; protects the browser
+const ROW_LIMIT = 2000; // no summary card needs more; protects the browser
+/**
+ * Cards that list records one by one. Past its limit such a list is refused, never cut short: a
+ * list that silently stops early reads as complete.
+ */
+const LIST_LIMITS: Record<string, number> = {
+  funnel_deals: 20_000,
+  source_deals: 20_000,
+  composition_deals: 20_000,
+  stage_rate_deals: 20_000,
+  quarter_forecast_deals: 20_000,
+  quarter_rate_deals: 20_000,
+  cohort_accounts: 20_000,
+  rep_accounts: 20_000,
+};
 
 /** Card SQL -> SQL with bound parameters. Values are never pasted into the text. */
 export function renderQuery(
@@ -74,8 +88,9 @@ export interface AppConfig {
   }>;
 }
 
+/** The dashboard is read-only: targets are fixed (owner, 2026-12-02). */
 export function createApp({ query }: AppConfig) {
-  return createCardApp(async (slug, parameters) => {
+  const app = createCardApp(async (slug, parameters) => {
     const sql = cardSql[slug];
     if (!sql) throw new CardError(`card ${slug} has no query`);
     const { text, values } = renderQuery(sql, parameters);
@@ -86,13 +101,19 @@ export function createApp({ query }: AppConfig) {
       console.error(`card ${slug}:`, (err as Error).message);
       throw new CardError("the query failed");
     }
+    const listLimit = LIST_LIMITS[slug];
+    if (listLimit && out.rows.length > listLimit)
+      throw new CardError(
+        "too many rows to show: narrow the period or filters",
+      );
     return {
       card: slug,
       columns: out.fields.map((f) => ({
         name: f.name,
         type: BASE_TYPES[f.dataTypeID] ?? "type/*",
       })),
-      rows: out.rows.slice(0, ROW_LIMIT),
+      rows: out.rows.slice(0, listLimit ?? ROW_LIMIT),
     };
   });
+  return app;
 }

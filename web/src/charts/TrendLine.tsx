@@ -1,3 +1,4 @@
+import { useFocused } from "@/components/FocusCard";
 import { curveLinear } from "d3-shape";
 import { useRef } from "react";
 import {
@@ -30,7 +31,7 @@ export function TrendLine({
   ariaLabel,
   aspectRatio = "16 / 6",
   tooltipLimit = 6,
-  onSelect,
+  onSelect: given,
 }: {
   rows: Row[];
   series: LineSeries[];
@@ -40,6 +41,8 @@ export function TrendLine({
   tooltipLimit?: number;
   onSelect?: (key: string) => void;
 }) {
+  // A click filters only inside the card's focus window, and only that card.
+  const onSelect = useFocused() ? given : undefined;
   const top = useRef<string | null>(null);
   const data = rows.map((r) => ({
     ...r,

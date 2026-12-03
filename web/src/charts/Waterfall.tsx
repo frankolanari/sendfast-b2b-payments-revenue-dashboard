@@ -22,6 +22,10 @@ export function Waterfall({
   totals,
   format,
   ariaLabel,
+  note = "Monthly net revenue",
+  afterLabel = "Revenue after this step",
+  countKey = "account_moves",
+  countLabel = "Account-months with this move",
 }: {
   rows: Row[];
   step: string;
@@ -30,6 +34,13 @@ export function Waterfall({
   totals: readonly string[];
   format: (v: number) => string;
   ariaLabel: string;
+  /** What the amounts are, in the tooltip. */
+  note?: string;
+  /** The running total's name in the tooltip. */
+  afterLabel?: string;
+  /** A row column counting what moved, and what it counts. */
+  countKey?: string;
+  countLabel?: string;
 }) {
   const first = toNumber(rows[0]?.[value]) ?? 0;
   const data = rows.map((r, i) => {
@@ -43,7 +54,7 @@ export function Waterfall({
       value: v,
       ...(totals.includes(s) ? { total: true } : {}),
       __running: running,
-      __moves: toNumber(r.account_moves),
+      __moves: toNumber(r[countKey]),
     };
   });
   return (
@@ -65,12 +76,12 @@ export function Waterfall({
           const detail: TooltipRow[] = [];
           if (!isTotal && first)
             detail.push({
-              label: "Size vs the starting month",
+              label: "Size vs the start",
               value: percent(Math.abs(v) / first),
             });
           if (!isTotal)
             detail.push({
-              label: "Revenue after this step",
+              label: afterLabel,
               value: format(toNumber(point.__running) ?? 0),
             });
           if (
@@ -84,14 +95,14 @@ export function Waterfall({
             });
           if (moves !== null)
             detail.push({
-              label: "Account-months with this move",
+              label: countLabel,
               value: count(moves),
             });
           return (
             <TooltipBody
               title={String(point.label)}
               total={`${!isTotal && v > 0 ? "+" : ""}${format(v)}`}
-              note="Monthly net revenue"
+              note={note}
               rows={detail}
             />
           );

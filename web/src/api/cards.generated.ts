@@ -37,6 +37,15 @@ export const parameterContract = {
     "label": "Rep",
     "valuesCard": "filter_reps"
   },
+  "basis_days": {
+    "type": "text",
+    "label": "Last N days"
+  },
+  "quarter_start": {
+    "type": "date",
+    "label": "Quarter",
+    "default": "2026-10-01"
+  },
   "corridor": {
     "type": "text",
     "label": "Corridor",
@@ -148,10 +157,46 @@ export const cards = {
     ],
     "required": []
   },
+  "attention_deals": {
+    "name": "Deals needing attention",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "bookings_trend": {
+    "name": "Cumulative bookings against target",
+    "collection": "Overview",
+    "display": "line",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "churn_by_activation_speed": {
     "name": "Churn rate by activation speed",
     "collection": "Revenue",
     "display": "bar",
+    "params": [
+      "segment",
+      "lead_source"
+    ],
+    "required": []
+  },
+  "cohort_accounts": {
+    "name": "Cohort accounts",
+    "collection": "Revenue",
+    "display": "table",
     "params": [
       "segment",
       "lead_source"
@@ -172,6 +217,19 @@ export const cards = {
     "params": [
       "segment",
       "lead_source"
+    ],
+    "required": []
+  },
+  "composition_deals": {
+    "name": "Deals in the forecast",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
     ],
     "required": []
   },
@@ -300,6 +358,56 @@ export const cards = {
     "params": [],
     "required": []
   },
+  "forecast_by_month": {
+    "name": "Forecast by month",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "forecast_composition": {
+    "name": "Forecast composition",
+    "collection": "Overview",
+    "display": "bar",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "forecast_track_record": {
+    "name": "Past forecasts against actual",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "funnel_deals": {
+    "name": "Funnel deals",
+    "collection": "Pipeline",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "grr": {
     "name": "Gross revenue retention (GRR)",
     "collection": "Revenue",
@@ -308,6 +416,19 @@ export const cards = {
       "date_to",
       "segment",
       "lead_source"
+    ],
+    "required": [
+      "date_to"
+    ]
+  },
+  "health_accounts": {
+    "name": "Accounts by health",
+    "collection": "Risk",
+    "display": "table",
+    "params": [
+      "date_to",
+      "segment",
+      "owner_id"
     ],
     "required": [
       "date_to"
@@ -434,6 +555,19 @@ export const cards = {
     ],
     "required": []
   },
+  "pipeline_by_stage": {
+    "name": "Open pipeline by stage",
+    "collection": "Overview",
+    "display": "bar",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "pipeline_created": {
     "name": "Pipeline created (USD)",
     "collection": "Pipeline",
@@ -447,6 +581,20 @@ export const cards = {
     ],
     "required": []
   },
+  "pipeline_movement": {
+    "name": "Pipeline movement",
+    "collection": "Pipeline",
+    "display": "bar",
+    "params": [
+      "quarter_start",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": [
+      "quarter_start"
+    ]
+  },
   "platform_mrr": {
     "name": "Platform MRR (USD)",
     "collection": "Revenue",
@@ -459,6 +607,67 @@ export const cards = {
     "required": [
       "date_to"
     ]
+  },
+  "quarter_forecast": {
+    "name": "Quarter-end forecast",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "quarter_forecast_deals": {
+    "name": "Deals in the quarter-end forecast",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "quarter_rate_deals": {
+    "name": "Deals behind the chance of winning by quarter end",
+    "collection": "Overview",
+    "display": "table",
+    "params": [],
+    "required": []
+  },
+  "rep_accounts": {
+    "name": "Rep accounts",
+    "collection": "Team",
+    "display": "table",
+    "params": [
+      "owner_id"
+    ],
+    "required": []
+  },
+  "rep_scorecard": {
+    "name": "Rep scorecard",
+    "collection": "Team",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "basis_days",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "reps_below_target": {
+    "name": "Reps forecast below target",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "owner_id"
+    ],
+    "required": []
   },
   "revenue_at_risk": {
     "name": "Revenue at risk (USD)",
@@ -548,8 +757,62 @@ export const cards = {
     ],
     "required": []
   },
+  "sales_headline": {
+    "name": "Sales against target",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "sales_ratios": {
+    "name": "Win rate, sales cycle and deal size",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "basis_days",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
   "sales_velocity": {
     "name": "Sales velocity by group",
+    "collection": "Pipeline",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "basis_days",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "slippage_by_quarter": {
+    "name": "Slippage by quarter",
+    "collection": "Pipeline",
+    "display": "bar",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "source_deals": {
+    "name": "Source deals",
     "collection": "Pipeline",
     "display": "table",
     "params": [
@@ -559,6 +822,24 @@ export const cards = {
       "lead_source",
       "owner_id"
     ],
+    "required": []
+  },
+  "stage_by_close_month": {
+    "name": "Open pipeline by close month",
+    "collection": "Pipeline",
+    "display": "bar",
+    "params": [
+      "segment",
+      "lead_source",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "stage_rate_deals": {
+    "name": "Deals behind the chance of winning",
+    "collection": "Overview",
+    "display": "table",
+    "params": [],
     "required": []
   },
   "take_rate": {
@@ -593,6 +874,19 @@ export const cards = {
       "date_from",
       "date_to",
       "segment",
+      "owner_id"
+    ],
+    "required": []
+  },
+  "top_deals": {
+    "name": "Top deals closing",
+    "collection": "Overview",
+    "display": "table",
+    "params": [
+      "date_from",
+      "date_to",
+      "segment",
+      "lead_source",
       "owner_id"
     ],
     "required": []

@@ -33,6 +33,14 @@ Toolchain: Python 3.12 via `uv`, Node 24 LTS via `pnpm`. Docker for the stack.
 13. Tag reusable lessons `#skill`, and for each stage note what was generic vs domain-specific. Stage 11 is built from these.
 14. UTC everywhere (D15): generated data, staging, marts, database sessions, the front end and charts. Never introduce a local time zone; a source that lands local times is converted to UTC in staging.
 
+15. **Accuracy test, always** (owner, 2026-11-29). After any change to data, a model, a query, a
+    metric definition or a figure on a dashboard, run `make accuracy` and don't commit over a
+    failure. It runs the dbt tests, unit tests, golden checks, the reconciliation between charts
+    and `scripts/accuracy*.py`, which recalculates figures from the generator's data without SQL and
+    compares them with the dashboard server. A new query or figure gets a recalculation in
+    those scripts in the same change; report the "NOT CHECKED" list, never hide it. Figures
+    must follow `metrics/metrics.yml` (the semantic layer); where a definition is missing, say so.
+
 ## Workflow
 
 - One branch per stage (`stage-N-<name>`). Merge to `main` only through a PR with green CI. Tag the merge commit `gate-N`, and add a line to `docs/gates/log.md`.

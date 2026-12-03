@@ -177,16 +177,16 @@ def compare(
 
 
 # ── Database ─────────────────────────────────────────────────────────────
-def connect():
-    """bi_reader from env only (cloud-ready rule 1); the local synthetic DB only (D12)."""
+def connect(user: str | None = None, password: str | None = None):
+    """From env only (cloud-ready rule 1), bi_reader unless told; the local synthetic DB (D12)."""
     import psycopg2
 
     return psycopg2.connect(
         host=os.environ.get("DATA_DB_HOST", "localhost"),
         port=int(os.environ.get("DATA_DB_HOST_PORT", "55432")),
         dbname=os.environ.get("DATA_DB_NAME", "sendfast"),
-        user=os.environ.get("BI_READER_USER", "bi_reader"),
-        password=os.environ["BI_READER_PASSWORD"],
+        user=user or os.environ.get("BI_READER_USER", "bi_reader"),
+        password=password or os.environ["BI_READER_PASSWORD"],
         sslmode=os.environ.get("DATA_DB_SSLMODE", "disable"),
         options="-c timezone=UTC",
     )

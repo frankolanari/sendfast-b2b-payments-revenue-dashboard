@@ -2,7 +2,7 @@
 # Compile: make compile-maps CRM=hubspot
 
 crm: hubspot
-contract_version: 2.0.0
+contract_version: 2.1.0
 source_schema: crm_hubspot # where the CRM sync lands HubSpot's raw tables
 timezone: UTC # HubSpot lands naive timestamps; they are UTC (everything in this project is UTC)
 
@@ -112,3 +112,26 @@ opportunity_stage_history:
     entered_at: timestamp
   values:
     stage: *deal_stages
+
+opportunity_history: # one row per change of a deal's amount or close date
+  source: deal_property_history
+  supported: true
+  filter: "property_name in ('amount', 'closedate')"
+  columns:
+    opportunity_id: object_id
+    field: property_name
+    changed_at: timestamp
+    amount_usd: { expr: "case when property_name = 'amount' then value end" }
+    close_date: { expr: "case when property_name = 'closedate' then value end" }
+  values:
+    field:
+      amount: amount
+      closedate: close_date
+
+sales_targets: # HubSpot goals: one per owner per quarter
+  source: goals
+  supported: true
+  columns:
+    owner_id: hubspot_owner_id
+    quarter_start: hs_start_datetime
+    target_usd: hs_target_amount

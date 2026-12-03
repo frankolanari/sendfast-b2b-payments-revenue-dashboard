@@ -16,6 +16,7 @@ export function Funnel({
   stageLabel = (s) => String(s),
   details,
   unit = "deals",
+  onSelect,
 }: {
   rows: Row[];
   stage: string;
@@ -25,6 +26,8 @@ export function Funnel({
   details?: (index: number) => TooltipRow[];
   /** What each step counts, for labels and tooltips. */
   unit?: string;
+  /** Clicking a step: open what is behind it. Without it, a click pins the tooltip. */
+  onSelect?: (index: number) => void;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
@@ -54,13 +57,17 @@ export function Funnel({
           <button
             key={d.label}
             type="button"
-            className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring ${onSelect ? "cursor-pointer" : ""}`}
             aria-label={`${d.label}: ${d.displayValue} ${unit}`}
-            aria-pressed={pinned === i}
+            aria-pressed={onSelect ? undefined : pinned === i}
             onMouseEnter={() => setHover(i)}
             onFocus={() => setHover(i)}
             onBlur={() => setHover(null)}
-            onClick={() => setPinned((p) => (p === i ? null : i))}
+            onClick={() => {
+              if (!onSelect) return setPinned((p) => (p === i ? null : i));
+              setHover(null);
+              onSelect(i);
+            }}
             onKeyDown={(e) => e.key === "Escape" && setPinned(null)}
           />
         ))}

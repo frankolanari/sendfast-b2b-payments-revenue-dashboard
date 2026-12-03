@@ -48,3 +48,7 @@
         ) then 'internal'
     end
 {%- endmacro %}
+
+{% macro quarter_of(d) -%}
+    cast(date_trunc('quarter', {{ d }}) as date)
+{%- endmacro %}

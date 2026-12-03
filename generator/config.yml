@@ -29,6 +29,14 @@ crm:
   stage_skip_rate: 0.15
   stage_backward_rate: 0.08
   reopen_rate: 0.04
+  amount_change_rate: 0.35 # share of deals whose amount was revised at least once
+  amount_change_sigma: 0.2 # size of a revision (log-normal)
+  amount_change_drift: 0.05 # revisions lean downwards (discounting)
+
+targets: # seeded sales targets; the dashboard can change them
+  growth: 0.10 # a rep's average won per quarter over the last four, plus this
+  floor_usd: 25000
+  rounding_usd: 5000
 
 customers:
   live_delay: # days from won to go-live: a fast majority, a slow tail, and some never

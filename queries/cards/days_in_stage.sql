@@ -13,8 +13,8 @@ inner join analytics.dim_stages as s on t.stage = s.stage
 where s.is_open_stage and t.days_in_stage is not null
   [[ and t.entered_at >= {{date_from}} ]]
   [[ and t.entered_at < cast({{date_to}} as date) + 1 ]]
-  [[ and t.segment = {{segment}} ]]
-  [[ and t.lead_source = {{lead_source}} ]]
-  [[ and t.owner_id = {{owner_id}} ]]
+  [[ and t.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and t.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and t.owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 group by t.stage, s.stage_rank
 order by s.stage_rank

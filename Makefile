@@ -21,6 +21,8 @@ SERVED := uv run python scripts/dashboard_checks.py serve
         answer-keys answer-keys-check stories profile-charts generate-timed gate-3 \
         dev db-roles dbt-docs gate-4 gate-5 gate-6 gate-7 web-check e2e lighthouse reader-check golden-3way \
         query-time worker-check card-registry card-registry-check \
+        overview-check \
+        accuracy accuracy-figures accuracy-semantic semantic-check \
         generate compile-maps transform golden conformance web snapshot demo gate-0 gates
 
 help: ## List targets
@@ -81,7 +83,7 @@ generate-timed: env ## Full-scale generate + load must finish in under 5 minutes
 # psql runs inside the local data container; CI sets PSQL to a host psql client instead.
 PSQL ?= docker compose exec -T postgres-data psql -U $(DATA_DB_ADMIN_USER) -d $(DATA_DB_NAME)
 
-db-roles: env ## Create/refresh the transformer, bi_reader and conformance roles and grants
+db-roles: env ## Create/refresh the database roles, grants and the app schema
 	@$(PSQL) -q -v ON_ERROR_STOP=1 -v transformer_password='$(TRANSFORMER_PASSWORD)' \
 	  -v bi_reader_password='$(BI_READER_PASSWORD)' -v conformance_password='$(CONFORMANCE_PASSWORD)' \
 	  -f - < deploy/sql/roles.sql
@@ -105,6 +107,10 @@ compile-idempotent: ## Compile twice; the second run must change nothing
 dbt-parse: ## dbt parses the project (Jinja, sources, refs, tests) without a database
 	$(DBT) parse $(DBT_DIRS)
 
+# ── Semantic layer (PLAN.md D7) ──────────────────────────────────────────
+semantic-check: dbt-parse ## dbt metrics agree with metrics/metrics.yml (names, labels, definitions)
+	uv run python scripts/semantic_check.py
+
 # ── Pipeline (built in later stages) ─────────────────────────────────────
 generate: env ## Generate seeded synthetic data and load the raw schemas (SCALE=1.0 by default)
 	$(GEN) generate --scale $(SCALE)
@@ -112,6 +118,18 @@ compile-maps: ## CRM YAML map -> dbt staging models (CRM=hubspot by default)
 	uv run python scripts/compile_mappings.py compile --crm $(CRM)
 transform: env compile-maps db-roles ## dbt build: staging -> intermediate -> marts, all tests (CRM=hubspot)
 	$(DBT) build $(DBT_DIRS)
+# ── Overview reconciliation (Stage 7B) ───────────────────────────────────
+overview-check: env ## The Overview's charts reconcile with its headline figures
+	$(SERVED) -- uv run python scripts/overview_check.py
+
+# ── Accuracy test (run after every change to data or a dashboard) ────────
+accuracy-figures: env ## Recalculate the dashboard's figures without SQL and compare
+	$(SERVED) -- uv run python scripts/accuracy.py --scale $(SCALE)
+accuracy-semantic: env dbt-parse ## Accuracy: dashboard figures vs the dbt semantic layer
+	$(SERVED) -- uv run python scripts/accuracy_semantic.py --scale $(SCALE)
+accuracy: transform semantic-check test golden-3way overview-check accuracy-figures accuracy-semantic ## Accuracy test: dbt tests, unit tests, golden, reconciliation, recalculation, semantic layer
+	@echo "Accuracy test passed."
+
 # ── Query layer (Stage 6) ────────────────────────────────────────────────
 card-registry: ## Regenerate the card registry and server SQL from queries/
 	uv run python scripts/export_card_registry.py
@@ -172,7 +190,7 @@ gate-4: gate-3 transform ## G4: dbt build with zero test failures, identity matc
 gate-5: gate-4 golden ## G5: every metric in metrics.yml matches the answer key (+ G0-4)
 	@echo "Gate 5 passed."
 
-gate-6: gate-5 reader-check golden-3way query-time ## G6: reader permissions, three-way golden, every query <= 2 s (+ G0-5)
+gate-6: gate-5 reader-check golden-3way query-time overview-check semantic-check accuracy-figures accuracy-semantic ## G6: reader permissions, golden, every query <= 2 s, accuracy and semantic layer (+ G0-5)
 	@echo "Gate 6 passed."
 
 gate-7: gate-6 web-check worker-check snapshot e2e lighthouse ## G7: typecheck, tests, build, Workers runtime, e2e with no console errors, Lighthouse >= 90 (+ G0-6)

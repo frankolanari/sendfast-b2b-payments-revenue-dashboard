@@ -211,6 +211,16 @@ def test_answer_key_has_every_golden_metric(key):
         "top10_revenue_concentration",
         "revenue_at_risk_usd",
         "net_revenue_12m_per_account_by_lead_source",
+        "won_usd",
+        "stage_probability",
+        "weighted_pipeline_usd",
+        "forecast_usd",
+        "quarter_end_forecast_usd",
+        "target_attainment",
+        "pipeline_coverage",
+        "slippage_rate",
+        "forecast_accuracy",
+        "pipeline_movement_usd",
     }
     assert set(key["metrics"]) == expected
     assert all(m.get("definition") for m in key["metrics"].values())

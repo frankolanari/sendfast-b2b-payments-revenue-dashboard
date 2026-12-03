@@ -9,24 +9,24 @@ with start_rev as (
     from analytics.fct_revenue_monthly as r
     inner join analytics.dim_accounts as a on r.account_id = a.account_id
     where r.revenue_month = cast(date_trunc('month', cast({{date_from}} as date)) - interval '1 month' as date)
-      [[ and a.segment = {{segment}} ]]
-      [[ and a.lead_source = {{lead_source}} ]]
+      [[ and a.segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and a.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 ),
 end_rev as (
     select coalesce(sum(r.net_revenue_usd), 0) as amount_usd
     from analytics.fct_revenue_monthly as r
     inner join analytics.dim_accounts as a on r.account_id = a.account_id
     where r.revenue_month = cast(date_trunc('month', cast({{date_to}} as date)) as date)
-      [[ and a.segment = {{segment}} ]]
-      [[ and a.lead_source = {{lead_source}} ]]
+      [[ and a.segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and a.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
 ),
 moves as (
     select category, sum(amount_usd) as amount_usd, sum(account_count) as account_moves
     from analytics.fct_revenue_bridge
     where revenue_month >= cast(date_trunc('month', cast({{date_from}} as date)) as date)
       and revenue_month <= {{date_to}}
-      [[ and segment = {{segment}} ]]
-      [[ and lead_source = {{lead_source}} ]]
+      [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+      [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
     group by category
 )
 select 'start' as step, 0 as step_order, amount_usd, cast(null as bigint) as account_moves from start_rev

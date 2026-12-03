@@ -431,6 +431,452 @@ The owner asked for this to be noted for building that business, and not to spra
 **Generic vs specific (#skill):** generic: a renamed CI job blocks merges until branch protection is renamed too. Specific: none.
 **Tags:** #skill
 
+## 2026-11-27 · Stage 7 · Gate 7 passed: merged and tagged
+**Type:** gate-pass
+**What happened:** PR #9 merged with 10/10 required checks green on `0be7c7a`; the merged tree matches that commit; tagged `gate-7` on `b625fd0`. Stage 7B branch opened.
+**Generic vs specific (#skill):** generic: compare the merged tree with the approved commit before tagging. Specific: none.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Start: deal history already half exists, and does not add up
+**Type:** surprise
+**What happened:** The generator already writes close-date changes to `deal_property_history`, but for 93 of 1,221 deals (69 open, 24 with the planted bad close date) the last recorded value is not the deal's current close date. Amounts have one row per deal and never change. The proposal's test (last history value equals the current value) would fail today, so the generator has to add the missing changes and amount revisions, from a new random stream.
+**Why it matters:** Slippage and pipeline movement would not reconcile on this history.
+**Generic vs specific (#skill):** generic: before building on a history table, check that it ends at the current state. Specific: HubSpot property history.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decisions: test extensions, flexible targets
+**Type:** decision
+**What happened:** The owner approved extending two exact-list tests (see docs/gates/log.md). Asked how targets should be seeded (team quota, or each rep's own history plus growth), the owner wants the flexibility to use either, with the individual basis as the default, and targets still changeable to any amount. The agent was asked to confirm its reading before going on.
+**Why it matters:** Targets need a basis choice as well as an amount, in the data, the storage and the screens.
+**Generic vs specific (#skill):** generic: offer a sensible default and let the manager override it. Specific: quarterly rep quotas.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decision: layered targets with editable growth
+**Type:** decision
+**What happened:** The agent first offered a choice between team-quota and individual targets. The owner pointed out that both are normally used together: a team target sets a baseline for everybody, and individual targets are then set higher or lower. The owner asked where the 10% growth came from; the agent had picked it as a placeholder with no source and said so (won value in the generated data was about 3% lower in the latest four quarters than in the four before). Decided: layered targets; 10% is acceptable as the default if it can be edited. Rep targets are stored as baseline plus adjustment so a baseline change moves everyone.
+**Options considered / pushback:** Pick one of two methods per rep; start growth at 0%.
+**Why it matters:** A default that the agent invents has to be labelled as invented and be editable.
+**Generic vs specific (#skill):** generic: layered defaults with overrides; state the source of every default. Specific: quarterly rep quotas.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Data layer built; sales numbers match two independent computations
+**Type:** milestone
+**What happened:** Contract 2.1.0 (deal history, sales targets), generator, HubSpot map, app schema with a write-only-targets role, marts and nine metric definitions. All 19 existing golden values are identical at both scales; the nine new ones match an answer key written separately in Python (28/28 at scale 1.0 and 0.1). Of 30 raw tables checked across both scales, only the deal history changed and the goals table is new; every earlier stage and close-date row is still there. Old rows for deal amounts now hold the value at creation. A target edit changes the view at once, survives a reload and rebuild, and the new role is refused outside its table.
+**Options considered / pushback:** Rep attainment is very uneven (0% to 593% in July to September 2026) because won deals are few and large; reported to the owner as a design point rather than tuned away.
+**Why it matters:** Writing the key without looking at the SQL makes agreement mean something.
+**Generic vs specific (#skill):** generic: fingerprint raw tables before changing a generator. Specific: pipeline movement categories.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner approval: a third test edit
+**Type:** decision
+**What happened:** Gate 2 failed on a compiler test that expected the raw history table to leave the sources when stage history is unsupported. The new deal history reads the same table. The owner chose to add one line to the test (mark both unsupported) over splitting the raw table.
+**Why it matters:** The assertion is unchanged; the test's setup follows the new map.
+**Generic vs specific (#skill):** generic: two canonical tables can share one raw table. Specific: HubSpot property history.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Gates 0-6 passed without linting the new files
+**Type:** surprise
+**What happened:** Gate 6 passed on the data work, then the commit hook refused it: style errors in the new SQL and Python. `make lint` runs on files git already tracks, so untracked files are never checked. The same thing caused a false pass at Stage 0. After staging the files, linting was clean and gates 0-6 passed again.
+**Why it matters:** A local gate can pass on code it never looked at; CI would have caught it only after a push.
+**Generic vs specific (#skill):** generic: stage new files before running a file-based lint gate. Specific: pre-commit's `--all-files`.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Server: the first write path
+**Type:** milestone
+**What happened:** `PUT /api/targets` saves or removes one target edit as `target_writer`. With no login, it needs a local setting, a local database and a local request, and the Node server now listens on 127.0.0.1 only (it listened on every interface before). Server tests written for the endpoint (41 pass). On Node and the Workers runtime: an edit moves attainment, invalid input writes nothing, removal restores the seeded target. The writer permission check was shown to fail when the role was given one extra grant.
+**Why it matters:** A write endpoint without sign-in is only safe if nothing off this machine can reach it.
+**Generic vs specific (#skill):** generic: a separate role per write path; prove a permission check can fail. Specific: sales targets.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · The forecast, as defined, ran high every quarter
+**Type:** surprise
+**What happened:** Preparing the screen proposal, forecast at quarter start (stage-weighted pipeline) was above actual won in all 7 completed quarters; actual came in 11% to 66% below it. The cause has not been investigated. The definition is the approved one and is unchanged; the proposal shows the track record beside the forecast.
+**Why it matters:** A forecast shown without its record would mislead the person reading it.
+**Generic vs specific (#skill):** generic: backtest a forecast before putting it on a dashboard. Specific: stage-weighted pipeline.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner note: one period control, and a filter per chart
+**Type:** decision
+**What happened:** While reviewing the screen proposal, the owner noted: a period control that defaults to dates and can switch to week, month, quarter or year; a general filter for the page plus each chart's own filter, which detaches that chart until cleared and returns instantly. Noted only; answers to the proposal's questions are still to come, and nothing is built.
+**Why it matters:** Replaces the proposed quarter picker and touches every chart, the static demo and what a target means for a non-quarter period.
+**Generic vs specific (#skill):** generic: page-level filters with per-chart overrides. Specific: quarterly targets.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decision: how weeks count
+**Type:** decision
+**What happened:** The owner wants weeks counted from a chosen start date. The agent first offered two options built on weekdays and month edges, which missed the point. Decided: week 1 starts on the picked date and every week is seven days, even across a month end.
+**Why it matters:** One simple rule, and weeks always compare like with like. Weeks will not add up to calendar months.
+**Generic vs specific (#skill):** generic: confirm a date rule with a worked example before designing options. Specific: none.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decision: what win rate, cycle and deal size are based on
+**Type:** decision
+**What happened:** Instead of a fixed last-three-months comparison, the owner wants a switch: the selected period, or an adjustable number of days (default 90) ending with the period, for when a short period holds too few deals.
+**Why it matters:** The reader controls the sample behind a ratio, so the screen must say which basis and how many deals.
+**Generic vs specific (#skill):** generic: let small-sample metrics use a longer lookback, and label it. Specific: sales ratios.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decisions: deal size, and how targets are kept
+**Type:** decision
+**What happened:** Median deal size approved. A CRM target is the default; a changed target is remembered until changed again; production editing is limited to people with permission, and others can try values without saving them.
+**Why it matters:** Needs a permission model at Stage 10 and a clear split between trying and saving.
+**Generic vs specific (#skill):** generic: separate what-if from saved settings. Specific: sales targets.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decision: PGlite for the static demo
+**Type:** decision
+**What happened:** The owner asked for a light database so targets can be edited in the static demo, then why not the project's Postgres. Approved PGlite (Postgres in the browser), while saying the agent's explanation had not made sense.
+**Why it matters:** The short version that should have come first: a published page cannot reach a database on the owner's computer, so the demo carries a small one of its own.
+**Generic vs specific (#skill):** generic: lead with one plain sentence of reason, not a comparison table. Specific: none.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner approval of the screens
+**Type:** decision
+**What happened:** Approved: three "needs attention" lists, a per-rep share of clean open deals, target changes carrying into later quarters, the forecast shown with its record of running high, and page-check updates that remove no current check.
+**Why it matters:** Screen building can start.
+**Generic vs specific (#skill):** generic: end a long design discussion with a short yes-or-no list. Specific: none.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Overview on the live preview, with the new filters
+**Type:** milestone
+**What happened:** The Overview page, the period control (dates, week, month, quarter, year), per-chart filters and the basis switch are live on :5174. Target settings now carry into later quarters. The scorecard query first took 2.04 s (limit 2 s): the database's row estimates for generated date lists triggered just-in-time compilation; storing the date lists as tables brought it to under 0.5 s. A first screenshot showed the target line and the weighted-pipeline bars in nearly the same orange; the line is now white. Not yet done: Team, the other pages' changes, the static demo and the page checks.
+**Why it matters:** The filter pattern is in place before it is repeated across the other pages.
+**Generic vs specific (#skill):** generic: build one page end to end on the new filter model before converting the rest; look at it before calling it done. Specific: PGlite and pipeline pages still to come.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decision: gauges on the target cards
+**Type:** decision
+**What happened:** The owner wanted more than one big number on the target cards and pointed to shadcn.io. The agent found the stats cards there are paid, proposed a bullet bar, ring or gauge, and recommended the bar. The owner chose the gauge, which the project already had installed. Three bugs showed up only in screenshots: all three centre labels stacked on one card (the kit leaves the gauge's host unpositioned), figures overlapping the title when no gauge was drawn, and a missing target reading as "$0 left to win" because Postgres `greatest()` skips nulls.
+**Why it matters:** Typecheck and 90 tests passed through all three.
+**Generic vs specific (#skill):** generic: screenshot each state (no data, filtered, met) of a new component; check null handling in `greatest`/`least`. Specific: shadcn.io gauge.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner pushback: written findings don't scale
+**Type:** decision
+**What happened:** The owner rejected sentence-style findings on the cards ("past forecasts ran high..."): they read as written by someone who already knew the results, and keeping them right on real data would be complex. Wants figures as the headline with a gauge, and a solid or linear gauge. The agent put three styles side by side on a temporary preview page (/gauges). The choice, and whether findings go from every chart, are open.
+**Options considered / pushback:** The findings are computed from the data, but each sentence template only fits the cases its author foresaw.
+**Why it matters:** This reverses the owner's 2026-11-25 rule (name, finding, note), which the earlier pages follow.
+**Generic vs specific (#skill):** generic: a dashboard meant for unknown data should lead with labelled figures; narrative is for a report. Specific: none.
+**Tags:** #skill
+
+## 2026-11-27 · Stage 7B · Owner decision: linear gauge on the target cards
+**Type:** decision
+**What happened:** From the three styles shown, the owner sent a screenshot of shadcn.io's own linear gauge example. The target cards now follow it: title and measure, figure over a notched bar, goal and period in a footer. The sentence findings on those cards are gone; the forecast's record shows as a labelled range.
+**Why it matters:** A reference screenshot settled in one step what descriptions had not.
+**Generic vs specific (#skill):** generic: ask for, or work from, a visual reference; use fixed forms with figures slotted in. Specific: shadcn.io linear gauge.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Owner: mark the target on the bar
+**Type:** decision
+**What happened:** The owner wants the target on the bar: at its end while short of it, inside it once passed, with the excess in a second colour and the target amount written. The installed gauge colours a straight bar one way only, so the bar is now the project's own component, with its rounding rules tested (never full short of the target, never level just past it). The first excess colour came out blue: the "positive" chart token is the blue end of the diverging scale; the status green is used.
+**Options considered / pushback:** The kit's gauge with a gradient; a second overlaid gauge.
+**Why it matters:** The coverage card now reads the same way as the other two, and its arbitrary 4x full scale is gone.
+**Generic vs specific (#skill):** generic: check what a colour token's name resolves to before relying on it. Specific: target cards.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Owner: a progress bar only where something is progressing
+**Type:** decision
+**What happened:** The owner kept the bar for won against target and rejected it for forecast and coverage: a gauge implies something loading towards a target, a forecast is not happening yet, and the coverage bar could not be understood at a glance. "If the chart is not helping us do that, it's not the right chart." Five alternatives were put on a temporary page (/charts); the choice is open.
+**Why it matters:** One card style across three different questions misled on two of them. The agent had extended the bar to all three without asking what each one answers.
+**Generic vs specific (#skill):** generic: choose a chart by the question it answers (progress, comparison, ratio), not for a matching row of cards. Specific: forecast and coverage.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Owner: the percentage belongs where the bar stops
+**Type:** decision
+**What happened:** On the won card the share of target moved under the end of the filled bar, so the footer carries one fact less: only what is left to go, or how far over. When the percentage and the target label would collide, the target drops a line.
+**Why it matters:** Each number sits next to the thing it describes.
+**Generic vs specific (#skill):** generic: label a mark where it is drawn instead of repeating it in text. Specific: won card.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Overview expanded to four sections; forecast categories don't exist
+**Type:** milestone
+**What happened:** On the owner's written brief the Overview gained cumulative actual, forecast and target, a forecast composition bar and a pipeline health section. The brief asked for Commit and Best Case; the CRM data has no forecast category, so none was inferred from stages: the open part is split by stage and the card says why. New reconciliation check: trend, composition, coverage and stage chart agree with the headline in seven filter cases. Also fixed on the way: page overflow on phones (the navigation), a filter bar that covered most of a phone screen, and overlapping stage names.
+**Why it matters:** A chart asked for by name can need data that doesn't exist; saying so beats a plausible guess.
+**Generic vs specific (#skill):** generic: check a brief's categories against source columns before building; reconcile every new chart with the headline it breaks down. Specific: HubSpot forecast categories.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · An older test has been failing since the period filter change
+**Type:** surprise
+**What happened:** `test_periods_match_the_front_end` reads the period presets from the filter file; they moved to `lib/period.ts` on 2026-11-27. The commits after that ran web tests and golden checks but not the Python tests, so it went unnoticed. Not edited: it needs the owner's approval (rule 1a), together with updating the snapshot exporter for the new periods.
+**Why it matters:** Run the whole test set before a commit, not only the part that was touched.
+**Generic vs specific (#skill):** generic: a cross-language test breaks from either side. Specific: snapshot presets.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · A numbers audit, and the error it found
+**Type:** surprise
+**What happened:** The owner asked for an audit that always runs. The golden checks covered 28 metrics; most figures on the new screens had no independent check. `scripts/audit.py` recalculates them from the generator's data without SQL, over 9 periods and 7 filters. Its first run: 30,334 figures, 189 disagreeing, all the rep scorecard's sales cycle (median over won and lost deals; the definition says won) and the velocity built on it. The card is not yet on any screen. After the fix, after adding the older pipeline queries and the remaining Overview figures, every recalculated figure agrees: 60,647 at full scale, 45,583 at scale 0.1. 27 queries (revenue, risk, account and lead funnel) still have no recalculation.
+**Why it matters:** 28/28 golden had passed throughout: a check only covers what it looks at. The error came from a definition written a second time in a query.
+**Generic vs specific (#skill):** generic: audit what the screen receives against an independent recalculation, and print what is not covered. Specific: sales cycle.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · The accuracy test covers every query
+**Type:** milestone
+**What happened:** The owner named it the accuracy test and asked for everything left uncovered. Revenue, payments, leads, health, retention and Account 360 are now recalculated from the generator's data without SQL: no query is left unchecked; 88,036 figures agree at full scale and 63,097 at scale 0.1, in under 40 s. A deliberately broken threshold produced 106 disagreements. Every disagreement met while building these parts was in the test itself (cents rounded too early, take rate measured by days, fractions of a second), fixed by matching the written rule, not by loosening a tolerance. Two definition questions surfaced: 276 of 2,033 revenue "moves" in the last 12 months are changes under one cent, and revenue figures use whole months whatever days are picked. Not covered: browser formatting, page-derived percentages, every column of every query, and a metric layer that enforces definitions (not built; the owner asked for it through dbt).
+**Options considered / pushback:** An independent recalculation proves agreement; it does not by itself give each metric one definition.
+**Why it matters:** Coverage went from 28 metrics at one period to every query across periods and filters.
+**Generic vs specific (#skill):** generic: prove a new check can fail; treat each mismatch as unknown until traced to the test or the product. Specific: payments revenue rules.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Owner approvals; the old test fixed; semantic layer handed off
+**Type:** decision
+**What happened:** The owner approved updating the failing snapshot test and building a dbt semantic layer. The test now matches the front end's new files exactly; the demo export gained the current and last quarter and October, so the Overview works in the static demo and joined the browser and accessibility checks. The semantic layer starts in a new session from a written plan, because this one had grown very long.
+**Why it matters:** The whole accuracy test passes again, so the work could be committed.
+**Generic vs specific (#skill):** generic: hand over large new work with a plan that names the safety net and the open decisions. Specific: MetricFlow.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Semantic layer spike: it works, but a monthly source can't answer day ranges
+**Type:** surprise
+**What happened:** Step 1 of the semantic layer plan. `dbt-metricflow` 0.16.0 installs beside the pinned dbt Core 1.12.7 without moving any existing package (Core already depends on the same `metricflow` 0.214.0). One metric, `won_usd`, on `fct_sales_forecast_month`, gives 2,198,900 for the golden quarter, equal to the answer key; quarters and the segment split match direct SQL. The catch: asked for 15 to 20 September 2026, it returned 740,800, the whole month, while the deal-level mart gives 261,700 for those days. No warning. The Overview card filters by day.
+**Why it matters:** A semantic model has to sit at the finest grain the screen filters by, or the comparison is silently about a different period.
+**Generic vs specific (#skill):** generic: test a metric layer with a range smaller than its source grain. Specific: monthly sales mart.
+**Tags:** #skill
+
+## 2026-11-29 · Stage 7B · Dictionary and semantic layer: checked equal; Won moved to the deal mart
+**Type:** decision
+**What happened:** The owner took the recommendation to build `won_usd` on `fct_deal_forecast` and delegated step 2. `won_usd` now agrees with the deal source data for 20 of 20 combinations of day ranges and filters, including the ranges the monthly mart got wrong. `metrics.yml` and the dbt metrics stay hand-written with a check that names, labels and definitions are equal; D7 amended. The check is not built yet.
+**Options considered / pushback:** Generating either file from the other was rejected: each holds things the other has no natural place for.
+**Why it matters:** The dictionary stays readable, and a changed definition can't pass in one place only.
+**Generic vs specific (#skill):** generic: when two files share a few fields, check equality before writing a generator. Specific: MetricFlow YAML, golden queries.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Owner approvals: one-cent moves, whole-month labels, labelled figures
+**Type:** decision
+**What happened:** The owner approved every recommendation. A revenue move now counts toward the account count only from one cent: 276 of 2,213 moves in the last 12 months fell out (1,937 left); their amounts stay in the totals, so the bridge still adds up. The accuracy rule was changed first and failed with 48 disagreeing counts, then the model was changed and all 88,036 figures agreed. Revenue and take rate figures now say "whole months", with a browser check. Sentence findings are to be replaced with labelled figures when the remaining pages are reworked. The handoff plan's "2,033" total did not match the table (2,213).
+**Why it matters:** A count that includes changes of a fraction of a cent reports activity that isn't there.
+**Generic vs specific (#skill):** generic: set a materiality floor for counts, keep the money in the totals. Specific: revenue bridge.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Overview metrics in dbt, the equality check, and two silent dbt behaviours
+**Type:** surprise
+**What happened:** Step 3: seven dictionary metrics shown on the Overview are in dbt (won, weighted pipeline, forecast, attainment, coverage, win rate, sales cycle), plus three supporting metrics, and `make semantic-check` (in `make accuracy`) holds names, labels and definitions equal to `metrics.yml`. A one-off comparison with the dashboard server and the answer key first found empty results where the card shows 0: dbt 1.12.7 accepts `fill_nulls_with` in the new metric spec and drops it. Fixed with `coalesce` in derived metrics. Editing a derived metric then broke `dbt parse` ("two metrics with the name"): partial parsing, now switched off in `dbt_project.yml`. Last, 133 of 135 comparisons agree; the other two differ in the sixth decimal because the card rounds a part-month target to cents before dividing.
+**Why it matters:** An accepted setting that does nothing is only found by comparing results.
+**Generic vs specific (#skill):** generic: compare a metric layer on empty and part periods, not only the headline period; read the generated SQL when a setting seems ignored. Specific: MetricFlow on dbt 1.12.7.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Owner decisions: unrounded targets; what take rate's volume covers
+**Type:** decision
+**What happened:** The owner approved both recommendations. Attainment, coverage and the reps-behind list now divide by the unrounded target and round money to cents only for display (nine places inside the query remove division noise, so a whole quarter's target stays exact). The accuracy rule changed first and failed on one rep's part-week attainment (2 cases), then passed with the queries changed. Payment volume stays by day; the take rate note now says its volume is over whole months.
+**Why it matters:** The dashboard and the dbt metrics now agree on part periods without loosening a tolerance.
+**Generic vs specific (#skill):** generic: round at the edge of the output, never before arithmetic. Specific: daily target spread.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Semantic layer step 4: shared calculations written once
+**Type:** milestone
+**What happened:** Row rules became mart columns (`win_value`, `won_amount_usd`, `won_cycle_days`, `due_usd`, `converted_value`). Ratios on filtered totals became database functions in `analytics` (attainment, left to win, coverage, sales velocity, failure rate, dispute rate, basis window), because a dashboard filters first and divides after, so a table can't hold them. A new unit test fails if a query or mart writes one of these rules by hand (11 rules failed before the move); a dbt test checks the functions' edge cases. 1,652 card responses (65 cards, periods and filters) were captured before and compared after: the only differences are float noise in the revenue bridge. Dead ends: the function hook first failed (`create schema if not exists` needs database rights the transformer doesn't have); the first rule list missed a won-amount sum written another way in deal outcomes.
+**Options considered / pushback:** dbt macros were not used: dashboard queries are plain SQL files, outside dbt. Not moved: single-use ratios (NRR, GRR, take rate, churn), the share of all created deals that were won (a different measure from win rate), and the answer-key golden queries, which stay separate on purpose.
+**Why it matters:** A changed rule now changes everywhere at once; the independent recalculation still checks it from outside.
+**Generic vs specific (#skill):** generic: row rules as columns, post-filter ratios as database functions, a source scan to keep it so, and a full before/after response capture for a refactor. Specific: the rules listed.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Semantic layer step 5: the accuracy test asks dbt too
+**Type:** milestone
+**What happened:** `make accuracy` now also compares the dashboard with every dbt metric over the same 9 periods and 7 filters: 4,877 figures across 10 cards and all 10 metrics agree, in about a minute. A defined metric that is never compared fails the run. It lists what has no comparison: 178 card figures on 56 cards (a figure is a card column); those rest on the independent recalculation. The first run showed 23 disagreements, all in the test: grouping by month widens a part month to the whole month, the same behaviour found in step 1, so each month is now asked for over its own days. Changing the sales cycle from median to average on purpose produced 506 disagreements. Not asked of the layer: targets under a segment or lead source filter (targets are per rep) and velocity grouped by rep, team or industry.
+**Why it matters:** Two independent routes now back the headline sales figures, and the gap that only one route covers is printed every run.
+**Generic vs specific (#skill):** generic: require every defined metric to be compared, print what isn't, and break a definition on purpose to prove the check. Specific: MetricFlow's time grain widening.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Semantic layer step 6: in gate 6 and CI; the plan is complete
+**Type:** milestone
+**What happened:** Gate 6 and CI now run the dictionary check and the semantic layer comparison. Rehearsed locally: CI's database steps on a brand-new database at scale 0.1 (63,097 recalculated figures and 4,676 semantic comparisons agree), then its other jobs, and Lighthouse scored 100 on all five pages. `make gate-7` then passed on the main database at full scale in under five minutes. One false start in the rehearsal: the shell passed each make command as a single word, so nothing ran until fixed. CI itself has not run: the branch is not pushed.
+**Why it matters:** The new checks now block a change that breaks them, not only warn whoever remembers to run them.
+**Generic vs specific (#skill):** generic: rehearse CI on a fresh database at CI's data size before pushing. Specific: none.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · The Team page
+**Type:** milestone
+**What happened:** Team is built: rep scorecard by team, target setting (baseline by growth or amount, per-rep adjustments, removal of a quarter's changes; local only, read-only in the demo), and open pipeline by rep and sales velocity moved from Pipeline, each chart with its own filter and labelled figures. Saving was exercised in a real browser against the live server and left no edits behind. Velocity now follows the last-N-days basis like the scorecard beside it: on the current quarter it had read $288 a day against $36,000 on 90 days. The owner approved the one-line test change that needed. dbt gained pipeline created. Audit: 107,116 recalculated figures and 5,963 semantic comparisons agree.
+**Why it matters:** Two figures with one name on one page must rest on the same days.
+**Generic vs specific (#skill):** generic: when charts move onto one page, check their bases agree. Specific: sales velocity.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · The Pipeline page
+**Type:** milestone
+**What happened:** Pipeline gained movement, slippage by quarter and open pipeline by close month; "Deal outcomes" and "Win rate by lead source" became Source performance (group-by and focus kept, win rate on deals closed in the period added to each group); the win rate and sales cycle figures went; every chart has its own filter and labelled figures. dbt gained lead conversion, slippage and pipeline movement, and a stage column for open pipeline. Audit: 107,210 recalculated figures and 10,413 semantic comparisons agree. Source performance mixes two bases on purpose, and says so: outcomes are of deals created in the period, the win rate of deals closed in it.
+**Why it matters:** Merging two charts put two different "share won" figures side by side; naming the basis on each keeps them honest.
+**Generic vs specific (#skill):** generic: when merging charts, label each figure with its population. Specific: source performance.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · The Account health page
+**Type:** milestone
+**What happened:** Accounts to act on and revenue concentration come first, health next, payments last; findings became labelled figures and each chart has its own filter. dbt gained failure rate, dispute and return rate (with their four counts) and revenue at risk, joined to accounts for segment and owner. Audit: 107,210 recalculated figures and 26,530 semantic comparisons agree. Top-10 concentration has no dbt metric: ranking accounts before summing is not something one MetricFlow query expresses. One audit run failed because targets were being edited in the live dashboard while it ran; the edits were left alone and the run repeated.
+**Why it matters:** An accuracy test against a database someone is editing compares two moments; run it on steady data.
+**Generic vs specific (#skill):** generic: a failure that moves between runs may be concurrent writes; check before debugging. Specific: target edits.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · The Revenue & retention page
+**Type:** milestone
+**What happened:** Findings became labelled figures, each chart has its own filter, and the monthly chart notes that the latest month reads low because its true-up is billed the month after. dbt gained net revenue, payment volume, take rate, platform MRR, activation days and first-year revenue by lead source. Audit: 28,178 semantic comparisons across 27 metrics and 35 cards, all agreeing. Net and gross revenue retention and the two logo churn rates have no dbt metric: they compare a cohort with itself a year earlier.
+**Why it matters:** Revenue figures now rest on two routes as the sales figures do.
+**Generic vs specific (#skill):** generic: say which dictionary metrics the semantic layer does not express. Specific: retention.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Account 360; the written findings are gone from every page
+**Type:** milestone
+**What happened:** Account 360 shows labelled figures and gives its revenue, volume and health charts their own period. The period totals moved from the browser into the two queries, checked by the recalculation (which failed first) and by the semantic layer for the largest and at-risk accounts. With this the sentence-building modules for Pipeline, Revenue, Risk and Account 360 are deleted, their fairness rules now tested on the figures. Audit: 107,245 recalculated figures and 28,258 semantic comparisons agree.
+**Why it matters:** A figure summed in the browser is a metric no check sees.
+**Generic vs specific (#skill):** generic: when replacing prose with figures, move any arithmetic the prose did into the query. Specific: account totals.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Dashboard complete, ready for the owner's review
+**Type:** milestone
+**What happened:** All pages in the approved layout are built. `make gate-7` passed on a fresh database at full scale (107,245 recalculated figures, 28,330 semantic comparisons), and the CI database and browser steps at scale 0.1 (74,804 and 20,666), with Lighthouse 100 on six pages. A phone-width check, added last, found Account 360 33 pixels too wide; fixed. Seen but not fixed: at phone width the Sankey labels and some chart axes crowd each other. Not done: design sign-off, push and CI, `gate-7b`, target editing in the static demo.
+**Why it matters:** The review can be about design and meaning; the arithmetic has two independent routes behind it.
+**Generic vs specific (#skill):** generic: add a viewport check before review. Specific: the Sankey on phones.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Owner: filters felt overwhelming; cards open into a focus window
+**Type:** pushback
+**What happened:** The owner asked for simpler filters and no filter buttons on the cards: clicking a card enlarges it, filtering and data live there, and closing puts everything back. Chosen: one period list in the page bar, the other choices behind "Filters". Cards open on a click that has no other job, so account links, target inputs and bar clicks keep working; a bar clicked inside the window filters that card only. The focus filter is held in memory instead of the URL, which removed the per-chart URL code.
+**Options considered / pushback:** Period only on the page; or one extra dimension per page. A click anywhere on a chart, bars included, was rejected: it would have taken away filtering the page by clicking.
+**Why it matters:** Controls that appear when a reader asks for them keep a demo readable. This reverses the 2026-11-27 per-chart filter design.
+**Generic vs specific (#skill):** generic: put exploration controls in a focused view, and make its state disposable. Specific: none.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Owner: pipeline first; Overview becomes Forecast
+**Type:** decision
+**What happened:** The owner reordered the pages (pipeline and funnel, forecast, revenue and retention, team, account risk, Account 360), correcting a first version in the same message that had account risk before team; the order was confirmed back before building. Overview is renamed Forecast, its first section "Forecast summary", and old links redirect.
+**Why it matters:** A demo opens on the story its owner leads with.
+**Generic vs specific (#skill):** generic: read a spoken list back before acting on it. Specific: page names.
+**Tags:** #skill
+
+## 2026-11-30 · Stage 7B · Owner: the funnel's loss cards need a title
+**Type:** pushback
+**What happened:** First of the page-by-page improvements. The owner could not tell that the small cards under the sales funnel show leakage. They now sit under a title, "Drop-off by stage", saying that they are leads with no deal and deals lost at each stage, and that still-open value is not lost; the sixth card, which is not a loss, is headed "Won" apart from them.
+**Why it matters:** Figures that need their meaning guessed are not read.
+**Generic vs specific (#skill):** generic: title any row of derived cards, and separate the one that measures something else. Specific: funnel.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: see who is behind each funnel step
+**Type:** milestone
+**What happened:** The owner asked to click a funnel stage or a drop-off card and see the records: company, owner, deal size and the date it entered the stage, newest first, searchable, sortable and downloadable. A card opens on who dropped off; a funnel stage on everyone who reached it. New query `funnel_deals`, recalculated from the generator's data (107,317 figures agree). The recalculation caught that the server returns at most 2,000 rows and silently drops the rest: "All time" listed 2,000 of 3,912 leads. This list now carries up to 20,000 and is refused beyond that. Other queries still cut at 2,000 as before; their existing test expects it. There is no deal name in the data, so search covers company and owner.
+**Why it matters:** A list that stops early without saying so reads as complete.
+**Generic vs specific (#skill):** generic: when a summary query becomes a record list, check the row cap and recalculate the longest period. Specific: 2,000-row server limit.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: clicks were confusing; one rule for charts
+**Type:** pushback
+**What happened:** The owner asked for an audit of filters and interactions on Pipeline. On Source performance similar clicks did four different things: filtered the whole page, zoomed the card, highlighted a group, or did nothing visible. New rule, on every page: a click inside a chart explores that chart; only the expand button zooms; the page is filtered from the top bar only. On Source performance a source, an outcome or a band can be isolated, with the others faded, so the sources of the won deals show at a glance, and "See deals" lists them (new query, 107,389 figures recalculated and agreeing). "Where deals come from" moved straight after the funnel.
+**Options considered / pushback:** Keeping click-to-filter-the-page with an undo; keeping click-to-zoom with a hover hint.
+**Why it matters:** This reverses yesterday's click-to-open choice and the earlier click-to-filter behaviour: surprise cost more than the shortcut saved.
+**Generic vs specific (#skill):** generic: give each click one meaning; make zoom and page filtering explicit controls. Specific: the source flow.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: the deals to act on belong with the risks
+**Type:** decision
+**What happened:** The owner saw "Deals to act on" at the foot of Forecast, thought it belonged on the risk page, and noticed something similar there. Measured before proposing: the 13 past-due deals, the 21 with a close date moved twice or more and the 8 at-risk customers share nothing, so nothing was a duplicate; they differ as money hoped for and money already earned. The risk page, now "Account & deal risk", opens with one list switching between customers and deals, the deals carrying their reason. Dropped from the screens: top deals closing and reps forecast below target (Team shows it). Moved-date deals are those due in the quarter the period ends in. An existing browser check stopped a download button from appearing on the closed card.
+**Why it matters:** Two lists that look alike were two subjects; counting the overlap settled it.
+**Generic vs specific (#skill):** generic: before merging similar-looking blocks, count what they share. Specific: deals and accounts at risk.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: see the accounts behind each health status
+**Type:** milestone
+**What happened:** On the risk page, a part of the health bar or its Healthy, Watch or At risk card now opens the accounts in that status: company, owner, segment, health score, failure rate, volume against its three-month average and the month's revenue, with search, sorting and download, switching between statuses. A small share keeps a minimum width so it can be clicked. New query recalculated from the generator's data (119,937 figures agree).
+**Why it matters:** A status count is only useful if it leads to the names to call.
+**Generic vs specific (#skill):** generic: every status count should open its records, in the same list as elsewhere. Specific: account health.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: two figures called "open pipeline" must agree
+**Type:** decision
+**What happened:** At All time the owner saw $14,254,900 of open pipeline (141 deals) on Pipeline & funnel and $13,352,200 (128 deals) on Forecast. Both sums were right: Forecast left out 13 deals worth $902,700 whose close date had passed, and said so only in small print. Owner: there needs to be homogeneity. Rule now: "open pipeline" is every open deal on both pages. Forecast shows the total as on time plus past close date, with the late part as its own red bar; the Pipeline figure states how much of it is late. Forecast and coverage still count on-time deals only, as defined, and now say "on-time open pipeline". In the semantic layer the old open_pipeline_usd is relabelled "On-time open pipeline" and two metrics are added (past close date, and the total); both pages are compared with them and recalculated from the generator's data, and a browser check fails if the two pages differ at All time. For a shorter period they can differ, because Forecast counts deals with a close date in the period.
+**Options considered / pushback:** Counting late deals everywhere, coverage included: advised against, as coverage would rise on deals that had already missed their date and the metric definition would change.
+**Why it matters:** One name for two sums reads as an error, however right each is. The audit compared each page with its own definition and could not see that the two shared a label.
+**Generic vs specific (#skill):** generic: reconcile figures that share a name across pages, not only each figure with its source. Specific: past-due pipeline.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: a reader must see how the forecast was arrived at
+**Type:** decision
+**What happened:** On "What makes up the forecast" the owner could not tell the parts apart (four shades of green) and asked how Negotiation came to $1.9M: the deals behind it and the weighting, so that nobody doubts it. Each part now has its own colour, the same on the Pipeline page (blue stays Closed won, so Discovery is no longer blue). The five summary boxes became the calculation: deals, deal value, chance of winning with the deals it is measured on (Negotiation 141 won of 219), and the amount counted, with notes on the rule and on what is not counted. A part, in the bar or the table, lists its deals under the sum ($2,930,400 × 64.4% = $1,886,696), searchable, sortable and downloadable. The chance of winning is now a mart column; the new list and columns are recalculated from the generator's data and compared with the semantic layer. Stage probability still has no dbt metric, so it is checked by recalculation and golden numbers only.
+**Options considered / pushback:** Distinct colours alone, with the working kept in a tooltip: rejected, as a reader should not have to hover to trust a figure.
+**Why it matters:** A weighted figure with no visible working asks to be taken on faith. Showing it also shows its limits: one rate per stage for the whole company.
+**Generic vs specific (#skill):** generic: for any weighted figure, show base × rate = result, the sample behind the rate, and the records that add up to it. Specific: stage-weighted forecast.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: weighted forecast, its win rates and its record
+**Type:** decision
+**What happened:** The owner asked whether the term is "weighted forecast", how the chance of winning is worked out, and listed four formulas (stage win probability, sales velocity, coverage needed, forecast accuracy) to check against the dashboard. Two were calculated and shown, one calculated but not shown, one missing. Approved: the total is now "Weighted forecast" everywhere; the composition card shows step 1 (each stage's deals won over deals closed, with won and lost listed deal by deal) before step 2 (value times chance); coverage shows the multiple needed (3.0x against 2.9x for Q4 2026); a new card gives forecast accuracy by completed quarter; velocity says it uses the median cycle and is now in the semantic layer. The rate and its deals now come from one model, so the list cannot drift from the rate. All new figures are recalculated from the generator's data; browser tests 32 pass.
+**What it showed:** In all seven completed quarters actual won came in 11% to 66% below the weighted forecast made at the quarter's start; accuracy ran from -90% to 88%. The cause has not been investigated.
+**Correction:** The assistant first said sales velocity was missing from the metric dictionary. It was there, with the median; only the semantic layer lacked it.
+**Why it matters:** Showing the working invited the obvious next question, whether the forecast is any good, and the answer belongs beside it.
+**Generic vs specific (#skill):** generic: publish a forecast with its track record and the sample behind each rate. Specific: stage-weighted forecast.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: a forecast built for accuracy, with its formula shown
+**Type:** decision
+**What happened:** After reading a RevOps article on forecasting, the owner asked for a strategy focused on accuracy, then: "implement the fairer forecast", with the formula shown so anyone can see how each number is reached. The diagnosis: the weighted forecast's chance of winning is whether a deal is ever won, but it forecasts one quarter. Measured on deals open at a quarter's start, Discovery deals were won within the quarter 9% of the time against the 36% used. The new quarter-end forecast = won so far + each open deal due by quarter end times its stage's chance of winning by quarter end + expected new business (the average won, in the 4 quarters before, from deals not yet in the forecast at the same point). Rates are measured the same number of days into each earlier quarter as today is into this one (31). A new card shows the formula with today's figures, step 1 (each rate with its deals, and the ever-won rate beside it) and step 2 (each part, listable). The accuracy card shows both methods side by side, marked ran high or ran low. Q4 2026: $3.28M quarter-end against $3.99M weighted.
+**What it showed:** Backtested at each quarter's start, using only earlier quarters: average accuracy 68% against 22% over the 6 quarters with an earlier quarter to learn from, closer in 5 of 6. The weighted forecast ran high in all 7 quarters; the quarter-end forecast ran high in 5 of 6 and low in 1. It still misses badly in Q4 2025 (9%), when wins collapsed.
+**Checks:** a new dictionary metric with an answer key value from the generator (matches the marts to the cent), recalculation of every new figure and deal list (146,589 figures agree), and the semantic layer (two new metrics).
+**Options considered / pushback:** Replacing the weighted forecast outright: rejected for now, as a method should earn the headline by its track record, and the summary tile still shows the weighted forecast pending the owner's call. Flooring accuracy at 0% as the article does: rejected, as -90% says more than 0%. Scenarios and concentration (plan item 4) are not built yet.
+**Why it matters:** The track record question, asked last time, now has a measured answer and a better method beside the old one.
+**Generic vs specific (#skill):** generic: a forecast for a period must use a rate of closing within the period, measured at the same point in past periods, plus a term for what is not in the pipeline yet; choose by out-of-sample backtest. Specific: CRM stage history, quarters.
+**Tags:** #skill
+
+## 2026-12-01 · Stage 7B · Owner: the funnel ends when the customer transacts
+**Type:** decision
+**What happened:** The owner wanted the funnel to end where the business is actually using the product: after Won, the account transacting. A won deal now counts as transacting once its account makes a succeeded payment on or after the day it was won (the dashboard's existing activation idea, applied per deal so deals won from existing customers count too). The funnel gains a Transacting step and a "won, not yet transacting" drop-off card; every step's tooltip gives its median time (lead to deal, each completed stay in a stage, won to first payment), measured on the same leads the funnel follows. Source performance splits Won into Transacting and Not yet transacting, each source keeping its own band, with lists for both. All time: 373 leads won, 325 transacting (87%), median 27 days from win to first payment; 48 deals worth $4M won but not yet paying. On phones the seven-step funnel scrolls sideways rather than squeezing.
+**Checks:** the new figures are recalculated from the generator's own payments (billing that can't be tied to the CRM account left out, as the warehouse must): 152,797 figures agree.
+**Options considered / pushback:** A threshold (several payments, or a volume) instead of the first payment: not chosen, to match the existing activation metric; offered to the owner. Flagging the median days only from the existing "Median days in stage" chart: rejected, as that chart counts stage entries in the period, not the funnel's leads, so its figures would not match the funnel.
+**Generic vs specific (#skill):** generic: end a sales funnel at first value delivered, not at the signature, and give each step its time on the same cohort. Specific: CRM accounts tied to a payments ledger.
+**Tags:** #skill
+
+## 2026-12-02 · Stage 7B · Owner: open a cohort into its accounts
+**Type:** decision
+**What happened:** The owner wanted to press into the cohort retention grid and see the accounts behind it, with whether each was active, its last active date "at the time of that cohort", and an All / Active / Not active filter. The assistant proposed the layout and the owner approved it. Choosing a square now lists the cohort's accounts as they stood in that month since go-live: status then (active, quiet with no payment that month, contract ended, or no payment yet; the same rule the grid counts), last payment by the month's end, revenue that month against month 1, months active so far, and status now. The heading is the square's working (31 of 35 accounts active = 89% logo retention, with the NRR sum), and the filter counts match the square. Choosing a quarter's name lists every account with a strip of its months since go-live, filled when active, filtered by status now. The statuses, last payment and running count are mart columns; the list is recalculated row by row from the generator's payments.
+**Options considered / pushback:** Status as of today only: rejected, as the owner asked for the status at the time, and the two side by side show accounts that went quiet and came back.
+**Generic vs specific (#skill):** generic: every cell of an aggregate grid should open into its records as they stood at that cell's moment, headed by the cell's own sum. Specific: go-live cohorts and monthly activity.
+**Tags:** #skill
+
+## 2026-12-02 · Stage 7B · Owner: a simpler Team page built around the reps
+**Type:** decision
+**What happened:** The owner reworked the Team page. The rep scorecard loses its team headings (team is now a column), gains initials avatars in a colour fixed per rep, larger type, and scrolls inside its card with the header and names held. A rep's name opens a window over the page with everything they own: their accounts (customer or prospect, live date, status now, net revenue over 12 months, open deals, wins), their deals and their leads, each searchable and downloadable. "Set targets" is gone: the owner judged it unnecessary complexity, so targets remain the generated values. Sales velocity moved to Pipeline & funnel, between pipeline created by month and time in stage. The rep account list is a new query, recalculated for every rep from the generator; deals and leads reuse lists already checked.
+**Left in place:** the server's target query and save endpoint, and the two target edits made earlier on the local dashboard, which still count in target figures. Both are for the owner to decide.
+**Generic vs specific (#skill):** generic: a person in a table should open into what they own, on the same page; editing tools that the audience doesn't need are cost, not value. Specific: CRM ownership.
+**Tags:** #skill
+
+## 2026-12-02 · Stage 7B · Owner: targets are fixed
+**Type:** decision
+**What happened:** After the Set targets card came off the Team page, the owner decided to remove target editing entirely: targets are the CRM's seeded targets, nothing more. Everything built for editing came down: the edit layer in the target mart, the app schema and its table (with the two edits made earlier), the target_writer role, the server's save routes, the query behind the old card, and the checks that tested editing. The dashboard server is now read-only, which also removes the one write path that would have needed a login before going live.
+**Why it matters:** A demo dashboard doesn't need to own its targets; editing added a role, a schema, a write route and 28 tests to keep safe.
+**Generic vs specific (#skill):** generic: remove a feature end to end (data, permissions, server, checks), not just its button, or the leftovers keep costing. Specific: sales targets.
+**Tags:** #skill
+
+## 2026-12-02 · Stage 7B · Owner: every table sorts; "All" stands apart
+**Type:** decision
+**What happened:** The owner asked that every table sort by any column, as the record lists already did, and that a row standing for everyone ("All") get proper visual hierarchy rather than sitting in the table. One shared sortable heading now serves the rep scorecard, sales velocity, forecast accuracy, the quarter-end and weighted forecast step tables and the corridor-by-rail matrix; the data tables in focus windows sort too. Rows keep their designed order until a column is chosen; totals stay at the foot. On sales velocity the whole business is now its own formula above the table (open deals x average won deal x win rate / cycle = won per day), and the table lists only the groups.
+**Generic vs specific (#skill):** generic: a total is a different kind of thing from its parts; give it its own place above them, never a row among them. Specific: sales velocity.
+**Tags:** #skill
+
+## 2026-12-02 · Stage 7B · Owner: filters take several values
+**Type:** decision
+**What happened:** The owner wanted segment, lead source, rep and corridor to take several values, with All behaving as expected: picking a value leaves All, picking All clears the rest. Each filter is now a checklist with All at the top; ticking every value, or unticking the last, returns to All. The choice travels as one comma list in the URL and to the server, which checks each value against the contract; all 177 filter clauses in the card queries read the list. The chips name what is chosen ("Segment: SMB, Enterprise"). The static demo keeps one value at a time, as the plan says it holds presets only.
+**Surprise:** The first live try returned zero: the server was still running its old copy of the queries until the registry was regenerated. A sum check (SMB + Enterprise = both) caught it at once.
+**Checks:** the recalculation and the semantic-layer comparison now include two segments, two lead sources, two reps and two corridors.
+**Generic vs specific (#skill):** generic: test a multi-value filter by additivity (parts sum to the union) before trusting it. Specific: comma lists through a bound text parameter.
+**Tags:** #skill
+
+## 2026-12-02 · Stage 7B · Owner: dark only, no synthetic-data tag
+**Type:** decision
+**What happened:** The owner set the dashboard to dark mode only and removed the "Synthetic data" tag from the header as not needed. The theme switch and the remembered choice are gone; the page is dark from its first byte (the HTML says so, so there is no light flash), whatever the viewer's system setting. The light palette stays defined in the design tokens, unused. A SendFast logo is to come from the owner.
+**Tags:** decision
+
+## 2026-12-02 · Stage 7B · Owner: the SendFast logo
+**Type:** decision
+**What happened:** The owner supplied the SendFast wordmark (light text with three orange chevrons, on transparency) to replace the "SendFast" text in the header. It sits at 24px high, links to the first page and reads "SendFast" to screen readers. The file came from the owner's Downloads (sendfast-logo-light-text.png); the dark-text version wasn't needed, as the dashboard is dark only. The tab icon is the logo's three chevrons cut from the same file onto a square (the full wordmark is too wide to read at 16 to 32 pixels), with an Apple touch icon for home screens.
+**Tags:** decision
+
+## 2026-12-02 · Stage 7B · CI failed the 2-second query limit; the cause was JIT
+**Type:** surprise
+**What happened:** The pull request's `dashboard` job failed: the rep scorecard took 2.01 s in CI against the 2 s limit. It was 1.58 s on the local machine, which I had flagged as the query to watch, and I was ready to guess that the query was just heavy. The plan showed otherwise: 1,079 ms of 1,103 ms was Postgres compiling the query just in time (JIT), for a query that runs in 8 ms without it. The compile time varies with the machine, which is why CI tipped over. Fixed at the root, not by touching the limit: the dashboard's database connection now sets `jit=off`, with a test. The slowest of 126 queries is now 0.05 s.
+**Why it matters:** The limit worked as intended, and the shortcut (raise it, or trim the query) would have hidden a cost every card was paying.
+**Generic vs specific (#skill):** generic: when a short query is slow, read the plan's JIT line before tuning the SQL; for a dashboard of short queries, turn JIT off at the connection. Specific: Postgres 14+ defaults.
+**Tags:** #skill
+
+## 2026-12-02 · Stage 7B · CI found what my data could not hide
+**Type:** surprise
+**What happened:** With the speed limit fixed, CI's browser tests ran for the first time and two failed, both only on CI's small (0.1) data. (1) On a phone, /revenue overflowed by 20 px: on small data the cohort card shows a long message ("Too few accounts to compare cohorts under 10 a quarter"), and every headline figure was set not to wrap, so it widened its card. Fixed in the figure component: a short figure still stays whole, a long message wraps. (2) The Risk page search check assumed several reps own deals at risk; on small data one rep owns all 3, so searching that rep could not narrow the list. The check now takes its search terms from the table itself. I reproduced both before changing anything by dropping CI's own snapshot artifact into the web app and running the tests against it; afterwards both datasets pass all 37.
+**Why it matters:** My full-size data hid a layout bug and a data-dependent test. Small data is the harsher test of both.
+**Generic vs specific (#skill):** generic: run the browser tests on the CI dataset too (download its snapshot artifact), and never let a test name a specific record. Specific: small-data empty-state messages.
+**Tags:** #skill
+
 ---
 
 ## Owner notes
@@ -472,4 +918,4 @@ _(Your own words, any time. Rough is fine.)_
 | 4 Transformations | 2026-11-24 | 2026-11-24 | 4 | reserved word, sqlfluff macros, version-pinned tests |
 | 5 Golden numbers | 2026-11-24 | 2026-11-24 | 1 | 17/19 then 19/19 after the owner-approved key change |
 | 6 Metabase | 2026-11-24 | 2026-11-24 | 2 | stale API key within one make run; activation clipped by the window |
-| 7 Front end | 2026-11-24 | pending sign-off | 3, then passed | e2e picked up by unit runner; two slow-laptop timeouts; Metabase removed |
+| 7 Front end | 2026-11-24 | 2026-11-27 | 3, then passed | e2e picked up by unit runner; two slow-laptop timeouts; Metabase removed |

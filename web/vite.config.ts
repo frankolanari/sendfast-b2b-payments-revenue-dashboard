@@ -14,6 +14,6 @@ export default defineConfig({
   server: {
     port: Number(process.env.WEB_PORT ?? 5173),
     strictPort: true,
-    proxy: { "/api": `http://localhost:${proxyPort}` },
+    proxy: { "/api": `http://127.0.0.1:${proxyPort}` },
   },
 });

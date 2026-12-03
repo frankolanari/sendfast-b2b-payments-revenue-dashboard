@@ -1,9 +1,8 @@
 # Proposed plan change: Stage 7B, targets, deal history and the new layout
 
-Status, 2026-11-27: **A and B approved. D decided: drop Metabase; the direct Postgres version
-(`local-direct-postgres`) is the way forward. C open.** Nothing in this plan is built yet. The
-Metabase removal changes D1-D3, D7, D8, D13, D14 and the gates; that list needs approval before
-any check is changed (rule 1a).
+Status, 2026-11-27: **A to D settled; Stage 7B is in progress.** The read path is React, the
+dashboard server (`proxy/`) and the Postgres marts. Gate 7 passed on that version (tag `gate-7`,
+`docs/gates/log.md`), so 7B changes a verified baseline.
 
 Source: audit of the Dear Lucy demo (nine pages, owner screenshots, 2026-11-27).
 
@@ -45,11 +44,19 @@ All are computed in marts (rule 4). Definitions go in `metrics/metrics.yml` with
 
 ## 3. Targets
 
-- Grain: one rep, one quarter, USD. Team and company targets are sums.
-- The generator seeds targets, so the dashboard works out of the box.
-- Edits are stored in `app.sales_targets`, a separate schema that data reloads do not wipe. The
-  target in force is the edit if there is one, otherwise the seeded value.
-- A new database role may write that table and nothing else. `bi_reader` stays read-only.
+Layered targets (owner, 2026-11-27):
+
+- Grain: one rep, one quarter, USD. Team and company targets are sums of rep targets.
+- Each team has a **baseline**: one amount per rep. By default it is the team's average won per rep
+  over the previous four quarters plus 10%. The growth rate or the amount can be changed.
+- Each rep's target is the baseline plus an **adjustment**, up or down. A rep with no adjustment
+  follows the baseline. Changing the baseline moves every rep and keeps their differences.
+- The generator seeds a target per rep (their own recent average plus 10%), so the dashboard opens
+  with individual targets already set against the baseline. Default amounts are rounded to 5,000,
+  with a floor of 25,000.
+- Edits are stored in `app.sales_targets`, a separate schema that data reloads do not wipe.
+- A new database role may write that table and nothing else. `bi_reader` stays read-only; it sees
+  edits through a view in the marts.
 - The server gets one write endpoint with validation. This is the first write path in the product.
 - **No login exists yet,** so editing is enabled locally only. Stage 10 must add sign-in before any
   deployment allows edits.
@@ -83,14 +90,14 @@ All are computed in marts (rule 4). Definitions go in `metrics/metrics.yml` with
 - Every page renders in live and static mode with no console errors; accessibility 90 or more.
 - Owner sign-off on screenshots.
 
-## 7. Needs your approval
+## 7. Decisions
 
-|     | Item                                                         | Recommendation                                                               |
-| --- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| A   | Add Stage 7B and replace D10 as above                        | Approve                                                                      |
-| B   | Contract change and new answer-key entries (rule 1a)         | Approve                                                                      |
-| C   | Finish gate 7 on the current four pages first, then start 7B | Yes: a verified baseline to change from                                      |
-| D   | Metabase                                                     | Decide before step 2. It affects how the write path and new cards are served |
+|     | Item                                                         | Outcome (2026-11-27)                         |
+| --- | ------------------------------------------------------------ | -------------------------------------------- |
+| A   | Add Stage 7B and replace D10 as above                        | Approved                                     |
+| B   | Contract change and new answer-key entries (rule 1a)         | Approved; existing golden values stay as are |
+| C   | Finish gate 7 on the current four pages first, then start 7B | Done: gate 7 passed, merged and tagged       |
+| D   | Read path                                                    | The dashboard server over the Postgres marts |
 
 ## Not included
 

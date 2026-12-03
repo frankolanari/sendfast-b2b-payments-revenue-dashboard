@@ -14,8 +14,8 @@ select
 from analytics.fct_opportunities as o
 inner join analytics.dim_reps as r on o.owner_id = r.rep_id
 where o.is_open
-  [[ and o.segment = {{segment}} ]]
-  [[ and o.lead_source = {{lead_source}} ]]
-  [[ and o.owner_id = {{owner_id}} ]]
+  [[ and o.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and o.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and o.owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 group by o.age_bucket, r.name
 order by youngest_days, open_usd desc

@@ -14,7 +14,8 @@ set client_min_messages = warning;
 
 -- 1. Roles
 select format('create role %I login', role_name)
-from unnest(array['transformer', 'bi_reader', 'conformance']) as roles (role_name)
+from unnest(array['transformer', 'bi_reader', 'conformance'])
+    as roles (role_name)
 where not exists (select 1 from pg_roles where rolname = role_name)
 \gexec
 
@@ -55,3 +56,11 @@ grant usage on schema staging, intermediate, analytics to conformance;
 grant select on all tables in schema staging, intermediate, analytics to conformance;
 alter default privileges for role transformer in schema staging, intermediate, analytics
 grant select on tables to conformance;
+
+-- 7. Targets are fixed (owner, 2026-12-02): the CRM's seeded targets, nothing edited. The old
+--    editable-targets table and the role that wrote it are removed where they still exist.
+drop schema if exists app cascade;
+select 'drop owned by target_writer'
+where exists (select 1 from pg_roles where rolname = 'target_writer')
+\gexec
+drop role if exists target_writer;

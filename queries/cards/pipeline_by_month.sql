@@ -12,8 +12,8 @@ from analytics.fct_opportunities
 where 1 = 1
   [[ and created_date >= {{date_from}} ]]
   [[ and created_date <= {{date_to}} ]]
-  [[ and segment = {{segment}} ]]
-  [[ and lead_source = {{lead_source}} ]]
-  [[ and owner_id = {{owner_id}} ]]
+  [[ and segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and lead_source = any(string_to_array({{lead_source}}, ',')) ]]
+  [[ and owner_id = any(string_to_array({{owner_id}}, ',')) ]]
 group by 1, 2
 order by 1, 2

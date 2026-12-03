@@ -59,6 +59,18 @@
       "transactions": 33693,
       "value": 0.037218
     },
+    "forecast_accuracy": {
+      "definition": "Golden quarter: 1 - abs(forecast at quarter start - won) / won. Can be negative; empty when nothing was won.",
+      "forecast_at_start_usd": 4538702.985645,
+      "value": -0.064079,
+      "won_usd": 2198900.0
+    },
+    "forecast_usd": {
+      "definition": "Won in the current quarter plus its weighted pipeline; past-due opportunities are left out.",
+      "value": 3994811.375751,
+      "weighted_usd": 3622211.375751,
+      "won_usd": 372600.0
+    },
     "gross_revenue_retention": {
       "definition": "As NRR, but each account's golden-month revenue is capped at its revenue 12 months earlier.",
       "value": 0.790711
@@ -108,15 +120,42 @@
       "usage_fee": 1619431.374365,
       "value": 3448645.410136
     },
+    "pipeline_coverage": {
+      "definition": "Current quarter: open pipeline due and not past due / (seeded targets - won). Empty when nothing remains to be won.",
+      "open_usd": 6757900.0,
+      "target_usd": 2825000.0,
+      "value": 2.755627,
+      "won_usd": 372600.0
+    },
     "pipeline_created_usd": {
       "definition": "Sum of amount_usd of opportunities created in the golden month (null amounts excluded).",
       "month": "2026-09",
       "opportunities": 42,
       "value": 3565900.0
     },
+    "pipeline_movement_usd": {
+      "definition": "Golden quarter, per category: how the pipeline due in the quarter went from its start to its end. start + created + moved_in + increased - decreased - moved_out - lost - won = end.",
+      "value": {
+        "created": 650000.0,
+        "decreased": 311000.0,
+        "end": 384600.0,
+        "increased": 165300.0,
+        "lost": 7602600.0,
+        "moved_out": 1235000.0,
+        "start": 10916800.0,
+        "won": 2198900.0
+      }
+    },
     "platform_mrr_usd": {
       "definition": "Sum of platform-fee invoice lines whose period is the golden month.",
       "value": 465120.0
+    },
+    "quarter_end_forecast_usd": {
+      "definition": "Current quarter, made as of the as-of date: won so far, plus each open opportunity due by the quarter's end times its stage's rate of winning within the quarter, plus expected new business. Rates and new business come from up to 4 earlier quarters, measured the same number of days into each.",
+      "new_business_usd": 124050.0,
+      "pipeline_usd": 2779837.500576,
+      "value": 3276487.500576,
+      "won_usd": 372600.0
     },
     "revenue_at_risk_usd": {
       "accounts": 21,
@@ -134,9 +173,78 @@
       "open_opportunities": 141,
       "value": 47050.452146
     },
+    "slippage_rate": {
+      "definition": "Of opportunities open and due in the golden quarter at its start, the share whose close date was later moved past the quarter's end.",
+      "due_deals": 110,
+      "slipped_deals": 12,
+      "value": 0.109091
+    },
+    "stage_probability": {
+      "closed_deals": {
+        "discovery": 427,
+        "negotiation": 219,
+        "proposal": 256,
+        "qualified": 325
+      },
+      "definition": "Of opportunities that entered the stage and closed in the 12 months up to the as-of date, the share won.",
+      "value": {
+        "discovery": 0.330211,
+        "negotiation": 0.643836,
+        "proposal": 0.511719,
+        "qualified": 0.390769
+      },
+      "won_deals": {
+        "discovery": 141,
+        "negotiation": 141,
+        "proposal": 131,
+        "qualified": 127
+      }
+    },
     "take_rate": {
       "definition": "net_revenue_usd / total_payment_volume_usd, golden month.",
       "value": 0.006686
+    },
+    "target_attainment": {
+      "definition": "Per rep in the golden quarter: won amount_usd / seeded target. Dashboard edits to targets are left out of checks.",
+      "target_usd": {
+        "Ada Okafor": 110000.0,
+        "Ben Mensah": 35000.0,
+        "Chioma Eze": 55000.0,
+        "Dan Kariuki": 80000.0,
+        "Efe Adeyemi": 170000.0,
+        "Femi Bello": 300000.0,
+        "Grace Wanjiru": 25000.0,
+        "Hassan Ali": 750000.0,
+        "Ifeoma Nwosu": 780000.0,
+        "James Boateng": 340000.0,
+        "Kemi Lawal": 335000.0
+      },
+      "value": {
+        "Ada Okafor": 1.040909,
+        "Ben Mensah": 3.768571,
+        "Chioma Eze": 0.252727,
+        "Dan Kariuki": 0.84375,
+        "Efe Adeyemi": 2.808824,
+        "Femi Bello": 0.583667,
+        "Grace Wanjiru": 5.932,
+        "Hassan Ali": 0.0,
+        "Ifeoma Nwosu": 0.0,
+        "James Boateng": 1.693235,
+        "Kemi Lawal": 1.476119
+      },
+      "won_usd": {
+        "Ada Okafor": 114500.0,
+        "Ben Mensah": 131900.0,
+        "Chioma Eze": 13900.0,
+        "Dan Kariuki": 67500.0,
+        "Efe Adeyemi": 477500.0,
+        "Femi Bello": 175100.0,
+        "Grace Wanjiru": 148300.0,
+        "Hassan Ali": 0.0,
+        "Ifeoma Nwosu": 0.0,
+        "James Boateng": 575700.0,
+        "Kemi Lawal": 494500.0
+      }
     },
     "top10_revenue_concentration": {
       "definition": "Share of trailing-12-month net revenue earned from the 10 accounts with the most.",
@@ -147,11 +255,22 @@
       "transactions": 32309,
       "value": 515801815.958153
     },
+    "weighted_pipeline_usd": {
+      "definition": "Open opportunities due in the current quarter and not past due: amount_usd times the probability of their current stage, summed.",
+      "open_usd": 6757900.0,
+      "overdue_usd": 518100.0,
+      "value": 3622211.375751
+    },
     "win_rate": {
       "closed": 426,
       "definition": "Won / closed (won + lost) opportunities with close_date in the trailing 12 months (2025-11-01..2026-10-31).",
       "value": 0.330986,
       "won": 141
+    },
+    "won_usd": {
+      "deals": 36,
+      "definition": "Sum of amount_usd of won opportunities with close_date in the golden quarter.",
+      "value": 2198900.0
     }
   },
   "stories": {

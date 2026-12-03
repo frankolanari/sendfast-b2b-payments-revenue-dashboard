@@ -1,3 +1,4 @@
+import { useFocused } from "@/components/FocusCard";
 import { useRef } from "react";
 import {
   Bar,
@@ -10,9 +11,12 @@ import {
 import type { Row } from "@/api/useCard";
 import { toNumber } from "@/lib/format";
 import { TooltipBody, type TooltipRow } from "./TooltipBody";
+import { useWidth } from "./useWidth";
 
 /** Above this many categories (e.g. 24 months), axis labels thin to fit. */
 const MAX_LABELLED_CATEGORIES = 8;
+/** Width one full category name needs under a vertical chart, in px. */
+const LABEL_ROOM = 105;
 
 export interface Series {
   key: string;
@@ -35,13 +39,16 @@ export function BarBreakdown({
   series,
   format,
   highlight,
+  highlightColor = "var(--brand-accent)",
+  alert,
   horizontal = false,
   ariaLabel,
   aspectRatio,
   categoryLabel = (v) => String(v),
+  shortLabel,
   labelWidth = 120,
   details,
-  onSelect,
+  onSelect: given,
 }: {
   rows: Row[];
   category: string;
@@ -49,10 +56,16 @@ export function BarBreakdown({
   series?: Series[];
   format: (v: unknown) => string;
   highlight?: (row: Row) => boolean;
+  /** The highlighted bar's colour, when it stands for something other than emphasis. */
+  highlightColor?: string;
+  /** A bar in the warning colour, such as value past its close date (one-measure charts). */
+  alert?: (row: Row) => boolean;
   horizontal?: boolean;
   ariaLabel: string;
   aspectRatio?: string;
   categoryLabel?: (v: unknown) => string;
+  /** Used instead of categoryLabel where the chart is too narrow for full names. */
+  shortLabel?: (v: unknown) => string;
   /** Room for category labels on a horizontal chart, in px. */
   labelWidth?: number;
   /** Tooltip rows for a bar: counts, shares, comparisons. Replaces the default series rows. */
@@ -60,15 +73,22 @@ export function BarBreakdown({
   /** Click (or Enter) on a bar: used to filter the page by that category. */
   onSelect?: (row: Row) => void;
 }) {
+  // A click filters only inside the card's focus window, and only that card.
+  const onSelect = useFocused() ? given : undefined;
   const hovered = useRef<Row | null>(null);
   const stacked = Boolean(series);
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const name =
+    shortLabel && width < rows.length * LABEL_ROOM ? shortLabel : categoryLabel;
   const data = rows.map((r) => {
-    const out: Row = { ...r, __cat: categoryLabel(r[category]) };
+    const out: Row = { ...r, __cat: name(r[category]) };
     if (!stacked && value) {
       const n = toNumber(r[value]) ?? 0;
-      const hl = highlight?.(r) ?? false;
-      out.__base = hl ? 0 : n;
+      const bad = alert?.(r) ?? false;
+      const hl = !bad && (highlight?.(r) ?? false);
+      out.__base = hl || bad ? 0 : n;
       out.__hl = hl ? n : 0;
+      out.__alert = bad ? n : 0;
     }
     return out;
   });
@@ -76,15 +96,21 @@ export function BarBreakdown({
     ? series!
     : [
         { key: "__base", label: "Value", color: "var(--chart-neutral-bar)" },
-        { key: "__hl", label: "Highlighted", color: "var(--brand-accent)" },
+        { key: "__hl", label: "Highlighted", color: highlightColor },
+        ...(alert
+          ? [{ key: "__alert", label: "Alert", color: "var(--chart-negative)" }]
+          : []),
       ];
   const total = (p: Row) =>
     stacked
       ? bars.reduce((s, b) => s + (toNumber(p[b.key]) ?? 0), 0)
-      : (toNumber(p.__base) ?? 0) + (toNumber(p.__hl) ?? 0);
+      : (toNumber(p.__base) ?? 0) +
+        (toNumber(p.__hl) ?? 0) +
+        (toNumber(p.__alert) ?? 0);
 
   return (
     <div
+      ref={ref}
       className={onSelect ? "cursor-pointer" : undefined}
       onClick={() => hovered.current && onSelect?.(hovered.current)}
       onKeyDown={(e) =>
@@ -111,7 +137,7 @@ export function BarBreakdown({
             label={b.label}
             fill={b.color}
             // Direct label on the highlighted bar only: selective, never a number on every bar.
-            showValue={!stacked && b.key === "__hl"}
+            showValue={!stacked && b.key !== "__base"}
             valueLabelFormatter={(v) => (v ? format(v) : "")}
           />
         ))}

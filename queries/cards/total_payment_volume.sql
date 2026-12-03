@@ -9,5 +9,5 @@ inner join analytics.dim_accounts as a on d.account_id = a.account_id
 where 1 = 1
   [[ and d.activity_date >= {{date_from}} ]]
   [[ and d.activity_date <= {{date_to}} ]]
-  [[ and a.segment = {{segment}} ]]
-  [[ and a.lead_source = {{lead_source}} ]]
+  [[ and a.segment = any(string_to_array({{segment}}, ',')) ]]
+  [[ and a.lead_source = any(string_to_array({{lead_source}}, ',')) ]]
