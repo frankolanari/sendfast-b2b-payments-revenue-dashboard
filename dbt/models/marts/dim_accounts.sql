@@ -174,6 +174,28 @@ select
             and unified.live_date < {{ month_of(as_of_date()) }} - interval '11 months'
             then coalesce(first_year_revenue.net_revenue_first_12m_usd, 0)
     end as net_revenue_first_12m_usd,
+    -- The contract-churn base: customers live before the trailing 12 months that were not
+    -- already contract-churned by then. 1 if the contract ended in the 12 months, else 0; null
+    -- outside the base, so its average is the logo churn rate.
+    case
+        when
+            unified.is_customer
+            and unified.exclusion_reason is null
+            and unified.live_date < {{ month_of(as_of_date()) }} - interval '11 months'
+            and (
+                unified.contract_end_date is null
+                or unified.contract_end_date >= {{ month_of(as_of_date()) }} - interval '11 months'
+            )
+            then
+                case
+                    when
+                        unified.contract_end_date
+                        between {{ month_of(as_of_date()) }} - interval '11 months'
+                        and {{ as_of_date() }}
+                        then 1.0
+                    else 0.0
+                end
+    end as logo_churn_12m_value,
     health_now.health_status
 from unified
 left join health_now

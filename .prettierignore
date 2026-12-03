@@ -8,6 +8,7 @@ uv.lock
 
 # Generated files: byte-for-byte what their generator writes
 contract/data_dictionary.md
+web/src/docs/docs.generated.ts
 
 # Compiler-owned output (scripts/compile_mappings.py)
 dbt/models/staging/crm/

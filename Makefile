@@ -20,7 +20,7 @@ SERVED := uv run python scripts/dashboard_checks.py serve
         compiled-check compile-idempotent dbt-parse gate-2 \
         answer-keys answer-keys-check stories profile-charts generate-timed gate-3 \
         dev db-roles dbt-docs gate-4 gate-5 gate-6 gate-7 web-check e2e lighthouse reader-check golden-3way \
-        query-time worker-check card-registry card-registry-check \
+        query-time worker-check card-registry card-registry-check docs-data docs-data-check \
         overview-check \
         accuracy accuracy-figures accuracy-semantic semantic-check \
         generate compile-maps transform golden conformance web snapshot demo gate-0 gates
@@ -127,7 +127,7 @@ accuracy-figures: env ## Recalculate the dashboard's figures without SQL and com
 	$(SERVED) -- uv run python scripts/accuracy.py --scale $(SCALE)
 accuracy-semantic: env dbt-parse ## Accuracy: dashboard figures vs the dbt semantic layer
 	$(SERVED) -- uv run python scripts/accuracy_semantic.py --scale $(SCALE)
-accuracy: transform semantic-check test golden-3way overview-check accuracy-figures accuracy-semantic ## Accuracy test: dbt tests, unit tests, golden, reconciliation, recalculation, semantic layer
+accuracy: transform docs-data-check semantic-check test golden-3way overview-check accuracy-figures accuracy-semantic ## Accuracy test: dbt tests, unit tests, golden, reconciliation, recalculation, semantic layer
 	@echo "Accuracy test passed."
 
 # ── Query layer (Stage 6) ────────────────────────────────────────────────
@@ -136,6 +136,12 @@ card-registry: ## Regenerate the card registry and server SQL from queries/
 
 card-registry-check: ## Fail if a committed generated file differs from a fresh generation
 	uv run python scripts/export_card_registry.py --check
+
+docs-data: dbt-parse ## Regenerate the Docs page data from the contract, dbt manifest and metrics.yml
+	uv run python scripts/export_docs_data.py
+
+docs-data-check: dbt-docs ## Fail if the committed Docs page data differs from a fresh generation
+	uv run python scripts/export_docs_data.py --check
 
 reader-check: env ## bi_reader reads the marts and nothing else, and cannot write
 	uv run python scripts/dashboard_checks.py permissions

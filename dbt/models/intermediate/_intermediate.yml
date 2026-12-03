@@ -1,0 +1,244 @@
+version: 2
+
+models:
+  - name: int_account_lifecycle
+    description: "One row per billing customer (orphan merchants excluded): won, live, activation and churn."
+    columns:
+      - name: billing_customer_id
+        data_type: text
+        description: "Billing (Stripe-shaped) customer identifier."
+      - name: crm_account_id
+        data_type: text
+        description: "CRM account the customer was matched to; empty if unmatched."
+      - name: merchant_id
+        data_type: text
+        description: "Ledger merchant identifier."
+      - name: match_method
+        data_type: text
+        description: "How the CRM account and billing customer were tied together: explicit_id (the CRM stores the billing id), domain (a unique matching domain), unmatched (billing only) or crm_only (no billing customer)."
+      - name: exclusion_reason
+        data_type: text
+        description: "Why the account is left out of every metric: test, internal or orphan (a merchant with no billing customer); empty when it counts."
+      - name: is_excluded
+        data_type: boolean
+        description: "True for test, internal and orphan accounts, which the fact tables leave out."
+      - name: won_date
+        data_type: date
+        description: "Close date of the account's first won opportunity."
+      - name: live_at
+        data_type: timestamp with time zone
+        description: "When the merchant went live (UTC)."
+      - name: live_date
+        data_type: date
+        description: "UTC date the merchant went live (live_at)."
+      - name: cohort_quarter
+        data_type: text
+        description: "Quarter the account went live, as YYYYQn (for example 2025Q3)."
+      - name: first_succeeded_date
+        data_type: date
+        description: "Date of the first succeeded transaction."
+      - name: last_succeeded_date
+        data_type: date
+        description: "Date of the latest succeeded transaction."
+      - name: activation_days
+        data_type: integer
+        description: "Days from the first won deal to the first succeeded payment; empty if the account has not paid, or went live before the data window (the ledger starts at the window, so the first payment seen is not the first ever)."
+      - name: contract_end_date
+        data_type: date
+        description: "UTC date the latest subscription ended; empty while it is running."
+      - name: churn_type
+        data_type: text
+        description: "How the account churned: 'contract' (a subscription ended) or 'silent' (no payment for the silent-churn period); empty if it has not churned."
+      - name: churn_date
+        data_type: date
+        description: "Date of churn: the contract end date, or the last succeeded payment for silent churn."
+
+  - name: int_deal_states
+    description: "Each deal as it stood before the start of each snapshot day (quarter starts, the day after the as-of date and each forecast point), built from the CRM's change history."
+    columns:
+      - name: snapshot_date
+        data_type: date
+        description: "The day the pipeline is looked at; deals are taken as they stood before this day."
+      - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
+      - name: stage
+        data_type: text
+        description: "Stage the deal was in before the snapshot day."
+      - name: stage_entered_date
+        data_type: date
+        description: "Date it entered that stage."
+      - name: is_closed
+        data_type: boolean
+        description: "True if that stage is won or lost."
+      - name: amount_usd
+        data_type: numeric
+        description: "Deal value as of the snapshot, from the latest amount change."
+      - name: close_date
+        data_type: date
+        description: "Close date as of the snapshot, from the latest close-date change."
+
+  - name: int_identity_map
+    description: "One row per ledger merchant: merchant, billing customer and CRM account. Matched by the billing id stored on the CRM account, otherwise by a unique normalised domain. Also marks orphan, test and internal accounts."
+    columns:
+      - name: merchant_id
+        data_type: text
+        description: "Ledger merchant identifier."
+      - name: billing_customer_id
+        data_type: text
+        description: "Billing customer of the merchant; empty for orphans."
+      - name: crm_account_id
+        data_type: text
+        description: "CRM account the merchant was matched to; empty if unmatched."
+      - name: match_method
+        data_type: text
+        description: "How the CRM account and billing customer were tied together: explicit_id (the CRM stores the billing id), domain (a unique matching domain), unmatched (billing only) or crm_only (no billing customer)."
+      - name: exclusion_reason
+        data_type: text
+        description: "Why the account is left out of every metric: test, internal or orphan (a merchant with no billing customer); empty when it counts."
+      - name: is_excluded
+        data_type: boolean
+        description: "True for test, internal and orphan accounts, which the fact tables leave out."
+
+  - name: int_opportunity_stage_transitions
+    description: "One row per stage entry, with when the opportunity left it and how long it stayed."
+    columns:
+      - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
+      - name: stage
+        data_type: text
+        description: "Opportunity stage: discovery, qualified, proposal, negotiation, won or lost."
+      - name: stage_sequence
+        data_type: bigint
+        description: "Order of the stage entries for the opportunity, starting at 1."
+      - name: entered_at
+        data_type: timestamp with time zone
+        description: "When the opportunity entered the stage (UTC)."
+      - name: exited_at
+        data_type: timestamp with time zone
+        description: "When it left the stage (UTC); empty for the stage it is in now."
+      - name: days_in_stage
+        data_type: numeric
+        description: "Days the opportunity stayed in the stage; empty for the current stage."
+
+  - name: int_quarter_days
+    description: "Every day of the reported quarters, with the length of its month. A table, so queries over it are planned with real row counts."
+    columns:
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+      - name: date_day
+        data_type: date
+        description: "Calendar date (UTC)."
+      - name: month_start
+        data_type: date
+        description: "First day of the calendar month (UTC)."
+      - name: days_in_month
+        data_type: bigint
+        description: "Number of days in the day's month."
+
+  - name: int_quarter_points
+    description: "The days a quarter-end forecast is made on, for every quarter: its start, and 'today' (as many days in as the as-of date's quarter)."
+    columns:
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+      - name: quarter_end
+        data_type: date
+        description: "Last day of the calendar quarter (UTC)."
+      - name: forecast_point
+        data_type: text
+        description: "When the forecast is made: 'start' (the first day of the quarter) or 'today' (as many days into the quarter as the as-of date is)."
+      - name: days_in
+        data_type: integer
+        description: "Days into the quarter the point is: 0 for start."
+      - name: point_date
+        data_type: date
+        description: "The forecast day; deals are taken as they stood before it."
+
+  - name: int_quarters
+    description: "The quarters sales metrics cover, up to the one containing the as-of date."
+    columns:
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+      - name: quarter_end
+        data_type: date
+        description: "Last day of the calendar quarter (UTC)."
+      - name: cutoff_date
+        data_type: date
+        description: "'The state at the end of the quarter' is the state before this day."
+      - name: is_complete
+        data_type: boolean
+        description: "True when the quarter has fully ended by the as-of date; the current quarter is false."
+
+  - name: int_transactions_enriched
+    description: "One row per transaction: identity, USD amount at the transaction date's FX rate, and the usage fee and FX margin from the pricing in force that day. Fees only on succeeded transactions."
+    columns:
+      - name: transaction_id
+        data_type: text
+        description: "Ledger transaction identifier; the key."
+      - name: merchant_id
+        data_type: text
+        description: "Ledger merchant identifier."
+      - name: billing_customer_id
+        data_type: text
+        description: "Billing (Stripe-shaped) customer identifier."
+      - name: crm_account_id
+        data_type: text
+        description: "CRM account the merchant was matched to; empty if unmatched."
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+      - name: is_excluded
+        data_type: boolean
+        description: "True for test, internal and orphan accounts, which the fact tables leave out."
+      - name: created_at
+        data_type: timestamp with time zone
+        description: "When the transaction was created (UTC)."
+      - name: txn_date
+        data_type: date
+        description: "UTC date of the transaction."
+      - name: txn_month
+        data_type: date
+        description: "First day of the transaction's month."
+      - name: status
+        data_type: text
+        description: "Transaction status: succeeded, failed or reversed."
+      - name: rail
+        data_type: text
+        description: "Payment rail the transaction went over."
+      - name: corridor
+        data_type: text
+        description: "Payment corridor, the source and destination currencies (for example USD-NGN)."
+      - name: source_currency
+        data_type: text
+        description: "Currency the payer sends (ISO 4217)."
+      - name: dest_currency
+        data_type: text
+        description: "Currency the payee receives (ISO 4217)."
+      - name: is_cross_currency
+        data_type: boolean
+        description: "True when source and destination currencies differ; only these earn an FX margin."
+      - name: amount
+        data_type: double precision
+        description: "Transaction amount in the source currency."
+      - name: fx_rate
+        data_type: numeric
+        description: "Rate used to convert the source currency to USD on the transaction date (1 for USD)."
+      - name: amount_usd
+        data_type: double precision
+        description: "Amount converted to USD."
+      - name: fee_bps
+        data_type: numeric
+        description: "Usage fee in basis points from the customer's pricing in force that day."
+      - name: fx_margin_bps
+        data_type: numeric
+        description: "FX margin in basis points from the same pricing."
+      - name: usage_fee_usd
+        data_type: double precision
+        description: "Usage fee earned in USD; 0 unless the transaction succeeded."
+      - name: fx_margin_usd
+        data_type: double precision
+        description: "FX margin earned in USD; 0 unless it succeeded and crossed currencies."

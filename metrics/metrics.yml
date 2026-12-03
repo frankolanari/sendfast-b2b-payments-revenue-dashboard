@@ -47,6 +47,7 @@ metrics:
     mart: fct_opportunities
     column: amount_usd
     owner: Sales
+    page: Pipeline & funnel # the dashboard page where it is shown
     edge_cases:
       - Opportunities with no amount count toward `opportunities` but add nothing.
       - Opportunities on test and internal accounts are excluded (fct_opportunities).
@@ -74,6 +75,7 @@ metrics:
     mart: fct_leads_funnel
     column: is_converted
     owner: Marketing
+    page: Pipeline & funnel # the dashboard page where it is shown
     edge_cases:
       - Leads on test and internal accounts are excluded.
       - A missing lead source is reported as `unknown`; it doesn't change the rate.
@@ -98,6 +100,7 @@ metrics:
     mart: fct_opportunities
     column: is_won
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
       - Open opportunities are not in the denominator.
       - Closed rows with an invalid close date still count (only the sales cycle drops them).
@@ -127,6 +130,7 @@ metrics:
     mart: fct_opportunities
     column: sales_cycle_days
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
       - Rows whose close date is before their created date are dirty CRM data and are excluded.
       - Median, not mean.
@@ -158,6 +162,7 @@ metrics:
     mart: fct_opportunities
     column: amount_usd
     owner: Sales
+    page: Pipeline & funnel # the dashboard page where it is shown
     edge_cases:
       - Uses the win rate and sales cycle exactly as defined above.
       - The average won amount ignores won opportunities with no amount.
@@ -202,6 +207,7 @@ metrics:
     mart: fct_account_daily
     column: volume_usd
     owner: Finance
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Failed and reversed transactions are not volume.
       - Orphan merchants (in the ledger only) and test/internal accounts are excluded.
@@ -232,6 +238,7 @@ metrics:
     mart: fct_revenue_monthly
     column: net_revenue_usd
     owner: Finance
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Pricing is the billing customer's, effective on the transaction date (contract 2.0.0).
       - Customers with no CRM match still earn revenue (as `billing:<customer id>` accounts).
@@ -262,6 +269,7 @@ metrics:
     mart: fct_revenue_monthly
     column: net_revenue_usd
     owner: Finance
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Both sides use the same exclusions as net revenue and TPV.
     golden:
@@ -294,6 +302,7 @@ metrics:
     mart: fct_revenue_monthly
     column: platform_fee_usd
     owner: Finance
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Usage fees, FX margin and true-ups are not MRR.
     golden:
@@ -320,6 +329,7 @@ metrics:
     mart: fct_revenue_monthly
     column: net_revenue_usd
     owner: RevOps
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Reactivated accounts count toward the numerator.
       - Test and internal accounts are excluded.
@@ -361,6 +371,7 @@ metrics:
     mart: fct_revenue_monthly
     column: net_revenue_usd
     owner: RevOps
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Expansion is capped per account, so GRR is never above 1.
     golden:
@@ -400,6 +411,7 @@ metrics:
     mart: dim_accounts
     column: contract_end_date
     owner: RevOps
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Silent churn (stopped transacting, contract still open) is a separate metric.
     golden:
@@ -434,6 +446,7 @@ metrics:
     mart: dim_accounts
     column: churn_type
     owner: RevOps
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Accounts that went live but never transacted are not silent churn.
     golden:
@@ -461,6 +474,7 @@ metrics:
     mart: dim_accounts
     column: activation_days
     owner: Onboarding
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Accounts with no CRM match have no won date, so the warehouse can't place them.
     golden:
@@ -492,6 +506,7 @@ metrics:
     mart: fct_account_daily
     column: failed_count
     owner: Payments Ops
+    page: Account & deal risk # the dashboard page where it is shown
     edge_cases:
       - Reversed transactions are in the denominator, not the numerator.
     golden:
@@ -518,6 +533,7 @@ metrics:
     mart: fct_account_daily
     column: disputes_opened
     owner: Payments Ops
+    page: Account & deal risk # the dashboard page where it is shown
     edge_cases:
       - A dispute counts in the month it was opened, not the month of the transaction.
     golden:
@@ -541,6 +557,11 @@ metrics:
     mart: fct_revenue_monthly
     column: net_revenue_usd
     owner: Finance
+    page: Account & deal risk # the dashboard page where it is shown
+    semantic_layer_gap: >-
+      Needs the 10 largest accounts inside the period the reader picks. MetricFlow has no ranking,
+      and a fixed ranking column in a mart would ignore the dashboard's date filter. The layer's
+      net_revenue_usd by account is checked against the top_accounts card instead.
     edge_cases:
       - Ranked by trailing-12-month net revenue, not by volume.
     golden:
@@ -577,6 +598,7 @@ metrics:
     mart: fct_account_health_monthly
     column: revenue_at_risk_usd
     owner: Customer Success
+    page: Account & deal risk # the dashboard page where it is shown
     edge_cases:
       - The at-risk rule lives in fct_account_health_monthly (dbt vars at_risk_*), shared with the key.
     golden:
@@ -607,6 +629,7 @@ metrics:
     mart: dim_accounts
     column: lead_source
     owner: Marketing
+    page: Revenue & retention # the dashboard page where it is shown
     edge_cases:
       - Accounts with no CRM match have no lead source in the warehouse, so they land in `unknown`.
       - Median, not mean.
@@ -655,6 +678,7 @@ metrics:
     mart: fct_sales_forecast_month
     column: won_usd
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
       - CRM bookings, not net revenue.
       - A won deal with no amount counts as a deal and adds nothing.
@@ -682,6 +706,7 @@ metrics:
     mart: fct_stage_probability
     column: probability
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
       - A deal counts once per stage, however often it entered it.
     golden:
@@ -705,6 +730,7 @@ metrics:
     mart: fct_sales_forecast_month
     column: weighted_usd
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
       - Past-due means the close date is before the as-of date; shown separately.
     golden:
@@ -733,6 +759,7 @@ metrics:
     mart: fct_rep_quarter
     column: forecast_usd
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
       - Uses today's stage probabilities.
     golden:
@@ -764,6 +791,7 @@ metrics:
     mart: fct_quarter_forecast
     column: forecast_today_usd
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
       - Expected new business is the average won, in those quarters, from deals that were neither
         won already nor open and due at the same point.
@@ -794,6 +822,7 @@ metrics:
     mart: fct_rep_quarter
     column: seeded_attainment
     owner: Sales
+    page: Team # the dashboard page where it is shown
     edge_cases:
       - Reps who left have no target after their last quarter.
     golden:
@@ -821,8 +850,9 @@ metrics:
     mart: fct_rep_quarter
     column: open_usd
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
-      - Company level: totals first, then the ratio.
+      - "Company level: totals first, then the ratio."
     golden:
       window: current_quarter
       expected: from_answer_key
@@ -851,6 +881,7 @@ metrics:
     mart: fct_deal_quarters
     column: is_slipped
     owner: Sales
+    page: Pipeline & funnel # the dashboard page where it is shown
     edge_cases:
       - A deal already past due at the quarter's start is not due in it.
     golden:
@@ -880,6 +911,7 @@ metrics:
     mart: fct_rep_quarter
     column: forecast_at_start_usd
     owner: Sales
+    page: Forecast # the dashboard page where it is shown
     edge_cases:
       - Forecast at start uses stage probabilities as they stood at the quarter's start.
     golden:
@@ -904,6 +936,7 @@ metrics:
     mart: fct_pipeline_movement
     column: amount_usd
     owner: Sales
+    page: Account & deal risk # the dashboard page where it is shown
     edge_cases:
       - For the current quarter, the end is the as-of date.
     golden:

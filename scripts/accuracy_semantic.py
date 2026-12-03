@@ -66,6 +66,16 @@ METRICS: dict[str, tuple[float, bool]] = {
     "pipeline_coverage": (RATIO, False),
     "win_rate": (RATIO, False),
     "sales_cycle_days": (EXACT, False),
+    "net_revenue_retention": (RATIO, False),
+    "gross_revenue_retention": (RATIO, False),
+    "retention_current_usd": (CENT, True),
+    "retention_earlier_usd": (CENT, True),
+    "retention_kept_usd": (CENT, True),
+    "logo_churn_contract": (RATIO, False),
+    "logo_churn_silent": (EXACT, False),
+    "stage_probability": (RATIO, False),
+    "stage_won_deals": (EXACT, False),
+    "stage_closed_deals": (EXACT, False),
 }
 # Columns that order or identify rows; not figures.
 NOT_FIGURES = {"position", "step_order", "stage_rank"}
@@ -311,6 +321,25 @@ def composition(card, layer: Layer, c: Checks, f: dict) -> None:
         metric = "won_usd" if part == "won" else "weighted_pipeline_usd"
         value = won if part == "won" else theirs.get(metric)
         c.eq("composition_deals", "counted_usd", metric, at, listed.get(part, 0), value)
+    # Each stage's chance of winning is today's, whatever the filters: the snapshot of the day
+    # after the as-of date.
+    today = (date.fromisoformat(AS_OF) + timedelta(days=1)).isoformat()
+    rates = layer.by(
+        ["stage_probability", "stage_won_deals", "stage_closed_deals"],
+        {"date_from": today, "date_to": today},
+        "stage_snapshot__stage",
+    )
+    for row in parts:
+        if row["part"] == "won":
+            continue
+        theirs = rates.get(row["part"], {})
+        at = {"snapshot": today, "stage": row["part"]}
+        for column, metric in (
+            ("probability", "stage_probability"),
+            ("rate_won_deals", "stage_won_deals"),
+            ("rate_closed_deals", "stage_closed_deals"),
+        ):
+            c.eq(name, column, metric, at, row[column], theirs.get(metric))
 
 
 def reps(card, layer: Layer, c: Checks, f: dict, names: dict[str, str]) -> None:
@@ -688,6 +717,13 @@ def revenue(card, layer: Layer, c: Checks, f: dict) -> None:
             shown = steps[step]["amount_usd"]
             window = month_window(plain, month)
             same("revenue_bridge_period", "amount_usd", "net_revenue_usd", at, shown, window)
+    if "date_to" in who:
+        month = month_window(plain, who["date_to"][:8] + "01")
+        for slug, column, metric in (
+            ("nrr", "nrr", "net_revenue_retention"),
+            ("grr", "grr", "gross_revenue_retention"),
+        ):
+            same(slug, column, metric, who, card(slug, who)[0][column], month)
     metric = "net_revenue_12m_per_account_by_lead_source"
     found = layer.by([metric], plain, "account__lead_source", "account")
     for row in card("revenue_first_12m_by_source", plain):
@@ -703,6 +739,66 @@ def revenue(card, layer: Layer, c: Checks, f: dict) -> None:
         at = {**asked, "account": "one of the top ten"}
         c.eq("top_accounts", "net_revenue_usd", "net_revenue_usd", at,
              row["net_revenue_usd"], theirs)  # fmt: skip
+
+
+# Metrics no dashboard card shows: the semantic layer is held to the metric's golden query, which
+# the golden check holds to the independent answer key.
+CARDLESS = ["logo_churn_contract", "logo_churn_silent"]
+
+
+def cardless(layer: Layer, c: Checks) -> None:
+    import golden_check as golden
+
+    spec = golden.load_spec()
+    params = {k: str(v) for k, v in spec["periods"].items()}
+    entries = {m["name"]: m for m in spec["metrics"]}
+    with golden.connect() as conn, conn.cursor() as cur:
+        for name in CARDLESS:
+            cur.execute(entries[name]["golden"]["query"], params)
+            columns = [d.name for d in cur.description]
+            shown = cur.fetchone()[columns.index("value")]
+            c.eq(
+                "golden query", "value", name, {"metric": name}, shown, layer.one([name], {})[name]
+            )
+
+
+# The sums behind NRR and GRR have no card. Their golden month is recalculated here straight from
+# dim_accounts and fct_revenue_monthly, without the retention mart, and held against the layer.
+RETENTION_PARTS = """
+with base as (
+    select account_id from analytics.dim_accounts
+    where is_customer and not is_excluded and live_date <= %(prior_month_end)s
+),
+revenue as (
+    select
+        base.account_id,
+        coalesce(sum(r.net_revenue_usd) filter (where r.revenue_month = %(golden_month_start)s), 0) as now_usd,
+        coalesce(sum(r.net_revenue_usd) filter (where r.revenue_month = %(prior_month_start)s), 0) as then_usd
+    from base left join analytics.fct_revenue_monthly as r on base.account_id = r.account_id
+    group by base.account_id
+)
+select sum(now_usd), sum(then_usd), sum(least(now_usd, then_usd)) from revenue
+"""  # noqa: E501
+
+
+def retention_parts(layer: Layer, c: Checks) -> None:
+    import golden_check as golden
+
+    spec = golden.load_spec()
+    params = {k: str(v) for k, v in spec["periods"].items()}
+    with golden.connect() as conn, conn.cursor() as cur:
+        cur.execute(RETENTION_PARTS, params)
+        now, then, kept = cur.fetchone()
+    month = month_window({}, params["golden_month_start"])
+    found = layer.one(
+        ["retention_current_usd", "retention_earlier_usd", "retention_kept_usd"], month
+    )
+    for metric, shown in (
+        ("retention_current_usd", now),
+        ("retention_earlier_usd", then),
+        ("retention_kept_usd", kept),
+    ):
+        c.eq("recalculated from marts", metric, metric, month, shown, found[metric])
 
 
 def accounts(card, layer: Layer, c: Checks, periods: list[dict[str, str]]) -> None:
@@ -768,6 +864,8 @@ def main(argv: list[str] | None = None) -> int:
     for who in whos:
         quarter_end(card, layer, c, who)
     accounts(card, layer, c, acc.PERIODS)
+    cardless(layer, c)
+    retention_parts(layer, c)
 
     total = sum(c.compared.values())
     print(f"Semantic layer, scale {args.scale:g}: {len(acc.PERIODS)} periods x {len(whos)} filters")

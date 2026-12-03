@@ -7,14 +7,48 @@ models:
       standard_granularity_column: date_day
     columns:
       - name: date_day
+        data_type: date
+        description: "Calendar date (UTC); the key."
         granularity: day
         data_tests: [not_null, unique]
+      - name: month_start
+        data_type: date
+        description: "First day of the date's month."
+      - name: quarter_start
+        data_type: date
+        description: "First day of the date's quarter."
+      - name: quarter_label
+        data_type: text
+        description: "Quarter as YYYYQn (for example 2026Q3)."
+      - name: calendar_year
+        data_type: numeric
+        description: "Calendar year."
+      - name: iso_day_of_week
+        data_type: numeric
+        description: "ISO day of week, 1 (Monday) to 7 (Sunday)."
+      - name: is_weekend
+        data_type: boolean
+        description: "True for Saturday and Sunday."
+      - name: is_in_data_window
+        data_type: boolean
+        description: "True from the first day of the 24-month data window; earlier days exist only as history."
 
   - name: dim_reps
     description: Sales reps (CRM users).
     columns:
       - name: rep_id
+        data_type: text
+        description: "CRM user id; the key."
         data_tests: [not_null, unique]
+      - name: name
+        data_type: text
+        description: "Display name."
+      - name: team
+        data_type: text
+        description: "Sales team of the rep (smb, mid_market, enterprise or partnerships)."
+      - name: active
+        data_type: boolean
+        description: "Whether the user is currently active in the CRM."
 
   - name: dim_accounts
     description: One unified account (CRM accounts plus unmatched billing customers), with lifecycle and health.
@@ -23,55 +57,135 @@ models:
     agg_time_dimension: won_date
     columns:
       - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
         entity:
           type: primary
           name: account
         data_tests: [not_null, unique]
+      - name: crm_account_id
+        data_type: text
+        description: "CRM account id; empty for billing customers the CRM cannot match."
+      - name: billing_customer_id
+        data_type: text
+        description: "Billing (Stripe-shaped) customer identifier."
+      - name: merchant_id
+        data_type: text
+        description: "Ledger merchant identifier."
+      - name: name
+        data_type: text
+        description: "Account name (the billing customer's name for billing-only accounts)."
+      - name: domain
+        data_type: text
+        description: "Web domain of the account, used to match it to the ledger."
       - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
         dimension:
           type: categorical
-      - name: lead_source
-        dimension:
-          type: categorical
-      - name: won_date
-        granularity: day
-        dimension:
-          type: time
-      - name: live_date
-        granularity: day
-        dimension:
-          type: time
-      - name: match_method
-        data_tests:
-          - not_null
-          - accepted_values:
-              arguments: { values: [explicit_id, domain, unmatched, crm_only] }
-      - name: exclusion_reason
-        data_tests:
-          - accepted_values:
-              arguments: { values: [test, internal] }
-      - name: churn_type
-        data_tests:
-          - accepted_values:
-              arguments: { values: [contract, silent] }
-      - name: health_status
-        data_tests:
-          - accepted_values:
-              arguments: { values: [healthy, watch, at_risk] }
+      - name: country
+        data_type: text
+        description: "Country of the account, from the CRM."
+      - name: industry
+        data_type: text
+        description: "Industry of the account, from the CRM."
       - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
         dimension:
           type: categorical
         data_tests:
           - relationships:
               arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: lead_source
+        data_type: text
+        description: "Lead source of the account's first won opportunity ('unknown' if none)."
+        dimension:
+          type: categorical
+      - name: match_method
+        data_type: text
+        description: "How the CRM account and billing customer were tied together: explicit_id (the CRM stores the billing id), domain (a unique matching domain), unmatched (billing only) or crm_only (no billing customer)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: { values: [explicit_id, domain, unmatched, crm_only] }
+      - name: is_customer
+        data_type: boolean
+        description: "True once the account has a billing customer, that is, it has signed up to pay."
+      - name: exclusion_reason
+        data_type: text
+        description: "Why the account is left out of every metric: test, internal or orphan (a merchant with no billing customer); empty when it counts."
+        data_tests:
+          - accepted_values:
+              arguments: { values: [test, internal] }
+      - name: is_excluded
+        data_type: boolean
+        description: "True for test and internal accounts, which stay in this table flagged but are left out of the fact tables."
+      - name: won_date
+        data_type: date
+        description: "Close date of the account's first won opportunity."
+        granularity: day
+        dimension:
+          type: time
+      - name: live_date
+        data_type: date
+        description: "UTC date the merchant went live (live_at)."
+        granularity: day
+        dimension:
+          type: time
+      - name: cohort_quarter
+        data_type: text
+        description: "Quarter the account went live, as YYYYQn (for example 2025Q3)."
+      - name: activation_days
+        data_type: integer
+        description: "Days from the first won deal to the first succeeded payment; empty if the account has not paid, or went live before the data window (the ledger starts at the window, so the first payment seen is not the first ever)."
+      - name: contract_end_date
+        data_type: date
+        description: "UTC date the latest subscription ended; empty while it is running."
+      - name: churn_type
+        data_type: text
+        description: "How the account churned: 'contract' (a subscription ended) or 'silent' (no payment for the silent-churn period); empty if it has not churned."
+        data_tests:
+          - accepted_values:
+              arguments: { values: [contract, silent] }
+      - name: churn_date
+        data_type: date
+        description: "Date of churn: the contract end date, or the last succeeded payment for silent churn."
       - name: activation_speed
+        data_type: text
         description: fast if activation_days <= var activation_slow_days, else slow; null if never transacted.
         data_tests:
           - accepted_values:
               arguments: { values: [fast, slow] }
       - name: net_revenue_first_12m_usd
+        data_type: double precision
         description: Net revenue in the first 12 calendar months from go-live; null unless all 12 are in the window.
+      - name: logo_churn_12m_value
+        data_type: numeric
+        description: "Contract churn over the trailing 12 months: 1 if the contract ended in the window, 0 if not, for customers live before the window and not already contract-churned by its start; empty for everyone else. Its average is the logo churn rate."
+      - name: health_status
+        data_type: text
+        description: "Health in the as-of month: healthy, watch or at_risk; empty when the account was not live."
+        data_tests:
+          - accepted_values:
+              arguments: { values: [healthy, watch, at_risk] }
     metrics:
+      - name: logo_churn_contract
+        label: Logo churn (contract)
+        description: >-
+          Accounts live by 2025-10-31 and not contract-churned by then, whose subscription ended in the trailing 12 months, as a share of those accounts.
+        type: simple
+        agg: average
+        expr: logo_churn_12m_value
+        agg_time_dimension: live_date
+      - name: logo_churn_silent
+        label: Logo churn (silent)
+        description: >-
+          Live accounts with no contract end whose last succeeded transaction is on or before 2026-09-01 (60 days before the as-of date).
+        type: simple
+        agg: sum
+        expr: "case when is_customer and not is_excluded and live_date is not null and contract_end_date is null and churn_type = 'silent' then 1 else 0 end"
+        agg_time_dimension: live_date
       - name: activation_days
         label: "Activation (days)"
         description: >-
@@ -101,35 +215,78 @@ models:
     description: Opportunity stages in funnel order; lost is terminal and unranked.
     columns:
       - name: stage
+        data_type: text
+        description: "Stage name; the key."
         data_tests: [not_null, unique]
+      - name: stage_rank
+        data_type: integer
+        description: "Funnel position, discovery 1 to won 5; empty for lost."
+      - name: is_open_stage
+        data_type: boolean
+        description: "True for stages a deal can still move on from (discovery, qualified, proposal, negotiation)."
 
   - name: fct_leads_funnel
+    description: "One row per lead. Excluded (test and internal) accounts are left out."
     semantic_model:
       enabled: true
     agg_time_dimension: created_date
     columns:
       - name: lead_id
+        data_type: text
+        description: "CRM lead identifier; the key."
         entity:
           type: primary
           name: lead
         data_tests: [not_null, unique]
+      - name: account_id
+        data_type: text
+        description: "CRM account the lead belongs to."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: contact_id
+        data_type: text
+        description: "CRM contact the lead came from."
+      - name: segment
+        data_type: text
+        description: "Segment of the linked account, so conversion can follow segment filters."
+        dimension:
+          type: categorical
+      - name: owner_id
+        data_type: text
+        description: "Owner of the linked account."
+        entity:
+          type: foreign
+          name: rep
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
       - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
         dimension:
           type: categorical
         data_tests:
           - accepted_values:
               arguments: { values: [inbound, outbound, paid, partner, unknown] }
+      - name: created_at
+        data_type: timestamp with time zone
+        description: "When the lead was created (UTC)."
       - name: created_date
+        data_type: date
+        description: "UTC date the lead was created."
         granularity: day
         dimension:
           type: time
-      - name: segment
-        dimension:
-          type: categorical
-      - name: owner_id
-        entity:
-          type: foreign
-          name: rep
+      - name: converted_at
+        data_type: timestamp with time zone
+        description: "When the lead converted (UTC); empty if it did not."
+      - name: is_converted
+        data_type: boolean
+        description: "True if the lead converted."
+      - name: converted_value
+        data_type: numeric
+        description: "1.0 if converted, else 0.0; the average of this is the conversion rate."
     metrics:
       - name: lead_to_opp_conversion
         label: Lead to opportunity conversion
@@ -141,6 +298,7 @@ models:
         expr: converted_value
 
   - name: fct_opportunities
+    description: "One row per opportunity, current state. Excluded accounts are left out."
     data_tests:
       - expression_is_true:
           arguments: { expression: "amount_usd is null or amount_usd >= 0" }
@@ -149,26 +307,160 @@ models:
             { expression: "sales_cycle_days is null or sales_cycle_days >= 0" }
     columns:
       - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
         data_tests: [not_null, unique]
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+      - name: industry
+        data_type: text
+        description: "Industry of the account, from the CRM."
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: rep_team
+        data_type: text
+        description: "Sales team of the owning rep (smb, mid_market, enterprise or partnerships)."
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+      - name: amount_usd
+        data_type: numeric
+        description: "Deal value in USD; empty when the CRM has no amount."
+      - name: created_at
+        data_type: timestamp with time zone
+        description: "When the deal was created (UTC)."
+      - name: created_date
+        data_type: date
+        description: "UTC calendar date the record was created."
+      - name: close_date
+        data_type: date
+        description: "Date the deal closed, or is expected to close while it is open."
+      - name: stage
+        data_type: text
+        description: "Opportunity stage: discovery, qualified, proposal, negotiation, won or lost."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_stages'), field: stage }
+      - name: is_closed
+        data_type: boolean
+        description: "True once the deal is won or lost."
+      - name: is_won
+        data_type: boolean
+        description: "True if the deal was won."
       - name: furthest_stage_rank
+        data_type: integer
         description: Highest funnel rank reached (dim_stages); every deal starts at discovery.
         data_tests:
           - not_null
           - accepted_values:
               arguments: { values: [1, 2, 3, 4, 5], quote: false }
       - name: outcome
+        data_type: text
         description: won, lost, or open as of 2026-10-31.
         data_tests:
           - not_null
           - accepted_values:
               arguments: { values: [won, lost, open] }
-      - name: account_id
-        data_tests:
-          - not_null
-          - relationships:
-              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: has_invalid_close_date
+        data_type: boolean
+        description: "True when the close date is earlier than the created date (a data-quality flag)."
+      - name: sales_cycle_days
+        data_type: integer
+        description: "Days from creation to close for a closed deal; empty for open deals and invalid dates."
+      - name: is_open
+        data_type: boolean
+        description: "True while the deal is neither won nor lost."
+      - name: is_past_due
+        data_type: boolean
+        description: "True for an open deal whose close date is before the as-of date."
+      - name: first_payment_date
+        data_type: date
+        description: "First succeeded payment on or after the day a won deal closed."
+      - name: is_activated
+        data_type: boolean
+        description: "True if a won deal's account has paid since the win."
+      - name: days_to_first_payment
+        data_type: integer
+        description: "Days from the win to the first payment."
+      - name: win_value
+        data_type: numeric
+        description: "1 if won, 0 if lost, empty if open; the average of this is the win rate."
+      - name: won_amount_usd
+        data_type: numeric
+        description: "Deal value if won, else empty."
+      - name: won_cycle_days
+        data_type: integer
+        description: "Sales cycle in days if won, else empty."
+      - name: is_due
+        data_type: boolean
+        description: "True for an open deal that is not past due: what pipeline and forecast count."
+      - name: due_usd
+        data_type: numeric
+        description: "Deal value if due, else 0."
+      - name: age_days
+        data_type: integer
+        description: "Days since creation for an open deal, at the as-of date."
+      - name: age_bucket
+        data_type: text
+        description: "Open-deal age band: 0-30, 31-60, 61-90 days or Over 90 days."
 
   - name: fct_stage_transitions
+    description: "One row per opportunity stage entry, for opportunities in the funnel fact."
+    columns:
+      - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+      - name: stage
+        data_type: text
+        description: "Stage the opportunity entered."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_stages'), field: stage }
+      - name: stage_sequence
+        data_type: bigint
+        description: "Order of the entry for the opportunity, starting at 1."
+      - name: entered_at
+        data_type: timestamp with time zone
+        description: "When it entered the stage (UTC)."
+      - name: exited_at
+        data_type: timestamp with time zone
+        description: "When it left the stage (UTC); empty for its current stage."
+      - name: days_in_stage
+        data_type: numeric
+        description: "Days it stayed in the stage; empty for the current stage."
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -192,22 +484,63 @@ models:
     agg_time_dimension: activity_date
     columns:
       - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
         entity:
           type: foreign
           name: account
         data_tests:
           - relationships:
               arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: billing_customer_id
+        data_type: text
+        description: "Billing (Stripe-shaped) customer identifier."
       - name: activity_date
+        data_type: date
+        description: "UTC date of the transactions, or of the dispute or return opened."
         granularity: day
         dimension:
           type: time
+      - name: activity_month
+        data_type: date
+        description: "First day of the activity date's month."
       - name: corridor
+        data_type: text
+        description: "Payment corridor, the source and destination currencies (for example USD-NGN)."
         dimension:
           type: categorical
       - name: rail
+        data_type: text
+        description: "Payment rail the transaction went over."
         dimension:
           type: categorical
+      - name: txn_count
+        data_type: bigint
+        description: "Transactions of every status."
+      - name: succeeded_count
+        data_type: bigint
+        description: "Succeeded transactions."
+      - name: failed_count
+        data_type: bigint
+        description: "Failed transactions."
+      - name: reversed_count
+        data_type: bigint
+        description: "Reversed transactions."
+      - name: volume_usd
+        data_type: double precision
+        description: "Value of succeeded transactions, in USD at the transaction date's FX rate."
+      - name: usage_fee_usd
+        data_type: double precision
+        description: "Usage fee earned on succeeded transactions, in USD."
+      - name: fx_margin_usd
+        data_type: double precision
+        description: "FX margin earned on succeeded cross-currency transactions, in USD."
+      - name: disputes_opened
+        data_type: bigint
+        description: "Disputes opened on the day (on the transaction's account, corridor and rail)."
+      - name: returns_opened
+        data_type: bigint
+        description: "Returns opened on the day."
     metrics:
       - name: total_payment_volume_usd
         label: "Total payment volume (TPV)"
@@ -289,6 +622,8 @@ models:
     agg_time_dimension: revenue_month
     columns:
       - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
         entity:
           type: foreign
           name: account
@@ -296,10 +631,30 @@ models:
           - not_null
           - relationships:
               arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: billing_customer_id
+        data_type: text
+        description: "Billing (Stripe-shaped) customer identifier."
       - name: revenue_month
+        data_type: date
+        description: "First day of the month the revenue belongs to."
         granularity: month
         dimension:
           type: time
+      - name: platform_fee_usd
+        data_type: double precision
+        description: "Subscription platform fee billed for the month."
+      - name: usage_fee_usd
+        data_type: double precision
+        description: "Usage fee on succeeded transactions in the month."
+      - name: fx_margin_usd
+        data_type: double precision
+        description: "FX margin on succeeded cross-currency transactions in the month."
+      - name: true_up_usd
+        data_type: double precision
+        description: "Minimum-commit true-up billed for the month."
+      - name: net_revenue_usd
+        data_type: double precision
+        description: "Net revenue in USD: platform fee + usage fee + FX margin + minimum-commit true-up."
     metrics:
       - name: net_revenue_usd
         label: Net revenue
@@ -328,7 +683,94 @@ models:
           - name: net_revenue_usd
           - name: total_payment_volume_usd
 
+  - name: fct_revenue_retention
+    description: "Customer account x month: net revenue in the month and 12 months earlier, for accounts live by the end of that earlier month. Churned accounts stay in with current revenue 0. The base of net and gross revenue retention."
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: { combination_of_columns: [account_id, retention_month] }
+      - expression_is_true:
+          arguments:
+            {
+              expression: "current_revenue_usd >= 0 and earlier_revenue_usd >= 0 and kept_revenue_usd <= current_revenue_usd and kept_revenue_usd <= earlier_revenue_usd",
+            }
+    semantic_model:
+      enabled: true
+    primary_entity: retention_row
+    agg_time_dimension: retention_month
+    columns:
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        entity:
+          type: foreign
+          name: account
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: retention_month
+        data_type: date
+        description: "First day of the month retention is measured for; the account was live by the end of the month 12 months before it."
+        granularity: month
+        dimension:
+          type: time
+      - name: current_revenue_usd
+        data_type: double precision
+        description: "Net revenue in USD in the month; 0 if the account earned nothing (churned or idle)."
+      - name: earlier_revenue_usd
+        data_type: double precision
+        description: "Net revenue in USD in the month 12 months before; 0 if the account earned nothing then."
+      - name: kept_revenue_usd
+        data_type: double precision
+        description: "The smaller of current and earlier revenue: expansion is capped at what the account earned before (gross retention)."
+    metrics:
+      - name: retention_current_usd
+        label: Retention, current revenue
+        description: >-
+          Net revenue in the month of accounts that were live by the end of the month 12 months before.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: current_revenue_usd
+      - name: retention_earlier_usd
+        label: Retention, revenue 12 months earlier
+        description: >-
+          Net revenue 12 months before the month, of accounts live by then.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: earlier_revenue_usd
+      - name: retention_kept_usd
+        label: Retention, revenue kept (capped)
+        description: >-
+          Each account's current revenue capped at its revenue 12 months earlier, summed.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: kept_revenue_usd
+      - name: net_revenue_retention
+        label: Net revenue retention (NRR)
+        description: >-
+          Net revenue in the golden month from accounts live (went_live_at) on or before the end of the month 12 months earlier, divided by those accounts' net revenue in that earlier month. Churned accounts count as zero; reactivated accounts count.
+        type: ratio
+        numerator: retention_current_usd
+        denominator: retention_earlier_usd
+      - name: gross_revenue_retention
+        label: Gross revenue retention (GRR)
+        description: >-
+          As NRR, but each account's golden-month revenue is capped at its revenue 12 months earlier.
+        type: ratio
+        numerator: retention_kept_usd
+        denominator: retention_earlier_usd
+
   - name: fct_revenue_bridge
+    description: "Month x category: how net revenue moved from the previous month. The window's first month has no prior month to compare."
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -337,14 +779,32 @@ models:
                 [revenue_month, category, segment, lead_source],
             }
     columns:
+      - name: revenue_month
+        data_type: date
+        description: "Month the change lands in."
       - name: category
+        data_type: text
+        description: "new (first revenue ever), reactivation (back after a zero month), expansion, contraction (up or down while paying) or churn (to zero)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 { values: [new, expansion, contraction, churn, reactivation] }
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+      - name: amount_usd
+        data_type: double precision
+        description: "Total change in net revenue for the category, in USD (negative for contraction and churn)."
+      - name: account_count
+        data_type: bigint
+        description: "Accounts whose change was a cent or more."
 
   - name: fct_cohort_retention
+    description: "Cohort quarter x months since go-live: logo retention, NRR and GRR against each cohort's month-1 revenue."
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -352,7 +812,35 @@ models:
       - expression_is_true:
           arguments: { expression: "logo_retention between 0 and 1" }
     columns:
+      - name: cohort_quarter
+        data_type: text
+        description: "Quarter the account went live, as YYYYQn (for example 2025Q3)."
+      - name: months_since_live
+        data_type: numeric
+        description: "Months since go-live (0 is the partial go-live month)."
+      - name: cohort_accounts
+        data_type: bigint
+        description: "Accounts in the cohort."
+      - name: active_accounts
+        data_type: bigint
+        description: "Accounts of the cohort that were active in the month."
+      - name: logo_retention
+        data_type: numeric
+        description: "Active accounts divided by cohort accounts."
+      - name: net_revenue_usd
+        data_type: double precision
+        description: "Net revenue of the cohort in the month."
+      - name: base_revenue_usd
+        data_type: double precision
+        description: "The cohort's month-1 net revenue."
+      - name: nrr
+        data_type: double precision
+        description: "Net revenue retention: the cohort's revenue in the month divided by its month-1 revenue."
+      - name: grr
+        data_type: double precision
+        description: "Gross revenue retention: like NRR but each account is capped at its month-1 revenue, so growth does not count."
       - name: is_complete
+        data_type: boolean
         description: True when every account in the cohort had reached this month by the as-of date; false cells are right-censored.
         data_tests: [not_null]
 
@@ -363,14 +851,50 @@ models:
           arguments: { combination_of_columns: [account_id, months_since_live] }
     columns:
       - name: account_id
-        data_tests: [not_null]
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: cohort_quarter
+        data_type: text
+        description: "Quarter the account went live, as YYYYQn (for example 2025Q3)."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+      - name: month_start
+        data_type: date
+        description: "Calendar month the row describes."
       - name: months_since_live
+        data_type: numeric
+        description: "Whole months since the go-live month; 0 is the go-live month, which is partial."
         data_tests: [not_null]
+      - name: net_revenue_usd
+        data_type: double precision
+        description: "Net revenue the account earned in the month."
+      - name: is_active
+        data_type: boolean
+        description: "True with a succeeded transaction in the month and no contract end before the month starts."
+      - name: base_revenue_usd
+        data_type: double precision
+        description: "The account's month-1 net revenue: the base that NRR and GRR are measured against."
+      - name: last_payment_date
+        data_type: date
+        description: "Latest succeeded payment on or before the end of the month; empty if none yet."
       - name: month_status
+        data_type: text
+        description: "How the account stood: active, contract_ended, quiet (paid before, not this month) or not_started."
         data_tests:
           - accepted_values:
               arguments:
                 { values: [active, quiet, contract_ended, not_started] }
+      - name: active_months_to_date
+        data_type: bigint
+        description: "Count of active months for the account up to and including this one."
 
   - name: fct_lead_journeys
     description: One row per lead, followed through to its deal (lead -> opportunity -> won).
@@ -379,23 +903,83 @@ models:
           arguments: { expression: "is_converted or opportunity_id is null" }
     columns:
       - name: lead_id
+        data_type: text
+        description: "CRM lead identifier; the key."
         data_tests: [not_null, unique]
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+      - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: created_date
+        data_type: date
+        description: "UTC date the lead was created."
+      - name: is_converted
+        data_type: boolean
+        description: "True if the lead converted to an opportunity."
       - name: opportunity_id
+        data_type: text
+        description: "The deal the lead became; empty if it did not convert."
         data_tests: [unique]
       - name: stage_reached
+        data_type: integer
+        description: "0 lead only; 1 to 5 the furthest funnel stage the deal reached (won is 5)."
         data_tests:
           - not_null
           - accepted_values:
               arguments: { values: [0, 1, 2, 3, 4, 5], quote: false }
+      - name: outcome
+        data_type: text
+        description: "Deal outcome: won, lost or open; empty for an unconverted lead."
+      - name: amount_usd
+        data_type: numeric
+        description: "Value of the deal the lead became."
+      - name: lead_days
+        data_type: integer
+        description: "Days from lead creation to its deal: time spent as a lead."
+      - name: is_activated
+        data_type: boolean
+        description: "True if the won deal's account paid on or after the win: the last funnel step."
+      - name: first_payment_date
+        data_type: date
+        description: "First succeeded payment on or after the win."
+      - name: days_to_first_payment
+        data_type: integer
+        description: "Days from the win to the first payment."
 
   - name: fct_account_timeline
     description: Dated events per account, lead to risk, for Account 360.
     columns:
       - name: account_id
-        data_tests: [not_null]
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
       - name: event_date
+        data_type: date
+        description: "UTC date the event happened."
         data_tests: [not_null]
+      - name: event_order
+        data_type: integer
+        description: "Sorts events on the same day: lead 1, deal 2, won or lost 3, live 4, first payment 5, pricing 6, risk 7, churn 8."
       - name: event_type
+        data_type: text
+        description: "Kind of event: lead, deal, won, lost, live, first_payment, pricing, risk or churn."
         data_tests:
           - accepted_values:
               arguments:
@@ -413,8 +997,15 @@ models:
                       churn,
                     ],
                 }
+      - name: title
+        data_type: text
+        description: "Short human-readable description of the event."
+      - name: amount_usd
+        data_type: double precision
+        description: "Amount attached to the event (deal value, platform fee or revenue at risk); empty when it has none."
 
   - name: fct_account_health_monthly
+    description: "Account x month from go-live (or the window start) until contract end or the as-of month: failure rate, dispute rate, volume trend, health score and revenue at risk."
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [account_id, month_start] }
@@ -429,13 +1020,65 @@ models:
     agg_time_dimension: month_start
     columns:
       - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
         entity:
           type: foreign
           name: account
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
       - name: month_start
+        data_type: date
+        description: "First day of the calendar month (UTC)."
         granularity: month
         dimension:
           type: time
+      - name: txn_count
+        data_type: numeric
+        description: "Transactions in the month."
+      - name: failed_count
+        data_type: numeric
+        description: "Failed transactions in the month."
+      - name: failure_rate
+        data_type: numeric
+        description: "Failed transactions divided by all transactions in the month; empty with no transactions."
+      - name: volume_usd
+        data_type: double precision
+        description: "Value of succeeded transactions, in USD at the transaction date's FX rate."
+      - name: avg_volume_prev_3m_usd
+        data_type: double precision
+        description: "Average monthly volume over the three months before this one."
+      - name: volume_trend
+        data_type: double precision
+        description: "Volume this month divided by the 3-month average; below 1 means shrinking."
+      - name: disputes_opened
+        data_type: numeric
+        description: "Disputes and returns opened on transactions in the period."
+      - name: dispute_rate
+        data_type: numeric
+        description: "Disputes and returns opened divided by succeeded transactions; empty with none."
+      - name: net_revenue_usd
+        data_type: double precision
+        description: "Net revenue in USD: platform fee + usage fee + FX margin + minimum-commit true-up."
+      - name: avg_revenue_prev_3m_usd
+        data_type: double precision
+        description: "Average monthly net revenue over the three months before this one."
+      - name: is_at_risk
+        data_type: boolean
+        description: "True when the account is at risk: live for 3 full months, not contract-churned, and either volume dropped below the at-risk share of its 3-month average or failures exceed the at-risk rate on enough transactions."
+      - name: revenue_at_risk_usd
+        data_type: double precision
+        description: "For an at-risk account, its average monthly revenue over the previous three months; otherwise 0."
+      - name: risk_reason
+        data_type: text
+        description: "Why an at-risk account is flagged: Stopped paying, Volume down, Failures high, or Volume down and failures high; empty when not at risk."
+      - name: health_score
+        data_type: double precision
+        description: "0 to 100; starts at 100, minus up to 50 for failures and up to 50 for a volume drop."
+      - name: health_status
+        data_type: text
+        description: "at_risk if flagged; watch if failure rate is over 6% or volume is under 80% of trend; otherwise healthy."
     metrics:
       - name: revenue_at_risk_usd
         label: Revenue at risk
@@ -450,20 +1093,99 @@ models:
         expr: revenue_at_risk_usd
 
   - name: fct_stage_probability
+    description: "Stage probability at each snapshot day: of deals that entered the stage and closed in the 12 months before that day, the share won. The deals counted are in fct_stage_probability_deals."
+    columns:
+      - name: snapshot_date
+        data_type: date
+        description: "The day the pipeline is looked at; deals are taken as they stood before this day."
+        granularity: day
+        dimension:
+          type: time
+      - name: stage
+        data_type: text
+        description: "Opportunity stage: discovery, qualified, proposal, negotiation, won or lost."
+        dimension:
+          type: categorical
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_stages'), field: stage }
+      - name: stage_rank
+        data_type: integer
+        description: "Position in the funnel (discovery 1 to won 5); empty for lost, which is unranked."
+      - name: closed_deals
+        data_type: bigint
+        description: "Deals that entered the stage and closed in the previous 12 months."
+      - name: won_deals
+        data_type: bigint
+        description: "Of those, deals that were won."
+      - name: probability
+        data_type: numeric
+        description: "won_deals divided by closed_deals: the stage's chance of winning."
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [snapshot_date, stage] }
       - expression_is_true:
           arguments:
             { expression: "probability is null or probability between 0 and 1" }
+    semantic_model:
+      enabled: true
+    primary_entity: stage_snapshot
+    agg_time_dimension: snapshot_date
+    metrics:
+      - name: stage_won_deals
+        label: Won deals at a stage
+        description: >-
+          Closed deals that entered the stage and were won.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: won_deals
+      - name: stage_closed_deals
+        label: Closed deals at a stage
+        description: >-
+          Deals that entered the stage and closed in the 12 months to the snapshot day.
+        config:
+          meta:
+            supporting: true
+        type: simple
+        agg: sum
+        expr: closed_deals
+      - name: stage_probability
+        label: Stage probability
+        description: >-
+          Of opportunities that entered the stage and closed in the 12 months up to the as-of
+          date, the share won.
+        type: ratio
+        numerator: stage_won_deals
+        denominator: stage_closed_deals
 
   - name: fct_stage_probability_deals
+    description: "The closed deals each stage probability is measured on: at each snapshot day, every deal that closed in the 12 months before, once for each open stage it had entered."
+    columns:
+      - name: snapshot_date
+        data_type: date
+        description: "The day the pipeline is looked at; deals are taken as they stood before this day."
+      - name: stage
+        data_type: text
+        description: "Opportunity stage: discovery, qualified, proposal, negotiation, won or lost."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_stages'), field: stage }
+      - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
+      - name: is_won
+        data_type: boolean
+        description: "True if the deal was won, false if lost."
     data_tests:
       - unique_combination_of_columns:
           arguments:
             { combination_of_columns: [snapshot_date, stage, opportunity_id] }
 
   - name: fct_deal_quarters
+    description: "One row per deal that was open at a quarter's start and due in that quarter: its weighted value at that moment and whether its close date later slipped past the quarter's end."
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [quarter_start, opportunity_id] }
@@ -473,19 +1195,63 @@ models:
     agg_time_dimension: quarter_start
     columns:
       - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
         granularity: quarter
         dimension:
           type: time
-      - name: segment
-        dimension:
-          type: categorical
-      - name: lead_source
-        dimension:
-          type: categorical
+      - name: is_complete
+        data_type: boolean
+        description: "True when the quarter has fully ended by the as-of date; the current quarter is false."
+      - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
       - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
         entity:
           type: foreign
           name: rep
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+        dimension:
+          type: categorical
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+        dimension:
+          type: categorical
+      - name: stage_at_start
+        data_type: text
+        description: "Stage the deal was in at the start of the quarter."
+      - name: close_date_at_start
+        data_type: date
+        description: "Close date at the start of the quarter."
+      - name: amount_at_start_usd
+        data_type: numeric
+        description: "Deal value in USD at the start of the quarter."
+      - name: weighted_at_start_usd
+        data_type: numeric
+        description: "Deal value at the start times the stage's win probability at that time: the forecast at quarter start."
+      - name: is_slipped
+        data_type: boolean
+        description: "True if the close date was later moved past the quarter's end."
+      - name: slip_value
+        data_type: numeric
+        description: "1 if slipped, else 0; the average of this is the slippage rate."
     metrics:
       - name: forecast_at_start_usd
         label: Weighted forecast at quarter start
@@ -508,6 +1274,65 @@ models:
         expr: slip_value
 
   - name: fct_quarter_forecast_deals
+    description: "One row per quarter, forecast point and deal that the quarter-end forecast looks at: won already, due, or won from outside the forecast."
+    columns:
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+      - name: quarter_end
+        data_type: date
+        description: "Last day of the calendar quarter (UTC)."
+      - name: forecast_point
+        data_type: text
+        description: "When the forecast is made: 'start' (the first day of the quarter) or 'today' (as many days into the quarter as the as-of date is)."
+      - name: point_date
+        data_type: date
+        description: "The forecast day; deals are taken as they stood before it."
+      - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
+      - name: part
+        data_type: text
+        description: "'won' (already won at the point, closing in the quarter), 'due' (open at the point, due by quarter end) or 'outside' (won in the quarter but neither of those at the point)."
+      - name: stage_at_point
+        data_type: text
+        description: "Stage the deal was in at the forecast point."
+      - name: amount_at_point_usd
+        data_type: numeric
+        description: "Deal value at the forecast point."
+      - name: is_won_in_quarter
+        data_type: boolean
+        description: "True if the deal was won with a close date in the quarter: the actual outcome."
+      - name: won_usd
+        data_type: numeric
+        description: "Won value if won in the quarter, else 0."
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: account_name
+        data_type: text
+        description: "Name of the account."
+      - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+      - name: close_date
+        data_type: date
+        description: "Date the deal closed, or is expected to close while it is open."
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -519,6 +1344,41 @@ models:
           arguments: { column_name: part, values: [won, due, outside] }
 
   - name: fct_quarter_stage_rates
+    description: "Each stage's chance of winning by quarter end, for the forecast made at each quarter's points, learned from up to 4 earlier quarters. A quarter with no earlier quarter has no rows."
+    columns:
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+      - name: forecast_point
+        data_type: text
+        description: "When the forecast is made: 'start' (the first day of the quarter) or 'today' (as many days into the quarter as the as-of date is)."
+      - name: stage
+        data_type: text
+        description: "Open stage the rate is for."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_stages'), field: stage }
+      - name: stage_rank
+        data_type: integer
+        description: "Funnel position of the stage."
+      - name: quarters_used
+        data_type: bigint
+        description: "How many earlier quarters the rate is learned from (up to 4)."
+      - name: first_basis_quarter_start
+        data_type: date
+        description: "Earliest quarter used."
+      - name: last_basis_quarter_start
+        data_type: date
+        description: "Latest quarter used."
+      - name: due_deals
+        data_type: bigint
+        description: "Deals open in the stage and due at the same point of the earlier quarters."
+      - name: won_deals
+        data_type: bigint
+        description: "Of those, deals won with a close date in their quarter."
+      - name: rate
+        data_type: numeric
+        description: "won_deals divided by due_deals: the stage's chance of winning by quarter end."
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -530,6 +1390,7 @@ models:
             }
 
   - name: fct_quarter_forecast
+    description: "The quarter-end forecast, one row per amount it adds, for each quarter and forecast point that has an earlier quarter to learn from. The forecast is the sum of value_usd."
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -545,25 +1406,76 @@ models:
     agg_time_dimension: quarter_start
     columns:
       - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
         granularity: quarter
         dimension:
           type: time
       - name: forecast_point
+        data_type: text
+        description: "When the forecast is made: 'start' (the first day of the quarter) or 'today' (as many days into the quarter as the as-of date is)."
         dimension:
           type: categorical
+      - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
+      - name: basis_quarter_start
+        data_type: date
+        description: "For new_business rows, the earlier quarter whose outside win the row averages in; empty otherwise."
       - name: part
+        data_type: text
+        description: "What the row adds: 'won' (won so far), a stage name (open and due, valued at its stage's chance) or 'new_business' (an earlier quarter's win from outside its forecast)."
         dimension:
           type: categorical
-      - name: segment
-        dimension:
-          type: categorical
-      - name: lead_source
-        dimension:
-          type: categorical
+      - name: amount_usd
+        data_type: numeric
+        description: "The amount before applying the rate: won value, the deal's value at the forecast point, or an earlier quarter's won value."
+      - name: rate
+        data_type: numeric
+        description: "Chance applied to the amount: 1 for won, the stage's win rate for due deals, or 1 divided by the number of earlier quarters for new business."
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: account_name
+        data_type: text
+        description: "Name of the account."
       - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
         entity:
           type: foreign
           name: rep
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+        dimension:
+          type: categorical
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+        dimension:
+          type: categorical
+      - name: close_date
+        data_type: date
+        description: "Date the deal closed, or is expected to close while it is open."
+      - name: value_usd
+        data_type: numeric
+        description: "amount_usd times rate: what the row adds to the forecast."
+      - name: forecast_today_usd
+        data_type: numeric
+        description: "value_usd when forecast_point is 'today', else 0."
+      - name: forecast_start_usd
+        data_type: numeric
+        description: "value_usd when forecast_point is 'start', else 0."
     metrics:
       - name: quarter_end_forecast_usd
         label: Quarter-end forecast
@@ -591,6 +1503,7 @@ models:
         expr: forecast_start_usd
 
   - name: fct_pipeline_movement
+    description: "How each quarter's pipeline (open deals due in the quarter) got from its start to its end. Per deal: start + created + moved_in + increased - decreased - moved_out - lost - won = end."
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -604,7 +1517,46 @@ models:
     primary_entity: movement
     agg_time_dimension: quarter_start
     columns:
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+        granularity: quarter
+        dimension:
+          type: time
+      - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
+        entity:
+          type: foreign
+          name: rep
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+        dimension:
+          type: categorical
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+        dimension:
+          type: categorical
       - name: category
+        data_type: text
+        description: "Which way the amount moves the pipeline: start, created, moved_in, increased, decreased, moved_out, won, lost or end."
         dimension:
           type: categorical
         data_tests:
@@ -623,20 +1575,9 @@ models:
                     won,
                     end,
                   ]
-      - name: quarter_start
-        granularity: quarter
-        dimension:
-          type: time
-      - name: segment
-        dimension:
-          type: categorical
-      - name: lead_source
-        dimension:
-          type: categorical
-      - name: owner_id
-        entity:
-          type: foreign
-          name: rep
+      - name: amount_usd
+        data_type: numeric
+        description: "Amount of the movement. Always positive; the category says whether it adds or subtracts."
     metrics:
       - name: pipeline_movement_usd
         label: Pipeline movement
@@ -649,6 +1590,53 @@ models:
         expr: amount_usd
 
   - name: fct_sales_forecast_month
+    description: "Won, open and weighted pipeline by close month and owner. Weighted uses today's stage probabilities; open deals whose close date has passed are overdue and kept out of the forecast."
+    columns:
+      - name: close_month
+        data_type: date
+        description: "Month of the deals' close date."
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+      - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: rep_team
+        data_type: text
+        description: "Sales team of the owning rep (smb, mid_market, enterprise or partnerships)."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+      - name: won_usd
+        data_type: numeric
+        description: "Value of won deals, in USD."
+      - name: won_deals
+        data_type: bigint
+        description: "Number of won deals."
+      - name: open_usd
+        data_type: numeric
+        description: "Value of open deals due in the month (not past due)."
+      - name: open_deals
+        data_type: bigint
+        description: "Number of those open deals."
+      - name: weighted_usd
+        data_type: numeric
+        description: "Open deals due, weighted by their stage's current probability."
+      - name: overdue_usd
+        data_type: numeric
+        description: "Value of open deals whose close date has already passed, in USD. Kept out of the forecast."
+      - name: overdue_deals
+        data_type: bigint
+        description: "Number of open deals whose close date has already passed."
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -658,6 +1646,29 @@ models:
             }
 
   - name: fct_sales_targets
+    description: "The target per rep and quarter: the CRM's seeded target. A rep counts in a quarter if they have a seeded target or are still active; with no target there is none, not an invented one."
+    columns:
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+      - name: rep_id
+        data_type: text
+        description: "CRM user id of the sales rep; the key of dim_reps."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the rep."
+      - name: team
+        data_type: text
+        description: "Sales team of the rep (smb, mid_market, enterprise or partnerships)."
+      - name: seeded_target_usd
+        data_type: numeric
+        description: "The target as seeded in the CRM."
+      - name: target_usd
+        data_type: numeric
+        description: "Sales target for the quarter; empty when the rep has none."
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [quarter_start, rep_id] }
@@ -665,45 +1676,199 @@ models:
           arguments: { expression: "target_usd is null or target_usd >= 0" }
 
   - name: fct_rep_quarter
+    description: "One row per rep and quarter: bookings, forecast, target, attainment and coverage. The seeded_* columns use the CRM's seeded target; checks use them."
+    columns:
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
+      - name: is_complete
+        data_type: boolean
+        description: "True when the quarter has fully ended by the as-of date; the current quarter is false."
+      - name: rep_id
+        data_type: text
+        description: "CRM user id of the sales rep; the key of dim_reps."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: team
+        data_type: text
+        description: "Sales team of the rep (smb, mid_market, enterprise or partnerships)."
+      - name: won_usd
+        data_type: numeric
+        description: "Value won in the quarter."
+      - name: won_deals
+        data_type: numeric
+        description: "Deals won in the quarter."
+      - name: open_usd
+        data_type: numeric
+        description: "Value of open deals due in the quarter."
+      - name: weighted_usd
+        data_type: numeric
+        description: "Open deals due, weighted by their stage's probability."
+      - name: forecast_usd
+        data_type: numeric
+        description: "won_usd + weighted_usd: the forecast for the quarter."
+      - name: overdue_usd
+        data_type: numeric
+        description: "Value of open deals whose close date has already passed, in USD. Kept out of the forecast."
+      - name: overdue_deals
+        data_type: numeric
+        description: "Number of open deals whose close date has already passed."
+      - name: forecast_at_start_usd
+        data_type: numeric
+        description: "The weighted forecast as it stood at the start of the quarter."
+      - name: target_usd
+        data_type: numeric
+        description: "Sales target for the quarter; empty if the rep has none."
+      - name: seeded_target_usd
+        data_type: numeric
+        description: "The target as seeded in the CRM; the figure checks use."
+      - name: attainment
+        data_type: numeric
+        description: "won_usd divided by target_usd."
+      - name: coverage
+        data_type: numeric
+        description: "Open pipeline divided by what is still needed to reach the target."
+      - name: is_target_met
+        data_type: boolean
+        description: "True when won_usd is at least target_usd."
+      - name: seeded_attainment
+        data_type: numeric
+        description: "Attainment against the seeded target."
+      - name: seeded_coverage
+        data_type: numeric
+        description: "Coverage against the seeded target."
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [quarter_start, rep_id] }
 
   - name: fct_deal_forecast
+    description: "One row per deal with what it counts as today: won, expected (weighted by its stage's probability) or overdue, plus the checks a manager acts on. Sales figures for any period are sums of these rows by close date."
     semantic_model:
       enabled: true
     agg_time_dimension: close_date
     columns:
+      - name: as_of_date
+        data_type: date
+        description: "The fixed as-of date the state is measured at."
+        granularity: day
+        dimension:
+          type: time
       - name: opportunity_id
+        data_type: text
+        description: "CRM opportunity (deal) identifier."
         entity:
           type: primary
           name: deal
         data_tests: [not_null, unique]
-      - name: close_date
-        granularity: day
-        dimension:
-          type: time
-      - name: created_date
-        granularity: day
-        dimension:
-          type: time
-      - name: as_of_date
-        granularity: day
-        dimension:
-          type: time
-      - name: segment
-        dimension:
-          type: categorical
-      - name: lead_source
-        dimension:
-          type: categorical
-      - name: stage
-        dimension:
-          type: categorical
+      - name: account_id
+        data_type: text
+        description: "Account identifier: the CRM account id, or 'billing:<customer id>' for a billing customer the CRM could not be matched to."
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_accounts'), field: account_id }
+      - name: account_name
+        data_type: text
+        description: "Name of the account."
       - name: owner_id
+        data_type: text
+        description: "CRM user who owns the account or deal; joins to dim_reps.rep_id."
         entity:
           type: foreign
           name: rep
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: rep_team
+        data_type: text
+        description: "Sales team of the owning rep (smb, mid_market, enterprise or partnerships)."
+      - name: segment
+        data_type: text
+        description: "Customer segment of the account (smb, mid_market or enterprise); empty for billing customers the CRM cannot match."
+        dimension:
+          type: categorical
+      - name: lead_source
+        data_type: text
+        description: "How the lead or account was sourced (inbound, outbound, paid, partner); 'unknown' when the CRM has none."
+        dimension:
+          type: categorical
+      - name: stage
+        data_type: text
+        description: "Opportunity stage: discovery, qualified, proposal, negotiation, won or lost."
+        dimension:
+          type: categorical
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_stages'), field: stage }
+      - name: created_date
+        data_type: date
+        description: "UTC calendar date the record was created."
+        granularity: day
+        dimension:
+          type: time
+      - name: close_date
+        data_type: date
+        description: "Date the deal closed, or is expected to close while it is open."
+        granularity: day
+        dimension:
+          type: time
+      - name: amount_usd
+        data_type: numeric
+        description: "Deal value in USD; empty when the CRM has no amount."
+      - name: sales_cycle_days
+        data_type: integer
+        description: "Days from creation to close for a closed deal."
+      - name: is_closed
+        data_type: boolean
+        description: "True once the deal is won or lost."
+      - name: is_won
+        data_type: boolean
+        description: "True if the deal was won."
+      - name: is_open
+        data_type: boolean
+        description: "True while the deal is neither won nor lost."
+      - name: is_past_due
+        data_type: boolean
+        description: "True for an open deal whose close date is before the as-of date."
+      - name: is_due
+        data_type: boolean
+        description: "True for an open deal that is not past due: what the pipeline and forecast count."
+      - name: due_usd
+        data_type: numeric
+        description: "Deal value if due, else 0."
+      - name: past_due_usd
+        data_type: numeric
+        description: "Deal value if past due, else 0. due_usd + past_due_usd is everything open."
+      - name: win_value
+        data_type: numeric
+        description: "1 if won, 0 if lost, empty if open; the average of this is the win rate."
+      - name: won_amount_usd
+        data_type: numeric
+        description: "Deal value if won, else empty."
+      - name: won_cycle_days
+        data_type: integer
+        description: "Sales cycle in days if won, else empty."
+      - name: won_usd
+        data_type: numeric
+        description: "Deal value if won, else 0."
+      - name: weighted_usd
+        data_type: numeric
+        description: "For a due deal, its value times its stage's probability; else 0."
+      - name: win_probability
+        data_type: numeric
+        description: "The chance the forecast gives the deal: 1 once won, its stage's probability while due, empty otherwise."
+      - name: close_date_moves
+        data_type: bigint
+        description: "Times the close date was changed after the deal was created."
+      - name: is_clean
+        data_type: boolean
+        description: "For an open deal: has an amount, a known lead source and is not past due. Empty for closed deals."
     metrics:
       # Name, label and description follow metrics/metrics.yml (PLAN.md D7); make semantic-check.
       - name: won_usd
@@ -805,6 +1970,7 @@ models:
         expr: won_amount_usd
 
   - name: fct_target_daily
+    description: "The target in force per rep and day: each month is a third of its quarter's target, spread evenly over the month's days. A whole month, quarter or year adds up exactly."
     data_tests:
       - unique_combination_of_columns:
           arguments: { combination_of_columns: [date_day, rep_id] }
@@ -814,13 +1980,38 @@ models:
     agg_time_dimension: date_day
     columns:
       - name: date_day
+        data_type: date
+        description: "Calendar date. Runs to the end of the current quarter, past the as-of date, so it is not a key of dim_date (which stops at the as-of date)."
         granularity: day
         dimension:
           type: time
+      - name: month_start
+        data_type: date
+        description: "First day of the calendar month (UTC)."
+      - name: quarter_start
+        data_type: date
+        description: "First day of the calendar quarter (UTC)."
       - name: rep_id
+        data_type: text
+        description: "CRM user id of the sales rep; the key of dim_reps."
         entity:
           type: foreign
           name: rep
+        data_tests:
+          - relationships:
+              arguments: { to: ref('dim_reps'), field: rep_id }
+      - name: rep_name
+        data_type: text
+        description: "Display name of the owning rep."
+      - name: team
+        data_type: text
+        description: "Sales team of the rep (smb, mid_market, enterprise or partnerships)."
+      - name: target_usd
+        data_type: numeric
+        description: "That day's share of the rep's quarterly target."
+      - name: seeded_target_usd
+        data_type: numeric
+        description: "That day's share of the seeded target."
     metrics:
       - name: target_usd
         label: Target

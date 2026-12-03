@@ -28,3 +28,5 @@ revenue as (
 )
 select sum(now_usd) / nullif(sum(then_usd), 0) as nrr
 from revenue
+-- A month after the last one with revenue has no retention yet: no figure, not 0%.
+where date_trunc('month', cast({{date_to}} as date)) <= (select max(revenue_month) from analytics.fct_revenue_monthly)

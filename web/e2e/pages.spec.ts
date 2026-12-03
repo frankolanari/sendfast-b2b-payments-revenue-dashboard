@@ -361,6 +361,7 @@ test("pages come in the owner's order and the dashboard opens on Pipeline", asyn
     "Team",
     "Account & deal risk",
     "Account 360",
+    "Docs",
   ]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Pipeline & funnel",
@@ -979,4 +980,294 @@ test("a list window shows a table-shaped placeholder until its rows arrive", asy
   release();
   await expect(window.getByRole("status", { name: "Loading" })).toHaveCount(0);
   await expect(window.getByRole("table")).toBeVisible();
+});
+
+test("docs: the model, dictionary and metrics open, and a table opens its panel", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.goto("/docs");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Documentation",
+  );
+
+  // Data model: the whole model is on the page, and picking a table shows it in focus.
+  const model = page.getByRole("region", { name: "Data model" });
+  await expect(
+    model.getByRole("heading", { name: "Relationships", level: 2 }),
+  ).toBeVisible();
+  await model.getByRole("button", { name: "Pin dim_accounts" }).click();
+  const panel = model.getByRole("complementary", {
+    name: "About dim_accounts",
+  });
+  await expect(
+    panel.getByRole("heading", { name: "dim_accounts" }),
+  ).toBeVisible();
+  await expect(panel.getByText(/^Joins \(\d+\)$/)).toBeVisible();
+  await expect(page).toHaveURL(/#model\/dim_accounts$/);
+
+  // Dictionary: search finds a column and its table.
+  await page.getByRole("tab", { name: "Data dictionary" }).click();
+  await page
+    .getByPlaceholder("Search tables and columns")
+    .fill("billing_customer_ref");
+  await expect(page.getByText("stg_crm__accounts").first()).toBeVisible();
+
+  // Metrics: filtered by the dashboard page they appear on, not by who owns them.
+  await page.getByRole("tab", { name: "Metrics" }).click();
+  const filter = page.getByRole("group", { name: "Dashboard page" });
+  for (const name of [
+    "All pages",
+    "Pipeline & funnel",
+    "Forecast",
+    "Revenue & retention",
+    "Team",
+    "Account & deal risk",
+  ])
+    await expect(
+      filter.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
+  await expect(filter.getByRole("button", { name: "Finance" })).toHaveCount(0);
+  await filter.getByRole("button", { name: "Revenue & retention" }).click();
+  await expect(
+    page.getByText("Take rate", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByText("10 metrics", { exact: true })).toBeVisible();
+  await filter.getByRole("button", { name: "All pages" }).click();
+
+  // A metric shows its formula, with what it is built from; one not in the semantic layer says so.
+  const rate = page.locator("#metric-failure_rate");
+  await expect(
+    rate.getByText("failed_transactions / transactions"),
+  ).toBeVisible();
+  await expect(rate.getByText(/^failed_transactions = /)).toBeVisible();
+  await expect(
+    page
+      .locator("#metric-top10_revenue_concentration")
+      .getByText("MetricFlow has no ranking", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator("#metric-net_revenue_retention")
+      .getByText("retention_current_usd / retention_earlier_usd"),
+  ).toBeVisible();
+
+  // Metrics: each names the mart column it is computed from; that opens the model.
+  await page.getByRole("tab", { name: "Metrics" }).click();
+  await page
+    .getByRole("button", { name: "fct_opportunities.amount_usd" })
+    .first()
+    .click();
+  await expect(
+    page
+      .getByRole("complementary", { name: "About fct_opportunities" })
+      .getByRole("heading", { name: "fct_opportunities" }),
+  ).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
+
+test("docs: the page does not scroll sideways on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/docs");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    )
+    .toBe(0);
+});
+
+test("docs: the model shows every relationship, a table can be pinned, and it can be expanded", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.goto("/docs");
+  const model = page.getByRole("region", { name: "Data model" });
+  const whole = model.getByRole("heading", { name: "Relationships", level: 2 });
+  await expect(whole).toBeVisible();
+  // Staging and marts are on one canvas; there is no lineage view.
+  await expect(
+    model.getByRole("button", { name: "Pin stg_crm__accounts" }),
+  ).toBeVisible();
+  await expect(
+    model.getByRole("button", { name: "Pin dim_accounts" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lineage" })).toHaveCount(0);
+
+  // Touching a line explains it in a tooltip: cardinality, direction and where it is declared.
+  // (a point just outside a card, where nothing covers the line)
+  const line = model.locator("path[pointer-events=stroke]").first();
+  await line.scrollIntoViewIfNeeded();
+  const at = await line.evaluate((el: SVGPathElement) => {
+    const pt = el.getPointAtLength(14).matrixTransform(el.getScreenCTM()!);
+    return { x: pt.x, y: pt.y };
+  });
+  await page.mouse.move(at.x, at.y);
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText(/many to one|one to one|many to many/i);
+  await expect(tip).toContainText("points to");
+  await expect(tip).toContainText("Declared in");
+  await page.mouse.move(2, 2);
+  await expect(tip).toHaveCount(0);
+
+  // Clicking a table pins it: the highlight stays while the pointer goes elsewhere.
+  await model.getByRole("button", { name: "Pin dim_reps" }).click();
+  await expect(
+    model.getByRole("heading", { name: "dim_reps", level: 2 }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/#model\/dim_reps$/);
+  await model.getByRole("button", { name: "Pin dim_accounts" }).hover();
+  await expect(
+    model.getByRole("heading", { name: "dim_reps", level: 2 }),
+  ).toBeVisible();
+  await expect(
+    model.getByRole("complementary", { name: "About dim_reps" }),
+  ).toBeVisible();
+  // Clicking the pinned table again lets go; so does Esc.
+  await model.getByRole("button", { name: "dim_reps, pinned" }).click();
+  await expect(whole).toBeVisible();
+  await expect(page).toHaveURL(/#model$/);
+  await model.getByRole("button", { name: "Pin dim_reps" }).click();
+  await page.keyboard.press("Escape");
+  await expect(whole).toBeVisible();
+
+  // Expand fills the screen, with the same view; Esc leaves it.
+  await model.getByRole("button", { name: "Expand to full screen" }).click();
+  const box = await model.boundingBox();
+  const view = page.viewportSize()!;
+  expect(box!.width).toBeGreaterThanOrEqual(view.width - 1);
+  expect(box!.height).toBeGreaterThanOrEqual(view.height - 1);
+  await expect(
+    model.getByRole("button", { name: "Pin dim_accounts" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    model.getByRole("button", { name: "Expand to full screen" }),
+  ).toBeVisible();
+
+  // Dictionary: a table opened by selecting it closes by selecting it again.
+  await page.getByRole("tab", { name: "Data dictionary" }).click();
+  const summary = page.locator("#dict-dim_reps summary");
+  await summary.click();
+  await expect(page.locator("#dict-dim_reps")).toHaveJSProperty("open", true);
+  await summary.click();
+  await expect(page.locator("#dict-dim_reps")).toHaveJSProperty("open", false);
+  expect(errors).toEqual([]);
+});
+
+test("docs: the model zooms and pans, inside a safe range", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/docs");
+  const model = page.getByRole("region", { name: "Data model" });
+  const zoomIn = model.getByRole("button", { name: "Zoom in" });
+  const zoomOut = model.getByRole("button", { name: "Zoom out" });
+  const reset = model.getByRole("button", { name: "Reset zoom" });
+  const percent = async () => parseInt((await reset.textContent())!, 10);
+
+  const start = await percent();
+  await zoomIn.click();
+  expect(await percent()).toBeGreaterThan(start);
+
+  // Zooming in stops at a maximum.
+  for (let i = 0; i < 12; i++)
+    if (await zoomIn.isEnabled()) await zoomIn.click();
+  await expect(zoomIn).toBeDisabled();
+  expect(await percent()).toBeLessThanOrEqual(150);
+
+  // Zooming out stops where the whole model just fits the window.
+  for (let i = 0; i < 30; i++)
+    if (await zoomOut.isEnabled()) await zoomOut.click();
+  await expect(zoomOut).toBeDisabled();
+  const smallest = await percent();
+  expect(smallest).toBeGreaterThanOrEqual(15);
+  const svg = model.locator("svg[aria-label='Model relationships']");
+  const fit = await svg.boundingBox();
+  const area = await model.locator("div.overflow-auto").first().boundingBox();
+  expect(fit!.height).toBeLessThanOrEqual(area!.height);
+
+  // Reset returns to the start; a pinch (Ctrl + wheel) zooms in, and is bounded too.
+  await reset.click();
+  expect(await percent()).toBe(start);
+  await page.mouse.move(700, 500);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -400);
+  await page.keyboard.up("Control");
+  await expect.poll(percent).toBeGreaterThan(start);
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -600);
+    await page.keyboard.up("Control");
+  }
+  await expect.poll(percent).toBeLessThanOrEqual(150);
+
+  // Dragging the empty canvas moves it, and does not count as a click that lets go of a pin.
+  await reset.click();
+  await model.getByRole("button", { name: "Pin dim_reps" }).click();
+  await zoomIn.click();
+  const scroller = model.locator("div.overflow-auto").first();
+  const before = await scroller.evaluate((el) => el.scrollLeft);
+  const edge = (await scroller.boundingBox())!;
+  await page.mouse.move(edge.x + 8, edge.y + 8); // the empty margin around the picture
+  await page.mouse.down();
+  await page.mouse.move(edge.x + 68, edge.y + 8, { steps: 5 });
+  await page.mouse.up();
+  expect(await scroller.evaluate((el) => el.scrollLeft)).not.toBe(before);
+  await expect(
+    model.getByRole("button", { name: "dim_reps, pinned" }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("docs: the side panel can be widened by dragging, on the page and full screen", async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await page.goto("/docs");
+  const model = page.getByRole("region", { name: "Data model" });
+  const side = model.getByRole("complementary");
+  const handle = model.getByRole("separator", {
+    name: "Resize the side panel",
+  });
+  const width = async () => (await side.boundingBox())!.width;
+  const drag = async (dx: number) => {
+    const h = (await handle.boundingBox())!;
+    const y = h.y + h.height / 2;
+    await page.mouse.move(h.x + h.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 + dx, y, { steps: 6 });
+    await page.mouse.up();
+  };
+
+  const start = await width();
+  await drag(-200);
+  expect(await width()).toBeGreaterThan(start + 150);
+
+  // It stops before it takes over the canvas, and before it gets too narrow to read.
+  await drag(-2000);
+  const total = (await model.boundingBox())!.width;
+  expect(await width()).toBeLessThanOrEqual(total * 0.7 + 1);
+  await drag(4000);
+  expect(await width()).toBeGreaterThanOrEqual(259);
+
+  // Double-click puts it back; the keyboard works too.
+  await handle.dblclick();
+  expect(Math.round(await width())).toBeGreaterThanOrEqual(start - 2);
+  await handle.focus();
+  await page.keyboard.press("ArrowLeft");
+  expect(await width()).toBeGreaterThan(start + 20);
+
+  // The width is kept in full screen, and can be changed there too.
+  await model.getByRole("button", { name: "Expand to full screen" }).click();
+  const kept = await width();
+  await drag(-150);
+  expect(await width()).toBeGreaterThan(kept + 100);
+  expect(errors).toEqual([]);
 });

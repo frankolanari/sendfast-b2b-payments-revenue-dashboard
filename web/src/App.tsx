@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MouseEvent } from "react";
 import logo from "@/assets/sendfast-logo.png";
 import { AccountPage } from "@/pages/AccountPage";
+import { DocsPage } from "@/pages/DocsPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { PipelinePage } from "@/pages/PipelinePage";
 import { RiskPage } from "@/pages/RiskPage";
@@ -29,6 +30,7 @@ const PAGES = [
     title: "Account & deal risk",
   },
   { path: "/accounts", label: "Account 360", title: "Account 360" },
+  { path: "/docs", label: "Docs", title: "Documentation" },
 ] as const;
 
 function NavLink({
@@ -112,6 +114,8 @@ export function App() {
               <RiskPage />
             ) : page.path === "/accounts" ? (
               <AccountPage />
+            ) : page.path === "/docs" ? (
+              <DocsPage />
             ) : (
               <PipelinePage />
             )}

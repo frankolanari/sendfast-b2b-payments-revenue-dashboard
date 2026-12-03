@@ -3,7 +3,9 @@
 metrics/metrics.yml says what a metric means; the dbt metric files say how it is calculated.
 Every dbt metric is either in the dictionary, with the same label and with the definition as its
 description (whitespace aside), or marked `config.meta.supporting: true` (a part of another
-metric). Prints the dictionary metrics dbt does not define yet, and the supporting ones.
+metric). Every dictionary metric is either defined in dbt or carries a written
+`semantic_layer_gap:` reason in metrics.yml saying why it cannot be yet; one with neither fails,
+and so does a reason left on a metric dbt now defines. Prints the gaps and the supporting metrics.
 
 Reads the semantic manifest that `dbt parse` writes; no database.
 
@@ -48,6 +50,15 @@ def problems(spec: dict[str, Any], dbt_metrics: list[dict[str, Any]]) -> list[st
             found.append(f"{name}: label {metric.get('label')!r} is not {entry['label']!r}")
         if _text(metric.get("description")) != _text(entry["definition"]):
             found.append(f"{name}: dbt description differs from the definition in metrics.yml")
+    defined = {m["name"] for m in dbt_metrics}
+    for name, entry in dictionary.items():
+        reason = _text(entry.get("semantic_layer_gap"))
+        if name not in defined and not reason:
+            found.append(
+                f"{name}: not defined in dbt, and metrics.yml gives no semantic_layer_gap reason"
+            )
+        if name in defined and reason:
+            found.append(f"{name}: dbt defines it now; remove its semantic_layer_gap reason")
     return found
 
 
@@ -71,7 +82,10 @@ def main() -> int:
     undefined, supporting = coverage(spec, dbt_metrics)
     for line in found:
         print(f"FAIL  {line}")
-    print(f"Not yet defined in dbt ({len(undefined)}): {', '.join(undefined) or 'none'}")
+    print(
+        f"Not defined in dbt, each with a written reason ({len(undefined)}): "
+        f"{', '.join(undefined) or 'none'}"
+    )
     print(f"Supporting dbt metrics ({len(supporting)}): {', '.join(supporting) or 'none'}")
     if found:
         return 1
