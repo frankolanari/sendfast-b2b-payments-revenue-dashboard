@@ -1,3 +1,4 @@
+import { Skeleton, TableBones } from "@/components/Skeleton";
 import { AlertTriangle, CheckCircle2, Eye, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useState } from "react";
@@ -90,9 +91,9 @@ function HealthAccounts({
             ))}
           </div>
           {q.isPending ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              Loading…
-            </p>
+            <Skeleton className="py-2">
+              <TableBones rows={6} columns={5} />
+            </Skeleton>
           ) : q.isError ? (
             <p className="py-16 text-center text-sm text-destructive">
               {q.error instanceof Error

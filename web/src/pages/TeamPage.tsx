@@ -46,6 +46,7 @@ export function TeamPage() {
       <Section title="Reps">
         <ChartCard
           name="Rep scorecard"
+          skeleton="table"
           insight={
             <Figures items={repsBelowFigures(below.query.data ?? []).figures} />
           }

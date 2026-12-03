@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useCard, type Row } from "@/api/useCard";
 import { Avatar } from "@/components/Avatar";
 import { InWindow } from "@/components/FocusCard";
+import { Skeleton, TableBones } from "@/components/Skeleton";
 import { cap } from "@/insights/common";
 import { NOW_TEXT } from "@/lib/cohortAccounts";
 import { count, currency, day, percent } from "@/lib/format";
@@ -207,9 +208,9 @@ export function RepBook({ rep, onClose }: { rep: Row; onClose: () => void }) {
                 : "Every lead followed to a deal this rep owns (or, with no deal yet, on an account they own), all time."}
           </p>
           {on.q.isPending ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              Loading…
-            </p>
+            <Skeleton className="py-2">
+              <TableBones rows={7} columns={5} />
+            </Skeleton>
           ) : on.q.isError ? (
             <p className="py-16 text-center text-sm text-destructive">
               This list couldn't load. Try again later.

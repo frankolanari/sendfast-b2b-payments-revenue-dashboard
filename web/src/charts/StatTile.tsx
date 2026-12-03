@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SNAPSHOT } from "@/api/client";
 import type { Row } from "@/api/useCard";
 import { FocusCard } from "@/components/FocusCard";
+import { Bone, Skeleton } from "@/components/Skeleton";
 
 /** One headline figure, read in the same order as every chart: name, figure, finding, note. */
 export function StatTile({
@@ -40,11 +41,10 @@ export function StatTile({
             </div>
           </div>
           {query.isPending ? (
-            <div
-              className="mt-3 h-16 animate-pulse rounded-lg bg-muted/60"
-              aria-busy="true"
-              aria-label="Loading"
-            />
+            <Skeleton className="mt-3 flex flex-col gap-2.5">
+              <Bone className="h-9 w-24" />
+              <Bone className="h-3 w-40 max-w-full" />
+            </Skeleton>
           ) : query.isError ? (
             <p className="mt-3 text-sm text-destructive">
               {SNAPSHOT && query.error instanceof Error

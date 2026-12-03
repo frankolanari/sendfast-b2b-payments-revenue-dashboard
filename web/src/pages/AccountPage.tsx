@@ -277,6 +277,7 @@ export function AccountPage() {
       <section className="mt-4 grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <ChartCard
           name="Timeline"
+          skeleton="table"
           insight={<Figures items={timelineFigures(events).figures} />}
           note="From first lead to today, newest first (all time)"
           query={timeline}
@@ -314,6 +315,7 @@ export function AccountPage() {
         </ChartCard>
         <ChartCard
           name="Deals"
+          skeleton="table"
           insight={
             <Figures items={dealCountFigures(opps.data ?? []).figures} />
           }

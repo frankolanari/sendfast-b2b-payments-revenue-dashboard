@@ -863,6 +863,7 @@ export function PipelinePage() {
       <Section title="Deal list">
         <ChartCard
           name="Deals"
+          skeleton="table"
           insight={
             <Figures
               items={[

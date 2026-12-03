@@ -4,6 +4,7 @@ import { SNAPSHOT } from "@/api/client";
 import type { Figure } from "@/insights/figures";
 import { toCsv } from "@/lib/table";
 import { FocusCard } from "@/components/FocusCard";
+import { Bone, ChartBones, Skeleton, TableBones } from "@/components/Skeleton";
 import { DataTable } from "./DataTable";
 import type { UseQueryResult } from "@tanstack/react-query";
 
@@ -52,6 +53,7 @@ export function ChartCard({
   actions,
   filter,
   ownDownload = false,
+  skeleton = "chart",
   children,
 }: {
   /** What the chart is, in a few words: "Sales funnel". */
@@ -65,6 +67,8 @@ export function ChartCard({
     "isPending" | "isError" | "data" | "error"
   >;
   isEmpty?: boolean;
+  /** What the card loads as: bars (the default) or a table (owner, 2026-12-03). */
+  skeleton?: "chart" | "table";
   className?: string;
   /** Active filters this chart can't apply (state/filters ignoredFilters). */
   ignores?: string[];
@@ -122,10 +126,7 @@ export function ChartCard({
               </div>
             </div>
             {query.isPending ? (
-              <span
-                className="mt-1.5 block h-4 w-72 animate-pulse rounded bg-muted"
-                aria-hidden
-              />
+              <Bone className="mt-2 h-4 w-72 max-w-full" />
             ) : query.isError ? null : (
               <p className="mt-1 text-sm font-medium text-ink-secondary">
                 {insight}
@@ -143,11 +144,9 @@ export function ChartCard({
           </header>
           <div className="relative flex-1">
             {query.isPending ? (
-              <div
-                className="h-56 animate-pulse rounded-lg bg-muted/60"
-                aria-busy="true"
-                aria-label="Loading"
-              />
+              <Skeleton>
+                {skeleton === "table" ? <TableBones /> : <ChartBones />}
+              </Skeleton>
             ) : query.isError ? (
               <p className="py-16 text-center text-sm text-destructive">
                 {SNAPSHOT && query.error instanceof Error

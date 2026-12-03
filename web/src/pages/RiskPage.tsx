@@ -180,6 +180,7 @@ export function RiskPage() {
         <div className="grid gap-4 [&>*]:min-w-0">
           <ChartCard
             name="Accounts and deals at risk"
+            skeleton="table"
             insight={
               <Figures
                 items={
@@ -309,6 +310,7 @@ export function RiskPage() {
           </ChartCard>
           <ChartCard
             name="Revenue concentration"
+            skeleton="table"
             insight={<Figures items={topI.figures} />}
             note={`Top 10 accounts by net revenue, ${periodOf(top.f).inline} · whole months`}
             query={top.query}
@@ -425,6 +427,7 @@ export function RiskPage() {
           </ChartCard>
           <ChartCard
             name="Corridor and rail failures"
+            skeleton="table"
             insight={<Figures items={railI.figures} />}
             note={`Failure rate for each corridor on each payment rail, ${periodOf(rails.f).inline}.`}
             query={rails.query}

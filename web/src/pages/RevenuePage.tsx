@@ -249,6 +249,7 @@ export function RevenuePage() {
       <section className="mt-4">
         <ChartCard
           name="Cohort retention"
+          skeleton="table"
           insight={<Figures items={cohortI.figures} />}
           note="Share of each go-live quarter's accounts still active, by months since go-live. Hover a square for accounts and revenue; choose it to list its accounts, or choose a quarter to see each account month by month."
           query={cohorts.query}

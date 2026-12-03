@@ -9,6 +9,31 @@
 /* Liquid glass (tokens.glass): translucent fill + blur + saturation, hairline edge, top
    highlight. Used for floating chrome only, never for cards that hold data. */
 @layer components {
+  /* Loading placeholders (owner, 2026-12-03): the grey shapes of a card or table that has not
+     arrived yet, with a soft light sweeping across. Colours come from the design tokens. */
+  .skeleton {
+    background: linear-gradient(
+      100deg,
+      var(--muted) 30%,
+      color-mix(in oklab, var(--muted), var(--foreground) 9%) 50%,
+      var(--muted) 70%
+    );
+    background-size: 300% 100%;
+    animation: skeleton-sweep 1.4s ease-in-out infinite;
+  }
+  @keyframes skeleton-sweep {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton {
+      animation: none;
+    }
+  }
   .glass-bar,
   .glass {
     border: 1px solid var(--glass-edge);
