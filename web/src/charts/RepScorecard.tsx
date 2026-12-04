@@ -38,7 +38,7 @@ export function RepScorecard({
   const { sort, by, sorted } = useSort((k) => k !== "team" && k !== "rep_name");
   return (
     <div
-      className="max-h-128 overflow-auto rounded-lg border"
+      className="scroll-cue max-h-128 overflow-auto rounded-lg border"
       tabIndex={0}
       role="region"
       aria-label="Rep scorecard table"

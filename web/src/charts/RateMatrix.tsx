@@ -42,7 +42,7 @@ export function RateMatrix({
     ...rows.map((r) => toNumber(r.failure_rate) ?? 0),
   );
   return (
-    <div className="overflow-x-auto">
+    <div className="scroll-cue overflow-x-auto">
       <table className="w-full border-separate border-spacing-0.5 text-xs tabular-nums">
         <caption className="sr-only">{caption}</caption>
         <thead>

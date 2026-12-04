@@ -51,6 +51,18 @@
     -webkit-backdrop-filter: var(--glass-material-blur);
     backdrop-filter: var(--glass-material-blur);
   }
+  /* A sideways scroller shows a soft shadow on an edge that has more behind it (phones have no scrollbar). */
+  .scroll-cue {
+    background:
+      linear-gradient(to right, var(--card) 30%, transparent) left center /
+        1.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--card) 30%, transparent) right center /
+        1.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.55), transparent)
+        left center / 0.75rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.55), transparent)
+        right center / 0.75rem 100% no-repeat scroll;
+  }
   .shadow-card {
     box-shadow: var(--shadow-card);
   }
@@ -117,6 +129,23 @@
 }
 
 @layer base {
+  /* Touch: small buttons keep their look, but the area that answers a tap grows to about 40px. */
+  @media (pointer: coarse) {
+    button:not(:disabled),
+    [role="tab"],
+    summary {
+      position: relative;
+    }
+    button:not(:disabled)::after,
+    [role="tab"]::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+    }
+    select {
+      min-height: 2.5rem;
+    }
+  }
   * {
     @apply border-border outline-ring/50;
   }

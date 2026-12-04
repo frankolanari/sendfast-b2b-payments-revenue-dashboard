@@ -72,7 +72,7 @@ export function CompositionBar({
           ))}
       </div>
       <div
-        className="mt-4 overflow-x-auto"
+        className="scroll-cue mt-4 overflow-x-auto"
         tabIndex={0}
         role="region"
         aria-label="How the forecast adds up"

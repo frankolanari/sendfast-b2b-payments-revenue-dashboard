@@ -29,7 +29,7 @@ export function KpiTile({
   const text =
     typeof note === "function" ? q.data && note(q.data[0] ?? {}) : note;
   return (
-    <div className="shadow-card rounded-xl border bg-card p-5">
+    <div className="shadow-card rounded-xl border bg-card p-4 sm:p-5">
       <div className="text-sm text-muted-foreground">{label}</div>
       {/* No tabular-nums: Cal Sans makes the decimal point full-width under it. */}
       <div className="mt-3 font-display text-4xl tracking-tight">

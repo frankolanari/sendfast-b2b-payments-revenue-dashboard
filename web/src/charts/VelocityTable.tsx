@@ -105,7 +105,7 @@ export function VelocityTable({
           />
         </div>
       )}
-      <div className="overflow-x-auto">
+      <div className="scroll-cue overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">
             Sales velocity and its drivers by {groupLabel.toLowerCase()}

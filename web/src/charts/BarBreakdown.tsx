@@ -1,3 +1,4 @@
+import { compactAspect, useCompact } from "@/lib/compact";
 import { useFocused } from "@/components/FocusCard";
 import { useRef } from "react";
 import {
@@ -73,6 +74,7 @@ export function BarBreakdown({
   /** Click (or Enter) on a bar: used to filter the page by that category. */
   onSelect?: (row: Row) => void;
 }) {
+  const compact = useCompact();
   // A click filters only inside the card's focus window, and only that card.
   const onSelect = useFocused() ? given : undefined;
   const hovered = useRef<Row | null>(null);
@@ -124,9 +126,17 @@ export function BarBreakdown({
         xDataKey="__cat"
         orientation={horizontal ? "horizontal" : "vertical"}
         stacked
-        aspectRatio={aspectRatio ?? (horizontal ? "2 / 1" : "16 / 7")}
+        aspectRatio={compactAspect(
+          aspectRatio ?? (horizontal ? "2 / 1" : "16 / 7"),
+          compact,
+        )}
         margin={
-          horizontal ? { left: labelWidth, right: 56 } : { left: 64, top: 24 }
+          horizontal
+            ? {
+                left: compact ? Math.min(labelWidth, 96) : labelWidth,
+                right: compact ? 40 : 56,
+              }
+            : { left: compact ? 48 : 64, top: 24 }
         }
       >
         <Grid horizontal={!horizontal} vertical={horizontal} />

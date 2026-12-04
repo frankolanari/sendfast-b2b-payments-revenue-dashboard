@@ -45,7 +45,7 @@ export function ForecastRecord({ rows }: { rows: Row[] }) {
   );
   return (
     <div
-      className="overflow-x-auto"
+      className="scroll-cue overflow-x-auto"
       tabIndex={0}
       role="region"
       aria-label="Past forecasts by quarter"

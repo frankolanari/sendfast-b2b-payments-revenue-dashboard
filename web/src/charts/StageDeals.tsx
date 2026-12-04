@@ -166,7 +166,7 @@ function RecordList<View extends string>({
           </div>
 
           <div
-            className="mt-3 min-h-0 flex-1 overflow-auto rounded-lg border"
+            className="scroll-cue mt-3 min-h-0 flex-1 overflow-auto rounded-lg border"
             tabIndex={0}
             role="region"
             aria-label={`${title}: list`}

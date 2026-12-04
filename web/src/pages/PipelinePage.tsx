@@ -315,7 +315,7 @@ export function PipelinePage() {
           {/* Seven steps need room: on a narrow screen the funnel scrolls sideways, cards under
               their steps. */}
           <div
-            className="overflow-x-auto"
+            className="scroll-cue overflow-x-auto"
             tabIndex={0}
             role="region"
             aria-label="Sales funnel and drop-off by stage"
