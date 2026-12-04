@@ -29,7 +29,7 @@ export function StageChances({
         once per stage; open deals are left out. Choose a rate to see its deals.
       </p>
       <div
-        className="mt-2 overflow-x-auto"
+        className="scroll-cue mt-2 overflow-x-auto"
         tabIndex={0}
         role="region"
         aria-label="Chance of winning by stage"

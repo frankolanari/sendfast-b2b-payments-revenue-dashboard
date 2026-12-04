@@ -1,3 +1,4 @@
+import { compactAspect, useCompact } from "@/lib/compact";
 import {
   BarXAxis,
   BarYAxis,
@@ -42,6 +43,7 @@ export function Waterfall({
   countKey?: string;
   countLabel?: string;
 }) {
+  const compact = useCompact();
   const first = toNumber(rows[0]?.[value]) ?? 0;
   const data = rows.map((r, i) => {
     const s = String(r[step]);
@@ -61,8 +63,8 @@ export function Waterfall({
     <WaterfallChart
       ariaLabel={ariaLabel}
       data={data}
-      aspectRatio="16 / 7"
-      margin={{ left: 64, top: 24 }}
+      aspectRatio={compactAspect("16 / 7", compact)}
+      margin={{ left: compact ? 48 : 64, top: 24 }}
     >
       <Grid horizontal />
       <KitWaterfall dataKey="value" formatValue={format} />

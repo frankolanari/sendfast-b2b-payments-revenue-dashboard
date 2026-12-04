@@ -151,7 +151,7 @@ export function QuarterForecast({
           its deals.
         </p>
         <div
-          className="mt-2 overflow-x-auto"
+          className="scroll-cue mt-2 overflow-x-auto"
           tabIndex={0}
           role="region"
           aria-label="Chance of winning by quarter end, by stage"
@@ -207,7 +207,7 @@ export function QuarterForecast({
       <div>
         <h3 className="text-sm font-semibold">Step 2 · Quarter-end forecast</h3>
         <div
-          className="mt-2 overflow-x-auto"
+          className="scroll-cue mt-2 overflow-x-auto"
           tabIndex={0}
           role="region"
           aria-label="How the quarter-end forecast adds up"

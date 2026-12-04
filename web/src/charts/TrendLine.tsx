@@ -1,3 +1,4 @@
+import { compactAspect, useCompact } from "@/lib/compact";
 import { useFocused } from "@/components/FocusCard";
 import { curveLinear } from "d3-shape";
 import { useRef } from "react";
@@ -41,6 +42,7 @@ export function TrendLine({
   tooltipLimit?: number;
   onSelect?: (key: string) => void;
 }) {
+  const compact = useCompact();
   // A click filters only inside the card's focus window, and only that card.
   const onSelect = useFocused() ? given : undefined;
   const top = useRef<string | null>(null);
@@ -58,8 +60,8 @@ export function TrendLine({
         ariaLabel={ariaLabel}
         data={data}
         xDataKey="date"
-        aspectRatio={aspectRatio}
-        margin={{ left: 56, top: 16 }}
+        aspectRatio={compactAspect(aspectRatio, compact)}
+        margin={{ left: compact ? 44 : 56, top: 16 }}
       >
         <Grid horizontal />
         {series.map((s) => (

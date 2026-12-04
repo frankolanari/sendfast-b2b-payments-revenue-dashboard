@@ -977,6 +977,19 @@ The Docs formulas showed six metrics with no dbt definition. That was a gap in w
 
 #skill: when a documentation page exposes a gap (a metric with no formula), make the check that enforces the rule fail first, then close the gap; a "not yet" in the UI should be a written reason in the source. Generic: the strict check and the reason field. Domain-specific: retention needs a per-account, per-month grain.
 
+## 2026-12-04 · Stage 7B · Owner: the app is not optimised for mobile
+
+The owner reported the top bar, the charts and the Docs page as broken on a phone. I audited all seven pages at iPhone size (390px) with Playwright screenshots and measurements before changing anything. The page itself never scrolled sideways (an earlier test already guarded that), so the e2e suite had nothing to say: the damage was inside the cards. Findings and fixes:
+
+- **Top bar:** it touched both screen edges, the page links were cut off mid-word with no sign they scroll, and on Docs the current page was out of sight. Now it has a margin, respects the notch (`viewport-fit=cover`, safe-area insets), scrolls with the current page centred, and fades at an edge with more behind it. The row re-centres after the fonts load (a first version missed by 13px because the fonts changed the row's width after it was positioned). A tap target of about 40px.
+- **Charts:** drawn at desktop ratios (16 / 5 on a 300px card is a 90px sliver) with desktop margins, so axis labels collided and bars were tiny. Bar, line and waterfall charts now take a taller shape and tighter margins on a phone (`lib/compact.ts`). The Sankey, whose side margins left no room for the flow, keeps a readable minimum width and scrolls sideways inside its card (`components/ScrollX.tsx`).
+- **Sideways scrollers** (tables, matrices, the funnel) had no cue they scroll; they now show an edge shadow (`.scroll-cue`).
+- **Docs:** the model canvas's grid had no explicit column, so the wide canvas stretched the panel below it past the screen and cut its text. The column is now `minmax(0, 1fr)`.
+- **Touch:** on coarse pointers small buttons keep their look but get a tap area of about 40px (a pseudo-element, so nothing shifts). Cards use 16px padding on a phone; page titles are smaller.
+- **Test:** e2e now checks the current page stays in view in the top bar and that a chart is tall enough to read on a phone.
+
+Not done: the funnel still scrolls sideways at a phone width, and a few table-header sort buttons stay at their desktop size (their rows would grow). Both are noted, not hidden. The accuracy test was not rerun: no data, query, model or figure changed. #skill: audit responsive work with screenshots at the real device width, not by checking for page overflow; inner clipping is invisible to a scroll-width test. Generic: the compact hook, ScrollX, scroll cue. Domain-specific: none.
+
 ## Owner notes
 
 _(Your own words, any time. Rough is fine.)_

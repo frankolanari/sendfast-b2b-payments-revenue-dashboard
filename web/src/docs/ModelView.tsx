@@ -491,7 +491,7 @@ export function ModelView({
       <div
         ref={grid}
         style={{ "--side-w": `${sideW}px` } as React.CSSProperties}
-        className="relative grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_var(--side-w)]"
+        className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_var(--side-w)]"
       >
         <div
           role="separator"
@@ -524,7 +524,7 @@ export function ModelView({
           <div
             ref={scroller}
             onPointerDown={startDrag}
-            className="h-full max-h-[70vh] cursor-grab overflow-auto p-6 active:cursor-grabbing lg:max-h-none"
+            className="h-full max-h-[70vh] cursor-grab overflow-auto p-3 active:cursor-grabbing sm:p-6 sm:active:cursor-grabbing lg:max-h-none"
           >
             <svg
               width={(layout.width + 8) * scale}

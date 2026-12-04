@@ -107,7 +107,7 @@ export function CohortHeatmap({
 
   return (
     <div ref={box} className="relative" onMouseLeave={() => setHover(null)}>
-      <div className="overflow-x-auto">
+      <div className="scroll-cue overflow-x-auto">
         <table className="w-full border-separate border-spacing-0.5 text-xs tabular-nums">
           <caption className="sr-only">{caption}</caption>
           <thead>

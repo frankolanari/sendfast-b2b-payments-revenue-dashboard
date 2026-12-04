@@ -81,7 +81,7 @@ export function DataTable({
   };
   const table = (
     <div
-      className="max-h-96 overflow-auto rounded-lg border"
+      className="scroll-cue max-h-96 overflow-auto rounded-lg border"
       tabIndex={0}
       role="region"
       aria-label={caption}

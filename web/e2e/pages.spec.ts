@@ -1067,6 +1067,35 @@ test("docs: the model, dictionary and metrics open, and a table opens its panel"
   expect(errors).toEqual([]);
 });
 
+test("on a phone the page links keep the current page in view, and charts get a usable height", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/docs");
+  const nav = page.getByRole("navigation", { name: "Pages" });
+  const current = nav.getByRole("link", { name: "Docs" });
+  await expect(current).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [n, c] = await Promise.all([
+        nav.boundingBox(),
+        current.boundingBox(),
+      ]);
+      return n && c
+        ? c.x >= n.x - 1 && c.x + c.width <= n.x + n.width + 1
+        : false;
+    })
+    .toBe(true);
+  // A wide chart is drawn tall enough to read (16 / 7 on 300px is a 130px sliver).
+  await page.goto("/pipeline");
+  const chart = page
+    .getByLabel("Pipeline created by month and lead source")
+    .first();
+  await expect(chart).toBeVisible();
+  const box = await chart.boundingBox();
+  expect(box!.height).toBeGreaterThan(200);
+});
+
 test("docs: the page does not scroll sideways on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/docs");
