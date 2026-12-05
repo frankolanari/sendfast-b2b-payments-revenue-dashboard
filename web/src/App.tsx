@@ -134,6 +134,9 @@ function NavBar({ children }: { children: ReactNode }) {
 export function App() {
   const path = usePath();
   const page = PAGES.find((p) => path.startsWith(p.path)) ?? PAGES[0];
+  useEffect(() => {
+    document.title = `${page.title} · SendFast RevOps Dashboard`;
+  }, [page]);
   return (
     <QueryClientProvider client={queryClient}>
       <div className="min-h-screen bg-background">
