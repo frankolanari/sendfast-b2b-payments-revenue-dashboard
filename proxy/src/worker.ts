@@ -5,8 +5,11 @@ import { createApp } from "./query";
 
 setTypeParsers();
 
+/** Settings and secrets, plus Cloudflare Hyperdrive when it is bound (wrangler.jsonc). */
+type WorkerEnv = Env & { HYPERDRIVE?: { connectionString: string } };
+
 export default {
-  fetch(request: Request, env: Env): Response | Promise<Response> {
+  fetch(request: Request, env: WorkerEnv): Response | Promise<Response> {
     // A Worker may not share a connection between requests: one client per query. Put a pooler
     // (Hyperdrive) in front of the database when deploying.
     const run = async <T>(
@@ -22,9 +25,15 @@ export default {
       }
     };
     const app = createApp({
+      allowedOrigins: env.ALLOWED_ORIGINS,
       query: (text, values) =>
-        run(databaseConfig(env), (client) =>
-          client.query({ text, values, rowMode: "array" }),
+        run(
+          // Hyperdrive holds the verified, pooled connection to the hosted database; the
+          // separate database settings are for a Worker without it.
+          env.HYPERDRIVE
+            ? { connectionString: env.HYPERDRIVE.connectionString }
+            : databaseConfig(env),
+          (client) => client.query({ text, values, rowMode: "array" }),
         ),
     });
     return app.fetch(request);

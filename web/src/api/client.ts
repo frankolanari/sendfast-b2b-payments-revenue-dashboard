@@ -13,6 +13,8 @@ export class CardError extends Error {}
 
 /** Static demo (PLAN.md Stage 7): cards come from files written by the snapshot exporter. */
 export const SNAPSHOT = import.meta.env.VITE_MODE === "snapshot";
+/** Where the API lives when it is not on the page's own address (a hosted demo); empty locally. */
+const API_BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
 const files = new Map<string, Promise<Record<string, CardResult>>>();
 
 /** The same key the exporter writes: parameters sorted by name. */
@@ -53,7 +55,7 @@ export async function fetchCard(
   parameters: CardParams = {},
 ): Promise<CardResult> {
   if (SNAPSHOT) return fetchSnapshot(slug, parameters);
-  const res = await fetch(`/api/cards/${slug}`, {
+  const res = await fetch(`${API_BASE}/api/cards/${slug}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ parameters }),

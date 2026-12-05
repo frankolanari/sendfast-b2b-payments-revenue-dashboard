@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "build:hosted": "tsc -b && VITE_MODE=live vite build --outDir dist-hosted && rm -rf dist-hosted/snapshot",
     "build:snapshot": "tsc -b && VITE_MODE=snapshot vite build --outDir dist-snapshot",
     "e2e": "playwright test",
     "lighthouse": "node scripts/lighthouse.mjs"

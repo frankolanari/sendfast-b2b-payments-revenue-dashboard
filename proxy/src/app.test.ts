@@ -193,3 +193,30 @@ describe("filters that take several values (owner, 2026-12-02)", () => {
     ).toHaveLength(1);
   });
 });
+
+describe("cross-origin calls", () => {
+  const ask = (allowed: string | undefined, origin: string) =>
+    createApp({
+      query: async () => ({ fields: [], rows: [] }),
+      allowedOrigins: allowed,
+    }).request("/api/health", { headers: { Origin: origin } });
+
+  it("allows only the listed sites", async () => {
+    const ok = await ask(
+      "https://a.example, https://b.example",
+      "https://b.example",
+    );
+    expect(ok.headers.get("access-control-allow-origin")).toBe(
+      "https://b.example",
+    );
+    const no = await ask("https://a.example", "https://evil.example");
+    expect(no.headers.get("access-control-allow-origin")).not.toBe(
+      "https://evil.example",
+    );
+  });
+
+  it("allows none when nothing is listed", async () => {
+    const res = await ask(undefined, "https://a.example");
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+  });
+});
