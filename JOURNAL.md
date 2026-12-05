@@ -990,6 +990,12 @@ The owner reported the top bar, the charts and the Docs page as broken on a phon
 
 Not done: the funnel still scrolls sideways at a phone width, and a few table-header sort buttons stay at their desktop size (their rows would grow). Both are noted, not hidden. The accuracy test was not rerun: no data, query, model or figure changed. #skill: audit responsive work with screenshots at the real device width, not by checking for page overflow; inner clipping is invisible to a scroll-width test. Generic: the compact hook, ScrollX, scroll cue. Domain-specific: none.
 
+## 2026-12-05 · Stage 7B · Owner: tab title, link preview, and multi-select in the demo
+
+- **Tab title (owner's call, my suggestion):** "SendFast RevOps Dashboard" (the dashboard covers pipeline, forecast, revenue, team and account risk, which is revenue operations), with the page first on each page: "Forecast · SendFast RevOps Dashboard". Was "SendFast revenue" on every page.
+- **Link preview:** Open Graph and Twitter tags in `index.html` with a 1200x630 screenshot of the Forecast page (`web/public/og-image.png`). Crawlers don't run scripts, so every page shares one preview; the address is the Pages one (`sendfast-dashboard.pages.dev`) and must change if the site moves to a custom domain. Unfurl check only possible once deployed.
+- **Multi-select in the static demo (owner decision):** the demo holds one filter with one value at a time because it answers from pre-computed files (20 MB for that); any mix of values over 12 reps and 11 corridors can't be pre-computed. Options put to the owner: run the data in the browser, multi-value one filter at a time, or a hosted live backend. **The owner chose a hosted live backend.** PLAN.md Section 2A already describes this (Stage 10: Worker proxy + Supabase, synthetic data only), so no rule is waived; rule 2 still holds for real credentials. It needs a hosted Postgres the owner creates, so the build waits on that. #skill: when a static demo can't hold a feature, say so with the arithmetic before building.
+
 ## Owner notes
 
 _(Your own words, any time. Rough is fine.)_

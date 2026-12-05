@@ -1300,3 +1300,20 @@ test("docs: the side panel can be widened by dragging, on the page and full scre
   expect(await width()).toBeGreaterThan(kept + 100);
   expect(errors).toEqual([]);
 });
+
+test("the tab title names the page and the dashboard, and the link preview is set", async ({
+  page,
+}) => {
+  await page.goto("/forecast");
+  await expect(page).toHaveTitle("Forecast · SendFast RevOps Dashboard");
+  await page.goto("/docs");
+  await expect(page).toHaveTitle("Documentation · SendFast RevOps Dashboard");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    /\/og-image\.png$/,
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    "content",
+    "summary_large_image",
+  );
+});
