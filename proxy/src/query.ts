@@ -86,10 +86,15 @@ export interface AppConfig {
     fields: { name: string; dataTypeID: number }[];
     rows: unknown[][];
   }>;
+  /**
+   * Sites allowed to call this API from a browser, comma separated (ALLOWED_ORIGINS). Empty for
+   * the same-origin local setup; set when the page and the API live at different addresses.
+   */
+  allowedOrigins?: string;
 }
 
 /** The dashboard is read-only: targets are fixed (owner, 2026-12-02). */
-export function createApp({ query }: AppConfig) {
+export function createApp({ query, allowedOrigins }: AppConfig) {
   const app = createCardApp(async (slug, parameters) => {
     const sql = cardSql[slug];
     if (!sql) throw new CardError(`card ${slug} has no query`);
@@ -114,6 +119,6 @@ export function createApp({ query }: AppConfig) {
       })),
       rows: out.rows.slice(0, listLimit ?? ROW_LIMIT),
     };
-  });
+  }, allowedOrigins);
   return app;
 }

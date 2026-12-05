@@ -22,6 +22,7 @@ export default {
       }
     };
     const app = createApp({
+      allowedOrigins: env.ALLOWED_ORIGINS,
       query: (text, values) =>
         run(databaseConfig(env), (client) =>
           client.query({ text, values, rowMode: "array" }),

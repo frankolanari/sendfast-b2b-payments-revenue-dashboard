@@ -5,6 +5,7 @@
  * same app runs on Node (local) and Cloudflare Workers (Stage 10): cloud-ready rule 6.
  */
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import {
   cards,
   parameterContract,
@@ -76,8 +77,24 @@ export type RunCard = (
 ) => Promise<CardResult>;
 
 /** The API the browser sees, whatever answers the queries. Parameters are checked here. */
-export function createCardApp(run: RunCard) {
+export function createCardApp(run: RunCard, allowedOrigins = "") {
   const app = new Hono();
+
+  // Only the sites listed (ALLOWED_ORIGINS) may call this from a browser; none by default.
+  const origins = allowedOrigins
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (origins.length)
+    app.use(
+      "/api/*",
+      cors({
+        origin: origins,
+        allowMethods: ["GET", "POST", "OPTIONS"],
+        allowHeaders: ["Content-Type"],
+        maxAge: 86400,
+      }),
+    );
 
   app.get("/api/health", (c) => c.json({ status: "ok" }));
 
