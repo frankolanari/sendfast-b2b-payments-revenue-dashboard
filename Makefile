@@ -21,7 +21,7 @@ SERVED := uv run python scripts/dashboard_checks.py serve
         answer-keys answer-keys-check stories profile-charts generate-timed gate-3 \
         dev db-roles dbt-docs gate-4 gate-5 gate-6 gate-7 web-check e2e lighthouse reader-check golden-3way \
         query-time worker-check card-registry card-registry-check docs-data docs-data-check \
-        overview-check \
+        overview-check hosted-check \
         accuracy accuracy-figures accuracy-semantic semantic-check \
         generate compile-maps transform golden conformance web snapshot demo gate-0 gates
 
@@ -118,6 +118,8 @@ compile-maps: ## CRM YAML map -> dbt staging models (CRM=hubspot by default)
 	uv run python scripts/compile_mappings.py compile --crm $(CRM)
 transform: env compile-maps db-roles ## dbt build: staging -> intermediate -> marts, all tests (CRM=hubspot)
 	$(DBT) build $(DBT_DIRS)
+hosted-check: env ## The hosted demo answers every card like the local server (HOSTED_URL=https://<worker>.workers.dev)
+	$(SERVED) -- uv run python scripts/hosted_check.py
 # ── Overview reconciliation (Stage 7B) ───────────────────────────────────
 overview-check: env ## The Overview's charts reconcile with its headline figures
 	$(SERVED) -- uv run python scripts/overview_check.py

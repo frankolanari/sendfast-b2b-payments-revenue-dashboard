@@ -11,6 +11,9 @@ where not exists (select 1 from pg_roles where rolname = 'bi_reader')
 alter role bi_reader with login password :'bi_reader_password';
 alter role bi_reader set timezone to 'UTC';
 alter role bi_reader set default_transaction_read_only to on;
+-- Hyperdrive cannot send session settings, so the limits live on the role (as in proxy/src/postgres.ts).
+alter role bi_reader set statement_timeout to '30s';
+alter role bi_reader set jit to off;
 
 grant usage on schema analytics to bi_reader;
 grant select on all tables in schema analytics to bi_reader;

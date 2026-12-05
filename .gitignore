@@ -36,3 +36,4 @@ html website sample/
 
 # Cloudflare local runtime state
 .wrangler/
+web/dist-hosted/
